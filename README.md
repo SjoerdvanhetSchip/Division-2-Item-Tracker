@@ -1,2 +1,2 @@
-# Division-2-Item-Gatherer
+# Division-2-Item-Tracker
 Check what items have already been gathered.
