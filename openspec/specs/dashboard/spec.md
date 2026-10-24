@@ -1,0 +1,51 @@
+# dashboard Specification
+
+## Purpose
+
+Defines the `/` home page: the collection summary per rarity and category, the last sync status,
+and the entry point to the checklist.
+
+## Requirements
+
+### Requirement: Summary cards
+The home page SHALL show four summaries: Exotics, Named, Weapons, and Gear. Each summary SHALL show
+the collected count over the total count and the rounded percentage collected.
+
+#### Scenario: Catalog loaded
+- **WHEN** the home page has loaded the catalog
+- **THEN** it shows collected over total and the percentage for each of the four summaries
+
+#### Scenario: Empty summary group
+- **WHEN** a summary group has no items
+- **THEN** its percentage is zero and its counts are zero
+
+### Requirement: Last sync
+The home page SHALL show the last successful sync timestamp in UTC and the stored item count, or
+state that the catalog has not been synced.
+
+#### Scenario: Synced catalog
+- **WHEN** a successful sync is stored
+- **THEN** the page shows its UTC timestamp and the item count
+
+#### Scenario: Never synced
+- **WHEN** no successful sync is stored
+- **THEN** the page states that the catalog has not been synced
+
+### Requirement: Empty and loading states
+The home page SHALL show a loading state before the catalog is read. When the catalog is empty, it
+SHALL show a warning that links to the checklist and points to **Refresh catalog**.
+
+#### Scenario: Catalog not loaded yet
+- **WHEN** the page is waiting for the catalog
+- **THEN** it shows a loading message
+
+#### Scenario: Empty catalog
+- **WHEN** the catalog has no active items
+- **THEN** the page shows the empty-catalog warning instead of the summaries
+
+### Requirement: Checklist entry point
+The home page SHALL link to the checklist.
+
+#### Scenario: Open the checklist
+- **WHEN** the user follows the home page link
+- **THEN** the checklist opens

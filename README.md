@@ -21,13 +21,22 @@ The catalog refreshes automatically when it is older than 24 hours, and on deman
 ## Build and test
 
 ```powershell
-dotnet build "Division 2 Item Tracker.sln"
-dotnet test "Division 2 Item Tracker.sln"
+dotnet build "Division 2 Item Tracker.slnx"
+dotnet test "Division 2 Item Tracker.slnx"
 ```
 
 ## Layout
 
-- `Division 2 Item Tracker/` — the web application (also the git repository root).
+- `Division 2 Item Tracker/` — the web application.
 - `Division 2 Item Tracker/Tests/` — xUnit tests for the parser and storage logic.
+- `openspec/` — specs and in-flight changes.
+- `.opencode/` — generated OpenSpec workflows for OpenCode.
+- `AGENTS.md`, `doc.md`, `styleguide.md` — working rules, documentation, and conventions.
+
+## Planning
+
+Non-trivial changes start as an [OpenSpec](https://openspec.dev) change in `openspec/changes/`.
+Plan with `/opsx-propose`, implement with `/opsx-apply`, and archive with `/opsx-archive`. The
+generated workflows in `.opencode/` are refreshed by `openspec update`.
 
 Item data comes from the community [ProtoTrack](https://prototrack.gg) Division 2 wiki.

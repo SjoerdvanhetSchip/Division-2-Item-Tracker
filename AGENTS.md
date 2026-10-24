@@ -1,0 +1,132 @@
+# AGENTS.md — Division 2 Item Tracker
+
+Guidance for AI agents (and humans) working in the **Division 2 Item Tracker** project.
+
+This file **extends** [../AGENTS.md](../AGENTS.md) (the repository-level rules). Where this file is
+silent, those apply. It only adds what is specific to this project.
+
+## What this project is
+
+A small **Blazor Web App** (Interactive Server) that keeps a checklist of the **exotic and named
+items** in The Division 2. It mirrors the catalog from [prototrack.gg](https://prototrack.gg/exotic-gear.php)
+into a local **SQLite** database through EF Core, shows one checkbox per item, and stores what the
+user has collected.
+
+The app runs on the local machine with `dotnet run`. It is **not** a static site: the catalog fetch
+happens server-side because the source sends no CORS headers, and SQLite needs a real file.
+
+It targets **.NET 10** (`net10.0`), with nullable reference types and implicit usings enabled.
+
+## Current state
+
+- `Pages/Home.razor` shows collected/total per rarity and category plus the last sync.
+- `Pages/Items.razor` is the checklist: search, filters, grouped rows, checkboxes, refresh button.
+- `Pages/Error.razor` and `Pages/NotFound.razor` are the failure and 404 pages.
+- `Layout/MainLayout.razor` and `Layout/NavMenu.razor` are the shell.
+- `Models/`, `Data/`, and `Services/` hold the catalog model, the EF Core context, the ProtoTrack
+  source and parser, and the sync/collection services.
+- `Tests/` holds the xUnit tests (16 at the time of writing).
+
+There is no authentication, no per-user state, and no migrations.
+
+## How the solution is laid out
+
+| Path | What it is |
+|------|------------|
+| `AGENTS.md`, `doc.md`, `styleguide.md`, `README.md` | The solution docs and the public entry point, at the git repository root. |
+| `Division 2 Item Tracker.slnx` | The solution (XML format), at the git repository root. |
+| `.gitignore` | Ignores build output, the SQLite files, and `.idea/`. |
+| `openspec/` | OpenSpec project: `config.yaml`, `specs/`, `changes/`, and `changes/archive/`. |
+| `.opencode/` | Generated OpenSpec skills and commands. |
+| `Division 2 Item Tracker/` | The web application. |
+| `Division 2 Item Tracker/Program.cs` | Host bootstrap: database factory, services, hosted startup sync. |
+| `Division 2 Item Tracker/App.razor`, `Routes.razor` | HTML document and router. |
+| `Division 2 Item Tracker/Pages/` | Routable pages (components with `@page`). |
+| `Division 2 Item Tracker/Layout/` | Layout components and their scoped CSS. |
+| `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, `ItemRarity`, `ItemCategory`, sync state/result. |
+| `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext`. |
+| `Division 2 Item Tracker/Services/` | Sync, refresh runner, startup sync, catalog reads/writes. |
+| `Division 2 Item Tracker/Services/ProtoTrack/` | Catalog options, HTTP source, HTML parser. |
+| `Division 2 Item Tracker/Tests/` | The xUnit test project, inside the web project folder. |
+| `Division 2 Item Tracker/wwwroot/` | Static assets: CSS, Bootstrap, icons. |
+| `.idea/`, `bin/`, `obj/` (project and tests) | Local IDE settings and build output — not source. `.idea/` is gitignored. |
+
+The project name contains spaces, so the root namespace is `Division_2_Item_Tracker`. The web project
+excludes `Tests/**` from its default compile and content items; keep that exclusion when adding test
+folders.
+
+## How to make changes
+
+1. Read [`doc.md`](doc.md) first — especially the open questions. If your change depends on one of
+   them, ask rather than picking an answer.
+2. Plan non-trivial work as an OpenSpec change in the git repository root: `/opsx-propose` writes the
+   proposal, specs, design, and tasks; review them, implement with `/opsx-apply`, then archive with
+   `/opsx-archive`. Small fixes can go straight in.
+3. Follow [`styleguide.md`](styleguide.md) for C# and Razor.
+4. Keep the item model, source access, parsing, and EF Core out of `.razor` files. Components render
+   and raise events; services gather and store. That is what keeps the logic testable.
+5. Add or update tests with the logic, then run them.
+6. Update [`doc.md`](doc.md) when the behavior, the entry point, the source boundary, the pages, the
+   configuration keys, or the project layout changes. Update the `NavMenu` when a page is added or
+   removed.
+
+## Verification
+
+- `dotnet build "Division 2 Item Tracker.slnx"` from the repository root succeeds on this machine
+  (.NET SDK 10.0.402, 0 warnings, 0 errors as of the last check).
+- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (16 tests passing at the time of
+  writing). Never present a build as test evidence.
+- Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
+  settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates
+  `itemtracker.db` in the project folder and syncs 260 items.
+- `dotnet build` and `dotnet test` are allow-listed in [../opencode.json](../opencode.json).
+- `openspec validate --all` from the git repository root checks the specs and changes.
+- **No CI on GitHub.** No workflow builds or tests the project, so a push proves nothing; run the
+  commands locally.
+
+## Git
+
+The repository is published at
+[`SjoerdvanhetSchip/Division-2-Item-Tracker`](https://github.com/SjoerdvanhetSchip/Division-2-Item-Tracker)
+(remote `origin`, branch `main`). The repository root is this folder — the solution folder, not the
+web project. Everything here is versioned: the docs, the `.slnx`, `.gitignore`, `openspec/`,
+`.opencode/`, and the web and test projects. Only build output, `*.db`, and `.idea/` are ignored.
+The repository-level rules apply unchanged: never commit; stage changes and suggest a Conventional
+Commit subject of 50 characters or fewer. The README is the public entry point, so keep it
+consistent with [`doc.md`](doc.md).
+
+## Project gotchas
+
+- **Server-side, single-user.** The app has no authentication; anyone who can reach it can change
+  checkboxes. Do not add secrets to the client, and do not assume per-user state.
+- **The source has no CORS headers.** prototrack.gg cannot be fetched from browser code. Any refresh
+  must stay server-side; do not move the fetch into a WASM component.
+- **The parser depends on third-party markup.** `ProtoTrackItemParser` matches exact class names and
+  `data-reference-panel` sections. If a page stops yielding items, the refresh fails loudly with the
+  page URL rather than storing an empty catalog. Update the parser and its fixtures together.
+- **Refreshes must not touch collection state.** `CatalogSyncService` overwrites catalog columns only;
+  `CollectedUtc` and `FirstSeenUtc` are preserved. Items that disappear are deactivated, not deleted.
+- **One refresh at a time.** Startup and the Items page share `CatalogSyncRunner`'s semaphore. Keep
+  it a singleton; do not register a second runner or call the source directly from a page.
+- **SQLite is created with `EnsureCreated`.** There are no migrations, so a schema change requires a
+  deliberate decision (see `doc.md#open-questions`). The database file is gitignored.
+- **Test project location.** The test project lives in `Division 2 Item Tracker/Tests/`, inside the
+  web project folder, and the web project excludes `Tests/**`. The git root is the solution folder
+  one level above, so the tests are versioned too. Keep them next to the code they test.
+- **`.idea/` is local only.** The Rider/IntelliJ settings folder is ignored by `.gitignore`; do not
+  force-add it.
+- **Template pages are gone.** Do not reintroduce `Counter` or `Weather`; they were scaffolding.
+- **OpenSpec output is generated.** `.opencode/skills/` and `.opencode/commands/` come from the
+  OpenSpec CLI. Refresh them with `openspec update`; do not hand-edit them. `openspec/config.yaml`
+  is meant to be edited.
+- **Target framework is .NET 10.** Keep `net10.0`; do not downgrade because another runtime happens
+  to be installed.
+
+## Documentation
+
+- **Start here**: [`doc.md`](doc.md) — what the project does, its shape, and the open decisions.
+- **Style**: [`styleguide.md`](styleguide.md) — the C# and Razor conventions for this project.
+- **Specs**: `openspec/` — required behavior per capability and in-flight changes.
+- **Always update [`doc.md`](doc.md)** when you add, remove, or change something it describes.
+- If a referenced file is not present, ask the user for it (or where to find it) rather than
+  assuming its contents.

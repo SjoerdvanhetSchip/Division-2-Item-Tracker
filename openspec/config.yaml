@@ -1,0 +1,44 @@
+schema: spec-driven
+
+context: |
+  Division 2 Item Tracker is a .NET 10 Blazor Web App (Interactive Server) with
+  EF Core 10 and SQLite. The web project lives in "Division 2 Item Tracker/";
+  the solution, the project docs, and this OpenSpec project sit at the git
+  repository root. Read doc.md (architecture and decisions), AGENTS.md (working
+  rules), and styleguide.md (C# and Razor conventions) before planning; all of
+  them are versioned.
+
+  Constraints that are not obvious from the code:
+  - prototrack.gg sends no CORS headers. Catalog fetching stays server-side;
+    never move source access into browser code.
+  - The database is created with EnsureCreated and has no migrations. A schema
+    change needs a deliberate decision before implementation.
+  - Refreshes overwrite catalog columns only. CollectedUtc and FirstSeenUtc
+    survive, and items missing from the source are deactivated, not deleted.
+  - The app is local and single-user with no authentication.
+  - Tests are xUnit in "Division 2 Item Tracker/Tests/" and never touch the
+    network. From the repository root, run
+    `dotnet test "Division 2 Item Tracker.slnx"`.
+  - There is no CI, so a push proves nothing. Run build and tests locally.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

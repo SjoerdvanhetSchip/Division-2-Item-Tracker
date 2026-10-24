@@ -1,0 +1,197 @@
+# Division 2 Item Tracker — Documentation
+
+## In short
+
+A small **Blazor Web App** (Interactive Server) that keeps a checklist of the **exotic and named
+items** in The Division 2. It mirrors the item catalog from
+[prototrack.gg](https://prototrack.gg/exotic-gear.php) into a local **SQLite** database, shows one
+checkbox per item, and stores what you have collected.
+
+The catalog is refreshed automatically when the app starts and the stored data is older than 24
+hours, and on demand through a **Refresh catalog** button. The application runs on your machine with
+`dotnet run`; it is not a static site.
+
+## Overview
+
+- **Framework**: .NET 10 (`net10.0`), Blazor Web App with Interactive Server components.
+- **Data**: EF Core 10 with the SQLite provider, one database file (`itemtracker.db`).
+- **Solution**: `Division 2 Item Tracker.slnx` (the XML solution format) at the repository root.
+- **Projects**:
+  - `Division 2 Item Tracker/Division 2 Item Tracker.csproj` — the web application.
+  - `Division 2 Item Tracker/Tests/Division 2 Item Tracker.Tests.csproj` — xUnit tests.
+- **Repository**: [SjoerdvanhetSchip/Division-2-Item-Tracker](https://github.com/SjoerdvanhetSchip/Division-2-Item-Tracker)
+  on GitHub, branch `main`, remote `origin` (SSH).
+- **Bootstrap**: `Program.cs` registers the database factory, the ProtoTrack source, the sync
+  services, and the hosted startup sync, then maps the interactive server render mode.
+- **Nullable reference types and implicit usings** are enabled in both projects.
+
+## Data flow
+
+1. **Read** — `ProtoTrackCatalogSource` fetches three wiki pages over HTTP: `exotic-gear.php`,
+   `named-weapons.php`, and `named-gear.php`.
+2. **Map** — `ProtoTrackItemParser` turns each page into `CatalogEntry` records. This is the only
+   place that knows ProtoTrack's markup.
+3. **Store** — `CatalogSyncService` upserts the entries into SQLite. Catalog columns are
+   overwritten; `CollectedUtc` and `FirstSeenUtc` are never touched by a refresh.
+4. **Present** — `ItemCatalogService` reads active items and writes collection state. `Pages/Items`
+   renders the checklist and `Pages/Home` the totals.
+
+The current source yields **260 items**: 81 exotics, 110 named weapons, and 69 named gear pieces.
+
+## Refresh behavior
+
+- `CatalogStartupSync` runs in the background at startup and calls `CatalogSyncRunner.EnsureFreshAsync`.
+- `EnsureFreshAsync` refreshes only when the last successful sync is older than
+  `Catalog:RefreshIntervalHours` (default 24). It also skips automatic retries for 5 minutes after a
+  failure, so a broken source is not hit on every page load.
+- The **Refresh catalog** button calls `CatalogSyncRunner.RefreshAsync`, which ignores both checks.
+- Only one refresh runs at a time; startup and the Items page share a semaphore.
+- A failed refresh is logged, stored in `SyncStates.LastError`, and shown on the Items page. A
+  failed refresh never empties the stored catalog.
+- Items that disappear from the source are marked `IsActive = false` instead of deleted, so a
+  temporary removal does not lose collection history. They reappear automatically if the source
+  lists them again.
+
+## Data model
+
+| Table | Purpose |
+|-------|---------|
+| `Items` | One row per exotic or named item. Identity (`SourceId`), display fields (name, rarity, category, slot, brand or base variant, talent, attributes, acquisition), `SourceUrl`, `IsActive`, timestamps, and `CollectedUtc` (the checkbox). |
+| `SyncStates` | One row (`Id = 1`): last successful sync, last attempt, last error, item count. |
+
+`SourceId` is ProtoTrack's reference id (for example `exotic-weapon-a30862a6566aafdb`) and is
+unique. It is the key a refresh matches on.
+
+The database file is created on first run with `Database.EnsureCreated()` in the project working
+directory and is ignored by git. There are **no migrations yet**; a schema change currently means
+deleting the file or adding migrations.
+
+## Pages
+
+| Route | Component | Role |
+|-------|-----------|------|
+| `/` | `Pages/Home.razor` | Collected/total per rarity and category, last sync, link to the checklist. |
+| `/items` | `Pages/Items.razor` | The checklist: search, rarity and category filters, hide-collected toggle, grouped rows with checkboxes, sync status, refresh button. |
+| `/error` | `Pages/Error.razor` | Exception handler target. |
+| `/not-found` | `Pages/NotFound.razor` | Router fallback. |
+
+Each row links to its ProtoTrack detail page.
+
+## Configuration
+
+`appsettings.json`:
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `ConnectionStrings:ItemTracker` | `Data Source=itemtracker.db` | SQLite connection string. |
+| `Catalog:BaseAddress` | `https://prototrack.gg/` | Source origin. |
+| `Catalog:RefreshIntervalHours` | `24` | Age at which startup refreshes the catalog. |
+| `Catalog:Sources` | the three wiki pages | Pages to read. Empty falls back to the built-in list. |
+
+## Source and runtime constraints
+
+- **The app is server-hosted because the source has no CORS headers.** prototrack.gg does not send
+  `Access-Control-Allow-Origin`, so a browser-only Blazor WebAssembly app cannot read it. Running
+  the fetch on the server also keeps the source markup out of the client bundle.
+- **The parser depends on ProtoTrack's markup.** The site is a third-party community tool and can
+  change without notice. Each page must yield at least one item, otherwise the refresh fails loudly
+  with the page URL instead of storing an empty catalog.
+- **Be polite to the source.** A refresh downloads roughly 1 MB. The daily interval and the 5-minute
+  failure backoff keep automatic traffic low; the manual button is the escape hatch.
+- **The database is local and single-user.** There is no authentication; anyone who can reach the
+  app can change checkboxes.
+
+## Spec-driven changes (OpenSpec)
+
+Non-trivial work starts as an OpenSpec change: a proposal, spec deltas, design, and tasks under
+`openspec/changes/<change>/`. Review the plan, implement it, then archive it. Archiving moves the
+change to `openspec/changes/archive/` and updates `openspec/specs/`.
+
+- `openspec/specs/` is the current required behavior, one folder per capability. The baseline
+  capabilities are `app-host`, `catalog-source`, `catalog-sync`, `checklist`, `collection`, and
+  `dashboard`.
+- `openspec/changes/` holds in-flight changes and `openspec/changes/archive/` the completed ones.
+- `openspec/config.yaml` holds the project context and artifact rules for the workflow.
+- `.opencode/` holds the generated OpenSpec skills and commands. It is generated output: refresh it
+  with `openspec update` instead of editing it by hand.
+- The CLI is the standalone Windows binary on `PATH`. `doc.md` still describes the system as a
+  whole; the specs state the behavior a change must satisfy.
+
+## File structure
+
+| Path | Purpose |
+|------|---------|
+| `AGENTS.md` | Working rules for AI agents and humans. |
+| `doc.md` | This file: what the project is, its shape, and the decisions. |
+| `styleguide.md` | C# and Razor conventions for this project. |
+| `README.md` | The public entry point: run, build, test, layout, planning. |
+| `.gitignore` | Ignores build output, the SQLite files, and `.idea/`. |
+| `openspec/` | OpenSpec project: `config.yaml`, `specs/`, `changes/`, and `changes/archive/`. |
+| `.opencode/` | Generated OpenSpec skills and commands. |
+| `Division 2 Item Tracker.slnx` | The solution (XML format). |
+| `Division 2 Item Tracker/` | The web application. |
+| `Division 2 Item Tracker/Program.cs` | Host bootstrap and service registration. |
+| `Division 2 Item Tracker/App.razor`, `Routes.razor` | HTML document and router. |
+| `Division 2 Item Tracker/Pages/` | Routable components. |
+| `Division 2 Item Tracker/Layout/` | Layout and navigation. |
+| `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, enums, sync state, sync result. |
+| `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext`. |
+| `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes. |
+| `Division 2 Item Tracker/Services/ProtoTrack/` | Options, HTTP source, HTML parser. |
+| `Division 2 Item Tracker/wwwroot/` | Static assets: CSS, Bootstrap, icons. |
+| `Division 2 Item Tracker/Tests/` | xUnit tests for the parser and the storage logic. |
+
+The project name contains spaces, so the root namespace is `Division_2_Item_Tracker`. The test
+project sits inside the web project folder, and the web project excludes `Tests/**` from its default
+items. The git repository root is the solution folder, one level above the web project.
+
+## Repository
+
+The application is published on GitHub at
+[SjoerdvanhetSchip/Division-2-Item-Tracker](https://github.com/SjoerdvanhetSchip/Division-2-Item-Tracker).
+
+- **Repository root**: the solution folder — the one holding the `.slnx`, these docs, `openspec/`,
+  `.opencode/`, and the `Division 2 Item Tracker/` web project. Everything in it is versioned and
+  pushed, except build output, `*.db`, and `.idea/` (see `.gitignore`).
+- **Remote**: `origin`, `git@github.com:SjoerdvanhetSchip/Division-2-Item-Tracker.git` (SSH).
+- **Branch**: `main`.
+- **Outside the repository**: only `../AGENTS.md` and `../opencode.json` — the multi-project rules for
+  the folder above — sit outside. They are not tracked here.
+- **No CI**: the repository has no workflow, so a push neither builds nor tests the project.
+
+Commits follow the repository-level Conventional Commits rules. Run git and `openspec` commands from
+the repository root.
+
+## Open questions
+
+These are deliberate gaps, not accidents. Ask before settling one.
+
+1. **Schema evolution** — stay on `EnsureCreated`, or adopt EF Core migrations before the schema
+   changes again?
+2. **Item detail** — the database stores talent, attributes, and acquisition text, but the UI only
+   shows a one-line summary. Add a detail panel or item page?
+3. **Collection history** — one timestamp per item is enough for a single user. Multiple agents or
+   per-character tracking would need a separate table.
+4. **Hosting** — the app is run locally. Publishing it for others needs a host and a decision about
+   shared versus per-user collection state.
+
+## Design principles
+
+- **One boundary for the source.** All ProtoTrack-specific code sits behind
+  `ProtoTrackCatalogSource` and `ProtoTrackItemParser`.
+- **Components render; services gather.** Pages contain no HTTP, parsing, or EF Core queries.
+- **Collection state survives refreshes.** A refresh updates catalog columns only.
+- **Failure is loud.** An unreachable source or an empty page produces a visible error, never a
+  silently empty checklist.
+- **Testable without the browser.** Parser and storage logic are plain classes covered by xUnit.
+
+## Verification
+
+- `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.402, 0 warnings.
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 16 tests covering the parser, sync upsert and
+  deactivation, collection timestamps, and the empty-item guard.
+- `openspec validate --all` from the git repository root validates the baseline specs and any
+  in-flight changes.
+- Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
+  settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates
+  `itemtracker.db`, reads 260 items, and the checklist shows 13 groups.
