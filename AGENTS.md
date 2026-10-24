@@ -80,7 +80,13 @@ folders.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates
   `itemtracker.db` in the project folder and syncs 260 items.
-- `dotnet build` and `dotnet test` are allow-listed in [../opencode.json](../opencode.json).
+- `dotnet build`, `dotnet test`, and the read-only `openspec` commands (`validate`, `list`, `show`,
+  `status`, `instructions`, `context`, `schemas`, `view`, `doctor`, `store list`) are allow-listed in
+  [../opencode.json](../opencode.json); `openspec` write commands (`new`, `sync`, `archive`, `update`)
+  still prompt.
+- `openspec` is on the user PATH (`C:\Users\Sjoerd\AppData\Local\Programs\openspec`); call it as
+  `openspec ...`. If a session reports it is not recognized, that session started before the PATH
+  entry was added — restart OpenCode instead of prefixing `$env:PATH = ...`.
 - `openspec validate --all` from the git repository root checks the specs and changes.
 - **No CI on GitHub.** No workflow builds or tests the project, so a push proves nothing; run the
   commands locally.
