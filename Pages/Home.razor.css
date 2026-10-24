@@ -1,0 +1,30 @@
+.summary-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    margin: 1.5rem 0;
+}
+
+.summary-card {
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+}
+
+.summary-label {
+    color: #6c757d;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+}
+
+.summary-value {
+    font-size: 1.6rem;
+}
+
+.summary-detail {
+    color: #6c757d;
+    font-size: 0.8rem;
+}

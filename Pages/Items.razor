@@ -1,0 +1,283 @@
+@page "/items"
+@inject ItemCatalogService Catalog
+@inject CatalogSyncRunner SyncRunner
+@inject TimeProvider Clock
+@implements IDisposable
+
+<PageTitle>Item checklist</PageTitle>
+
+<h1>Item checklist</h1>
+
+<div class="sync-bar">
+    <div class="sync-status">
+        @if (_isSyncing)
+        {
+            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+            <span>Reading the catalog from prototrack.gg…</span>
+        }
+        else
+        {
+            <span>@SyncStatusText</span>
+        }
+    </div>
+    <button class="btn btn-outline-primary btn-sm" @onclick="RefreshCatalogAsync" disabled="@_isSyncing">
+        Refresh catalog
+    </button>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_message))
+{
+    <div class="alert alert-success py-2" role="status">@_message</div>
+}
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="alert alert-danger py-2" role="alert">
+        <strong>Catalog problem.</strong> @_error
+    </div>
+}
+
+@if (_items is null)
+{
+    <p><em>Loading the catalog…</em></p>
+}
+else if (_items.Count == 0)
+{
+    <div class="alert alert-warning" role="alert">
+        The catalog is empty. Use <strong>Refresh catalog</strong> to read it from prototrack.gg.
+    </div>
+}
+else
+{
+    <div class="filters">
+        <input class="form-control" type="search" placeholder="Search name, talent, or brand"
+               aria-label="Search items" @bind="_search" @bind:event="oninput"/>
+
+        <select class="form-select" aria-label="Rarity" @bind="_rarity">
+            <option value="">All rarities</option>
+            @foreach (var rarity in Enum.GetValues<ItemRarity>())
+            {
+                <option value="@rarity">@rarity</option>
+            }
+        </select>
+
+        <select class="form-select" aria-label="Category" @bind="_category">
+            <option value="">Gear and weapons</option>
+            @foreach (var category in Enum.GetValues<ItemCategory>())
+            {
+                <option value="@category">@(category == ItemCategory.Gear ? "Gear" : "Weapons")</option>
+            }
+        </select>
+
+        <div class="form-check hide-collected">
+            <input class="form-check-input" type="checkbox" id="hide-collected" @bind="_hideCollected"/>
+            <label class="form-check-label" for="hide-collected">Hide collected</label>
+        </div>
+    </div>
+
+    <p class="progress-summary">
+        <strong>@CollectedCount</strong> of @_items.Count collected
+        @if (_items.Count > 0)
+        {
+            <span class="text-muted">(@Math.Round(100.0 * CollectedCount / _items.Count)%)</span>
+        }
+    </p>
+
+    @if (!VisibleGroups.Any())
+    {
+        <p class="text-muted">No items match these filters.</p>
+    }
+
+    @foreach (var group in VisibleGroups)
+    {
+        <section class="item-group" @key="group.Key">
+            <h2>
+                @group.Key
+                <span class="group-progress">@group.Count(item => item.CollectedUtc.HasValue) / @group.Count()</span>
+            </h2>
+
+            @foreach (var item in group)
+            {
+                <div class="item-row @(item.CollectedUtc.HasValue ? "is-collected" : null)" @key="item.Id">
+                    <input class="form-check-input" type="checkbox" id="@($"item-{item.Id}")"
+                           checked="@item.CollectedUtc.HasValue"
+                           @onchange="args => ToggleCollectedAsync(item, args)"/>
+                    <label class="item-main" for="@($"item-{item.Id}")">
+                        <span class="item-name">@item.Name</span>
+                        <span class="item-meta">@BuildMeta(item)</span>
+                        @if (!string.IsNullOrWhiteSpace(item.Acquisition))
+                        {
+                            <span class="item-source">@item.Acquisition</span>
+                        }
+                    </label>
+                    <a class="item-link" href="@item.SourceUrl" target="_blank" rel="noopener noreferrer"
+                       title="Open @item.Name on ProtoTrack">↗</a>
+                </div>
+            }
+        </section>
+    }
+}
+
+@code {
+    private readonly CancellationTokenSource _cancellation = new();
+    private IReadOnlyList<Item>? _items;
+    private CatalogSyncState _syncState = new();
+    private bool _isSyncing;
+    private string? _error;
+    private string? _message;
+    private string _search = string.Empty;
+    private ItemRarity? _rarity;
+    private ItemCategory? _category;
+    private bool _hideCollected;
+
+    private IEnumerable<Item> FilteredItems
+    {
+        get
+        {
+            var items = _items ?? [];
+            if (_rarity is { } rarity)
+            {
+                items = items.Where(item => item.Rarity == rarity).ToList();
+            }
+
+            if (_category is { } category)
+            {
+                items = items.Where(item => item.Category == category).ToList();
+            }
+
+            if (_hideCollected)
+            {
+                items = items.Where(item => item.CollectedUtc is null).ToList();
+            }
+
+            var search = _search.Trim();
+            if (search.Length > 0)
+            {
+                items = items.Where(item => Matches(item, search)).ToList();
+            }
+
+            return items;
+        }
+    }
+
+    private IEnumerable<IGrouping<string, Item>> VisibleGroups => FilteredItems
+        .GroupBy(item => $"{CategoryLabel(item.Category)} · {item.Slot}")
+        .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
+
+    private int CollectedCount => _items?.Count(item => item.CollectedUtc.HasValue) ?? 0;
+
+    private string SyncStatusText => _syncState.LastSuccessfulSyncUtc is { } lastSuccess
+        ? $"Catalog synced {FormatAge(lastSuccess)} · {_syncState.ItemCount} items"
+        : "Catalog has not been synced yet";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _syncState = await Catalog.GetSyncStateAsync(_cancellation.Token);
+        await EnsureFreshAsync();
+        await ReloadItemsAsync();
+    }
+
+    private async Task EnsureFreshAsync()
+    {
+        _isSyncing = true;
+        try
+        {
+            await SyncRunner.EnsureFreshAsync(_cancellation.Token);
+            _error = null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = exception.Message;
+        }
+        finally
+        {
+            _isSyncing = false;
+            _syncState = await Catalog.GetSyncStateAsync(_cancellation.Token);
+        }
+    }
+
+    private async Task RefreshCatalogAsync()
+    {
+        _isSyncing = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            var result = await SyncRunner.RefreshAsync(_cancellation.Token);
+            await ReloadItemsAsync();
+            _message = $"Catalog refreshed: {result.Added} added, {result.Updated} updated, " +
+                       $"{result.Deactivated} no longer listed. {result.ItemCount} items in total.";
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = exception.Message;
+        }
+        finally
+        {
+            _isSyncing = false;
+            _syncState = await Catalog.GetSyncStateAsync(_cancellation.Token);
+        }
+    }
+
+    private async Task ReloadItemsAsync()
+    {
+        _items = await Catalog.GetItemsAsync(_cancellation.Token);
+        _syncState = await Catalog.GetSyncStateAsync(_cancellation.Token);
+    }
+
+    private async Task ToggleCollectedAsync(Item item, ChangeEventArgs args)
+    {
+        var isCollected = args.Value is true;
+        try
+        {
+            item.CollectedUtc = await Catalog.SetCollectedAsync(item.Id, isCollected, _cancellation.Token);
+            _error = null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = $"Could not save “{item.Name}”: {exception.Message}";
+        }
+    }
+
+    private static bool Matches(Item item, string search) =>
+        item.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
+        || item.TalentName.Contains(search, StringComparison.OrdinalIgnoreCase)
+        || item.BrandOrVariant.Contains(search, StringComparison.OrdinalIgnoreCase)
+        || item.Slot.Contains(search, StringComparison.OrdinalIgnoreCase);
+
+    private static string CategoryLabel(ItemCategory category) =>
+        category == ItemCategory.Gear ? "Gear" : "Weapons";
+
+    private static string BuildMeta(Item item) => string.Join(" · ", new[]
+        {
+            item.BrandOrVariant,
+            item.TalentName
+        }.Where(value => !string.IsNullOrWhiteSpace(value)));
+
+    private string FormatAge(DateTime utc)
+    {
+        var age = Clock.GetUtcNow().UtcDateTime - utc;
+        if (age < TimeSpan.FromMinutes(1))
+        {
+            return "just now";
+        }
+
+        if (age < TimeSpan.FromHours(1))
+        {
+            return $"{(int)age.TotalMinutes} minutes ago";
+        }
+
+        if (age < TimeSpan.FromDays(1))
+        {
+            return $"{(int)age.TotalHours} hours ago";
+        }
+
+        return $"{(int)age.TotalDays} days ago";
+    }
+
+    public void Dispose()
+    {
+        _cancellation.Cancel();
+        _cancellation.Dispose();
+    }
+}

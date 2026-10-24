@@ -1,11 +1,69 @@
-using Microsoft.AspNetCore.Components.Web;
-using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Division_2_Item_Tracker;
+using Division_2_Item_Tracker.Data;
+using Division_2_Item_Tracker.Services;
+using Division_2_Item_Tracker.Services.ProtoTrack;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
-var builder = WebAssemblyHostBuilder.CreateDefault(args);
-builder.RootComponents.Add<App>("#app");
-builder.RootComponents.Add<HeadOutlet>("head::after");
+var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
 
-await builder.Build().RunAsync();
+builder.Services.AddDbContextFactory<ItemTrackerDbContext>(options =>
+    options.UseSqlite(BuildConnectionString(builder)));
+
+builder.Services.Configure<CatalogOptions>(builder.Configuration.GetSection(CatalogOptions.SectionName));
+builder.Services.AddHttpClient(ProtoTrackCatalogSource.HttpClientName, (serviceProvider, client) =>
+{
+    var options = serviceProvider.GetRequiredService<IOptions<CatalogOptions>>().Value;
+    client.BaseAddress = new Uri(options.BaseAddress);
+});
+builder.Services.AddSingleton<ProtoTrackCatalogSource>();
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<CatalogSyncService>();
+builder.Services.AddSingleton<CatalogSyncRunner>();
+builder.Services.AddScoped<ItemCatalogService>();
+builder.Services.AddHostedService<CatalogStartupSync>();
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/error", createScopeForErrors: true);
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseAntiforgery();
+
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+
+using (var scope = app.Services.CreateScope())
+{
+    var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<ItemTrackerDbContext>>();
+    await using var db = await dbFactory.CreateDbContextAsync();
+    await db.Database.EnsureCreatedAsync();
+}
+
+await app.RunAsync();
+
+// Anchor a relative SQLite path to the content root, so the database always lands next to the app
+// instead of in whatever directory happened to start the process.
+static string BuildConnectionString(WebApplicationBuilder builder)
+{
+    var configured = builder.Configuration.GetConnectionString("ItemTracker")
+                     ?? "Data Source=itemtracker.db";
+    var sqlite = new SqliteConnectionStringBuilder(configured);
+
+    if (!Path.IsPathRooted(sqlite.DataSource))
+    {
+        sqlite.DataSource = Path.Combine(builder.Environment.ContentRootPath, sqlite.DataSource);
+    }
+
+    return sqlite.ToString();
+}

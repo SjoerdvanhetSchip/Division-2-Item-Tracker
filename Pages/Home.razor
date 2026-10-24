@@ -1,7 +1,83 @@
 ﻿@page "/"
+@inject ItemCatalogService Catalog
+@inject TimeProvider Clock
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Division 2 Item Tracker</PageTitle>
 
-<h1>Hello, world!</h1>
+<h1>Division 2 Item Tracker</h1>
 
-Welcome to your new app.
+<p class="lead">
+    Keep track of the exotic and named items you have gathered in The Division 2.
+</p>
+
+@if (_items is null)
+{
+    <p><em>Loading the catalog…</em></p>
+}
+else if (_items.Count == 0)
+{
+    <div class="alert alert-warning" role="alert">
+        The catalog is empty. Open the <a href="items">checklist</a> and use <strong>Refresh catalog</strong>
+        to read it from prototrack.gg.
+    </div>
+}
+else
+{
+    <div class="summary-grid">
+        @foreach (var summary in Summaries)
+        {
+            <div class="summary-card">
+                <span class="summary-label">@summary.Label</span>
+                <strong class="summary-value">@summary.Collected / @summary.Total</strong>
+                <span class="summary-detail">@summary.Percentage% collected</span>
+            </div>
+        }
+    </div>
+
+    <p class="text-muted">
+        @SyncStatusText
+    </p>
+
+    <a class="btn btn-primary" href="items">Open the checklist</a>
+}
+
+@code {
+    private IReadOnlyList<Item>? _items;
+    private CatalogSyncState _syncState = new();
+
+    private IEnumerable<(string Label, int Collected, int Total, int Percentage)> Summaries
+    {
+        get
+        {
+            if (_items is null)
+            {
+                yield break;
+            }
+
+            yield return BuildSummary("Exotics", _items.Where(item => item.Rarity == ItemRarity.Exotic));
+            yield return BuildSummary("Named", _items.Where(item => item.Rarity == ItemRarity.Named));
+            yield return BuildSummary("Weapons", _items.Where(item => item.Category == ItemCategory.Weapon));
+            yield return BuildSummary("Gear", _items.Where(item => item.Category == ItemCategory.Gear));
+        }
+    }
+
+    private string SyncStatusText => _syncState.LastSuccessfulSyncUtc is { } lastSuccess
+        ? $"Catalog synced {lastSuccess:yyyy-MM-dd HH:mm} UTC · {_syncState.ItemCount} items"
+        : "Catalog has not been synced yet.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _items = await Catalog.GetItemsAsync(CancellationToken.None);
+        _syncState = await Catalog.GetSyncStateAsync(CancellationToken.None);
+    }
+
+    private static (string Label, int Collected, int Total, int Percentage) BuildSummary(
+        string label,
+        IEnumerable<Item> items)
+    {
+        var all = items.ToList();
+        var collected = all.Count(item => item.CollectedUtc.HasValue);
+        var percentage = all.Count == 0 ? 0 : (int)Math.Round(100.0 * collected / all.Count);
+        return (label, collected, all.Count, percentage);
+    }
+}
