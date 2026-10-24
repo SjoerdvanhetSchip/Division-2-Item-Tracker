@@ -38,6 +38,7 @@ There is no authentication, no per-user state, and no migrations.
 | `.gitignore` | Ignores build output, the SQLite files, and `.idea/`. |
 | `openspec/` | OpenSpec project: `config.yaml`, `specs/`, `changes/`, and `changes/archive/`. |
 | `.opencode/` | Generated OpenSpec skills and commands. |
+| `opencode.json` | OpenCode config for this solution: loads the skills in `.opencode/skills` and pulls in `../AGENTS.md`. The repository-level config one folder up still applies. |
 | `Division 2 Item Tracker/` | The web application. |
 | `Division 2 Item Tracker/Program.cs` | Host bootstrap: database factory, services, hosted startup sync. |
 | `Division 2 Item Tracker/App.razor`, `Routes.razor` | HTML document and router. |

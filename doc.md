@@ -128,6 +128,7 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `.gitignore` | Ignores build output, the SQLite files, and `.idea/`. |
 | `openspec/` | OpenSpec project: `config.yaml`, `specs/`, `changes/`, and `changes/archive/`. |
 | `.opencode/` | Generated OpenSpec skills and commands. |
+| `opencode.json` | OpenCode config for this solution: loads the skills in `.opencode/skills` and the repository-level `../AGENTS.md`; inherits `../opencode.json`. |
 | `Division 2 Item Tracker.slnx` | The solution (XML format). |
 | `Division 2 Item Tracker/` | The web application. |
 | `Division 2 Item Tracker/Program.cs` | Host bootstrap and service registration. |
