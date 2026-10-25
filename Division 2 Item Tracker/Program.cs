@@ -47,7 +47,7 @@ using (var scope = app.Services.CreateScope())
 {
     var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<ItemTrackerDbContext>>();
     await using var db = await dbFactory.CreateDbContextAsync();
-    await db.Database.EnsureCreatedAsync();
+    await DatabaseInitializer.InitializeAsync(db);
 }
 
 await app.RunAsync();

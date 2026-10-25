@@ -89,6 +89,134 @@ public sealed class CatalogSyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SyncAsync_GearEntry_StoresGearSlotAndNoWeaponType()
+    {
+        var service = CreateService();
+
+        await service.SyncAsync(
+            [BuildEntry("named-gear-b", "Ammo Dump", ItemCategory.Gear, "Chest", GearSlot.Chest)],
+            CancellationToken.None);
+
+        await using var db = _database.Factory.CreateDbContext();
+        var stored = await db.Items.SingleAsync();
+        Assert.Equal(ItemCategory.Gear, stored.Category);
+        Assert.Equal(GearSlot.Chest, stored.GearSlot);
+        Assert.Null(stored.WeaponType);
+    }
+
+    [Fact]
+    public async Task SyncAsync_WeaponEntry_StoresWeaponTypeAndNoGearSlot()
+    {
+        var service = CreateService();
+
+        await service.SyncAsync(
+            [BuildEntry("exotic-weapon-a", "Test LMG", slot: "LMG", weaponType: WeaponType.LightMachineGun)],
+            CancellationToken.None);
+
+        await using var db = _database.Factory.CreateDbContext();
+        var stored = await db.Items.SingleAsync();
+        Assert.Equal(ItemCategory.Weapon, stored.Category);
+        Assert.Equal(WeaponType.LightMachineGun, stored.WeaponType);
+        Assert.Null(stored.GearSlot);
+    }
+
+    [Fact]
+    public async Task SyncAsync_UnknownSlotText_StoresRawTextWithEmptyTypes()
+    {
+        var service = CreateService();
+
+        await service.SyncAsync(
+            [BuildEntry("exotic-weapon-a", "Test Crossbow", slot: "Crossbow")],
+            CancellationToken.None);
+
+        await using var db = _database.Factory.CreateDbContext();
+        var stored = await db.Items.SingleAsync();
+        Assert.Equal("Crossbow", stored.Slot);
+        Assert.Null(stored.GearSlot);
+        Assert.Null(stored.WeaponType);
+    }
+
+    [Fact]
+    public async Task SyncAsync_OtherEntry_StoresNoType()
+    {
+        var service = CreateService();
+
+        await service.SyncAsync(
+            [BuildEntry("mystery-item-a", "Mystery", ItemCategory.Other, "Crossbow")],
+            CancellationToken.None);
+
+        await using var db = _database.Factory.CreateDbContext();
+        var stored = await db.Items.SingleAsync();
+        Assert.Equal(ItemCategory.Other, stored.Category);
+        Assert.Null(stored.GearSlot);
+        Assert.Null(stored.WeaponType);
+    }
+
+    [Fact]
+    public async Task SyncAsync_TypeChanges_UpdatesTheItemAndCountsIt()
+    {
+        var service = CreateService();
+        await service.SyncAsync(
+            [BuildEntry("exotic-weapon-a", "Test Rifle", slot: "Rifle", weaponType: WeaponType.Rifle)],
+            CancellationToken.None);
+
+        var result = await service.SyncAsync(
+            [BuildEntry("exotic-weapon-a", "Test Rifle", slot: "Marksman Rifle", weaponType: WeaponType.MarksmanRifle)],
+            CancellationToken.None);
+
+        Assert.Equal(1, result.Updated);
+
+        await using var db = _database.Factory.CreateDbContext();
+        var stored = await db.Items.SingleAsync();
+        Assert.Equal("Marksman Rifle", stored.Slot);
+        Assert.Equal(WeaponType.MarksmanRifle, stored.WeaponType);
+    }
+
+    [Fact]
+    public async Task SyncAsync_EmptyTypeBecomesRecognized_ReclassifiesTheItem()
+    {
+        var service = CreateService();
+        await service.SyncAsync(
+            [BuildEntry("exotic-weapon-a", "Test Rifle", slot: "Marksman Rifle")],
+            CancellationToken.None);
+
+        var result = await service.SyncAsync(
+            [BuildEntry("exotic-weapon-a", "Test Rifle", slot: "Marksman Rifle", weaponType: WeaponType.MarksmanRifle)],
+            CancellationToken.None);
+
+        Assert.Equal(1, result.Updated);
+
+        await using var db = _database.Factory.CreateDbContext();
+        Assert.Equal(WeaponType.MarksmanRifle, (await db.Items.SingleAsync()).WeaponType);
+    }
+
+    [Fact]
+    public async Task SyncAsync_CollectedItemTypeChanges_KeepsTheCollectionTimestamp()
+    {
+        var service = CreateService();
+        await service.SyncAsync(
+            [BuildEntry("exotic-weapon-a", "Test Rifle", slot: "Rifle", weaponType: WeaponType.Rifle)],
+            CancellationToken.None);
+
+        var collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        await using (var db = _database.Factory.CreateDbContext())
+        {
+            var item = await db.Items.SingleAsync();
+            item.CollectedUtc = collectedAt;
+            await db.SaveChangesAsync();
+        }
+
+        await service.SyncAsync(
+            [BuildEntry("exotic-weapon-a", "Test Rifle", slot: "Marksman Rifle", weaponType: WeaponType.MarksmanRifle)],
+            CancellationToken.None);
+
+        await using var verify = _database.Factory.CreateDbContext();
+        var stored = await verify.Items.SingleAsync();
+        Assert.Equal(WeaponType.MarksmanRifle, stored.WeaponType);
+        Assert.Equal(collectedAt, stored.CollectedUtc);
+    }
+
+    [Fact]
     public async Task RecordFailureAsync_KeepsLastSuccessAndStoresTheError()
     {
         var service = CreateService();
@@ -105,12 +233,20 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(_clock.Now.UtcDateTime, state.LastAttemptUtc);
     }
 
-    private static CatalogEntry BuildEntry(string sourceId, string name) => new(
+    private static CatalogEntry BuildEntry(
+        string sourceId,
+        string name,
+        ItemCategory category = ItemCategory.Weapon,
+        string slot = "Assault Rifle",
+        GearSlot? gearSlot = null,
+        WeaponType? weaponType = null) => new(
         SourceId: sourceId,
         Name: name,
         Rarity: ItemRarity.Exotic,
-        Category: ItemCategory.Weapon,
-        Slot: "Assault Rifle",
+        Category: category,
+        Slot: slot,
+        GearSlot: gearSlot,
+        WeaponType: weaponType,
         BrandOrVariant: "LVOA-C",
         TalentName: "Actum Est",
         TalentDescription: "Shock ammo.",

@@ -29,14 +29,32 @@ hours, and on demand through a **Refresh catalog** button. The application runs 
 
 1. **Read** — `ProtoTrackCatalogSource` fetches three wiki pages over HTTP: `exotic-gear.php`,
    `named-weapons.php`, and `named-gear.php`.
-2. **Map** — `ProtoTrackItemParser` turns each page into `CatalogEntry` records. This is the only
-   place that knows ProtoTrack's markup.
-3. **Store** — `CatalogSyncService` upserts the entries into SQLite. Catalog columns are
-   overwritten; `CollectedUtc` and `FirstSeenUtc` are never touched by a refresh.
+2. **Map** — `ProtoTrackItemParser` turns each page into `CatalogEntry` records, classifies the
+   slot text within the entry's category, and keeps an unrecognized category as **Other**. This is
+   the only place that knows ProtoTrack's markup. `CatalogPageValidator` rejects a page that yields
+   no gear or weapon item.
+3. **Store** — `CatalogSyncService` upserts the entries into SQLite, including the category, gear
+   slot, weapon type, and raw slot text. Catalog columns are overwritten; `CollectedUtc` and
+   `FirstSeenUtc` are never touched by a refresh.
 4. **Present** — `ItemCatalogService` reads active items and writes collection state. `Pages/Items`
    renders the checklist and `Pages/Home` the totals.
 
 The current source yields **260 items**: 81 exotics, 110 named weapons, and 69 named gear pieces.
+
+## Item taxonomy
+
+Categories are the main slots: **Gear**, **Weapons**, and **Other**. Gear and Weapons carry one
+specific sub-type; Other has none.
+
+| Category | Specific types |
+|----------|----------------|
+| Gear | Mask, Backpack, Chest, Gloves, Holster, Kneepads |
+| Weapons | Pistol, SMG, Assault Rifle, LMG, Rifle, Shotgun, Marksman Rifle |
+| Other | — |
+
+`Item.Slot` keeps the raw source text. A recognized text is normalized to its canonical label and
+stored in `GearSlot` or `WeaponType`; an unknown text stays verbatim with no type. An item whose
+category cannot be determined is Other rather than being dropped.
 
 ## Refresh behavior
 
@@ -56,22 +74,28 @@ The current source yields **260 items**: 81 exotics, 110 named weapons, and 69 n
 
 | Table | Purpose |
 |-------|---------|
-| `Items` | One row per exotic or named item. Identity (`SourceId`), display fields (name, rarity, category, slot, brand or base variant, talent, attributes, acquisition), `SourceUrl`, `IsActive`, timestamps, and `CollectedUtc` (the checkbox). |
+| `Items` | One row per exotic or named item. Identity (`SourceId`), display fields (name, rarity, category, raw slot text, gear slot, weapon type, brand or base variant, talent, attributes, acquisition), `SourceUrl`, `IsActive`, timestamps, and `CollectedUtc` (the checkbox). |
 | `SyncStates` | One row (`Id = 1`): last successful sync, last attempt, last error, item count. |
 
 `SourceId` is ProtoTrack's reference id (for example `exotic-weapon-a30862a6566aafdb`) and is
 unique. It is the key a refresh matches on.
 
-The database file is created on first run with `Database.EnsureCreated()` in the project working
-directory and is ignored by git. There are **no migrations yet**; a schema change currently means
-deleting the file or adding migrations.
+`GearSlot` and `WeaponType` are nullable and stored as enum names. At most one is set: a gear item
+can hold a gear slot, a weapon item a weapon type, and an Other item neither. An unrecognized slot
+text leaves both empty and stays verbatim in `Slot`. The parser enforces that invariant; the
+database does not.
+
+The database file is created on first run in the project working directory and is ignored by git.
+`DatabaseInitializer` baselines a database created before migrations existed, then applies the
+versioned EF Core migrations in `Data/Migrations/`. A schema change is a new migration, not a
+deleted database.
 
 ## Pages
 
 | Route | Component | Role |
 |-------|-----------|------|
-| `/` | `Pages/Home.razor` | Collected/total per rarity and category, last sync, link to the checklist. |
-| `/items` | `Pages/Items.razor` | The checklist: search, rarity and category filters, hide-collected toggle, grouped rows with checkboxes, sync status, refresh button. |
+| `/` | `Pages/Home.razor` | Collected/total per rarity and category, plus Other when it has items, last sync, link to the checklist. |
+| `/items` | `Pages/Items.razor` | The checklist: search, rarity, category, and cascading slot/type filters, hide-collected toggle, grouped rows with checkboxes, sync status, refresh button. |
 | `/error` | `Pages/Error.razor` | Exception handler target. |
 | `/not-found` | `Pages/NotFound.razor` | Router fallback. |
 
@@ -136,7 +160,7 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `Division 2 Item Tracker/Pages/` | Routable components. |
 | `Division 2 Item Tracker/Layout/` | Layout and navigation. |
 | `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, enums, sync state, sync result. |
-| `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext`. |
+| `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext`, `DatabaseInitializer`, and EF Core migrations. |
 | `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes. |
 | `Division 2 Item Tracker/Services/ProtoTrack/` | Options, HTTP source, HTML parser. |
 | `Division 2 Item Tracker/wwwroot/` | Static assets: CSS, Bootstrap, icons. |
@@ -167,13 +191,11 @@ the repository root.
 
 These are deliberate gaps, not accidents. Ask before settling one.
 
-1. **Schema evolution** — stay on `EnsureCreated`, or adopt EF Core migrations before the schema
-   changes again?
-2. **Item detail** — the database stores talent, attributes, and acquisition text, but the UI only
+1. **Item detail** — the database stores talent, attributes, and acquisition text, but the UI only
    shows a one-line summary. Add a detail panel or item page?
-3. **Collection history** — one timestamp per item is enough for a single user. Multiple agents or
+2. **Collection history** — one timestamp per item is enough for a single user. Multiple agents or
    per-character tracking would need a separate table.
-4. **Hosting** — the app is run locally. Publishing it for others needs a host and a decision about
+3. **Hosting** — the app is run locally. Publishing it for others needs a host and a decision about
    shared versus per-user collection state.
 
 ## Design principles
@@ -189,8 +211,9 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.402, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 16 tests covering the parser, sync upsert and
-  deactivation, collection timestamps, and the empty-item guard.
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 54 tests covering the slot/type vocabularies,
+  parser classification, the page guard, sync upsert/deactivation/classification, the checklist
+  filters, collection timestamps, and the migration baseline and backfill.
 - `openspec validate --all` from the git repository root validates the baseline specs and any
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch

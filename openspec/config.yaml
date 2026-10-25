@@ -11,8 +11,9 @@ context: |
   Constraints that are not obvious from the code:
   - prototrack.gg sends no CORS headers. Catalog fetching stays server-side;
     never move source access into browser code.
-  - The database is created with EnsureCreated and has no migrations. A schema
-    change needs a deliberate decision before implementation.
+  - The database is created and upgraded with EF Core migrations. A database
+    created before migrations existed is baselined by DatabaseInitializer. A
+    schema change needs a new migration.
   - Refreshes overwrite catalog columns only. CollectedUtc and FirstSeenUtc
     survive, and items missing from the source are deactivated, not deleted.
   - The app is local and single-user with no authentication.

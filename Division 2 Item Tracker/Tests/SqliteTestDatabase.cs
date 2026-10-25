@@ -21,7 +21,7 @@ internal sealed class SqliteTestDatabase : IDisposable
         Factory = new TestDbContextFactory(options);
 
         using var db = Factory.CreateDbContext();
-        db.Database.EnsureCreated();
+        db.Database.Migrate();
     }
 
     public TestDbContextFactory Factory { get; }

@@ -38,12 +38,13 @@ public static partial class ProtoTrackItemParser
             var slotLine = Clean(FirstGroup(SlotRegex(), card.Value));
             var rarity = ReadRarity(slotLine);
             var category = ReadCategory(sourceId, detail);
-            if (name.Length == 0 || rarity is null || category is null)
+            if (name.Length == 0 || rarity is null)
             {
                 continue;
             }
 
-            var slot = slotLine.Split('·', 2).Last().Trim();
+            var slotText = slotLine.Split('·', 2).Last().Trim();
+            var (slot, gearSlot, weaponType) = ClassifySlot(category, slotText);
             var variant = Clean(FirstGroup(VariantRegex(), detail));
             var context = Clean(FirstGroup(ContextRegex(), card.Value));
             var talent = ReadTalent(detail);
@@ -52,9 +53,11 @@ public static partial class ProtoTrackItemParser
                 SourceId: sourceId,
                 Name: name,
                 Rarity: rarity.Value,
-                Category: category.Value,
+                Category: category,
                 Slot: slot,
-                BrandOrVariant: category.Value == ItemCategory.Weapon
+                GearSlot: gearSlot,
+                WeaponType: weaponType,
+                BrandOrVariant: category == ItemCategory.Weapon
                     ? FirstNonEmpty(variant, context)
                     : context,
                 TalentName: talent.Name,
@@ -93,7 +96,7 @@ public static partial class ProtoTrackItemParser
         return null;
     }
 
-    private static ItemCategory? ReadCategory(string sourceId, string detail)
+    private static ItemCategory ReadCategory(string sourceId, string detail)
     {
         if (sourceId.Contains("-weapon-", StringComparison.OrdinalIgnoreCase))
         {
@@ -115,7 +118,29 @@ public static partial class ProtoTrackItemParser
             return ItemCategory.Gear;
         }
 
-        return null;
+        return ItemCategory.Other;
+    }
+
+    /// <summary>
+    /// Classifies the slot text within the entry's category. The canonical label replaces a
+    /// recognized text; an unknown text, or one from the other category, stays verbatim without a
+    /// type. Other entries never carry a type.
+    /// </summary>
+    private static (string Slot, GearSlot? GearSlot, WeaponType? WeaponType) ClassifySlot(
+        ItemCategory category,
+        string slotText)
+    {
+        if (category == ItemCategory.Gear && GearSlotVocabulary.TryParse(slotText, out var gearSlot))
+        {
+            return (GearSlotVocabulary.Label(gearSlot), gearSlot, null);
+        }
+
+        if (category == ItemCategory.Weapon && WeaponTypeVocabulary.TryParse(slotText, out var weaponType))
+        {
+            return (WeaponTypeVocabulary.Label(weaponType), null, weaponType);
+        }
+
+        return (slotText, null, null);
     }
 
     /// <summary>

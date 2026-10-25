@@ -10,6 +10,8 @@ public sealed record CatalogEntry(
     ItemRarity Rarity,
     ItemCategory Category,
     string Slot,
+    GearSlot? GearSlot,
+    WeaponType? WeaponType,
     string BrandOrVariant,
     string TalentName,
     string TalentDescription,

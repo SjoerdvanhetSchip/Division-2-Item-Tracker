@@ -18,10 +18,18 @@ public sealed class ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> 
         item.Property(storedItem => storedItem.Rarity).HasConversion<string>().HasMaxLength(16);
         item.Property(storedItem => storedItem.Category).HasConversion<string>().HasMaxLength(16);
         item.Property(storedItem => storedItem.Slot).HasMaxLength(64);
+        item.Property(storedItem => storedItem.GearSlot).HasConversion<string>().HasMaxLength(32);
+        item.Property(storedItem => storedItem.WeaponType).HasConversion<string>().HasMaxLength(32);
         item.Property(storedItem => storedItem.BrandOrVariant).HasMaxLength(200);
         item.Property(storedItem => storedItem.TalentName).HasMaxLength(200);
         item.Property(storedItem => storedItem.SourceUrl).HasMaxLength(400);
-        item.HasIndex(storedItem => new { storedItem.IsActive, storedItem.Category, storedItem.Slot });
+        item.HasIndex(storedItem => new
+        {
+            storedItem.IsActive,
+            storedItem.Category,
+            storedItem.GearSlot,
+            storedItem.WeaponType
+        });
 
         var syncState = modelBuilder.Entity<CatalogSyncState>();
         syncState.Property(state => state.LastError).HasMaxLength(1000);

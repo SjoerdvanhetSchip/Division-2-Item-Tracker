@@ -22,6 +22,8 @@ public sealed class ProtoTrackItemParserTests
         Assert.Equal(ItemRarity.Exotic, entry.Rarity);
         Assert.Equal(ItemCategory.Weapon, entry.Category);
         Assert.Equal("Assault Rifle", entry.Slot);
+        Assert.Equal(WeaponType.AssaultRifle, entry.WeaponType);
+        Assert.Null(entry.GearSlot);
         Assert.Equal("LVOA-C", entry.BrandOrVariant);
         Assert.Equal("Actum Est", entry.TalentName);
         Assert.Contains("shock ammo", entry.TalentDescription);
@@ -43,6 +45,8 @@ public sealed class ProtoTrackItemParserTests
         Assert.Equal(ItemRarity.Named, entry.Rarity);
         Assert.Equal(ItemCategory.Weapon, entry.Category);
         Assert.Equal("Rifle", entry.Slot);
+        Assert.Equal(WeaponType.Rifle, entry.WeaponType);
+        Assert.Null(entry.GearSlot);
         Assert.Equal("USC .45 ACP", entry.BrandOrVariant);
         Assert.Equal("Perfect Soft Spot", entry.TalentName);
         Assert.Contains("+32% Weapon Damage", entry.TalentDescription);
@@ -59,6 +63,8 @@ public sealed class ProtoTrackItemParserTests
         Assert.Equal(ItemRarity.Named, entry.Rarity);
         Assert.Equal(ItemCategory.Gear, entry.Category);
         Assert.Equal("Holster", entry.Slot);
+        Assert.Equal(GearSlot.Holster, entry.GearSlot);
+        Assert.Null(entry.WeaponType);
         Assert.Equal("Badger Tuff", entry.BrandOrVariant);
         Assert.Equal(string.Empty, entry.TalentName);
         Assert.Contains("+10% Ammo Capacity", entry.Attributes);
@@ -72,6 +78,8 @@ public sealed class ProtoTrackItemParserTests
 
         var entry = Assert.Single(entries);
         Assert.Equal("Anarchist's Cookbook", entry.Name);
+        Assert.Equal(GearSlot.Backpack, entry.GearSlot);
+        Assert.Null(entry.WeaponType);
         Assert.Equal("Perfectly Wicked", entry.TalentName);
         Assert.Contains("27s", entry.TalentDescription);
     }
@@ -107,6 +115,80 @@ public sealed class ProtoTrackItemParserTests
 
         Assert.Empty(entries);
     }
+
+    [Fact]
+    public void Parse_WeaponSlotInDifferentCase_StoresCanonicalLabelAndType()
+    {
+        var html = BuildItemHtml(
+            "named-weapon-smg",
+            "Test SMG",
+            "Named · smg",
+            """<section data-reference-panel="attributes"><div class="reference-core"><span>Weapon type</span><strong>SMG</strong></div></section>""");
+
+        var entry = Assert.Single(ProtoTrackItemParser.Parse(html, PageUrl));
+
+        Assert.Equal("SMG", entry.Slot);
+        Assert.Equal(WeaponType.SubmachineGun, entry.WeaponType);
+    }
+
+    [Fact]
+    public void Parse_UnknownWeaponType_KeepsRawTextAndLeavesTypeEmpty()
+    {
+        var unknown = BuildItemHtml(
+            "named-weapon-crossbow",
+            "Test Crossbow",
+            "Named · Crossbow",
+            """<section data-reference-panel="attributes"><div class="reference-core"><span>Weapon type</span><strong>Crossbow</strong></div></section>""");
+
+        var entries = ProtoTrackItemParser.Parse(unknown + ExoticWeaponHtml, PageUrl);
+
+        Assert.Equal(2, entries.Count);
+        var entry = Assert.Single(entries, candidate => candidate.SourceId == "named-weapon-crossbow");
+        Assert.Equal("Crossbow", entry.Slot);
+        Assert.Null(entry.WeaponType);
+    }
+
+    [Fact]
+    public void Parse_GearWithWeaponTypeText_KeepsTextAndLeavesGearSlotEmpty()
+    {
+        var html = BuildItemHtml(
+            "named-gear-assault-rifle",
+            "Misclassified Gear",
+            "Named · Assault Rifle",
+            """<section data-reference-panel="attributes"><div class="reference-core"><span>Gear slot</span><strong>Assault Rifle</strong></div></section>""");
+
+        var entry = Assert.Single(ProtoTrackItemParser.Parse(html, PageUrl));
+
+        Assert.Equal(ItemCategory.Gear, entry.Category);
+        Assert.Equal("Assault Rifle", entry.Slot);
+        Assert.Null(entry.GearSlot);
+        Assert.Null(entry.WeaponType);
+    }
+
+    [Fact]
+    public void Parse_CardWithUnknownCategory_ReturnsOtherEntry()
+    {
+        var html = BuildItemHtml(
+            "mystery-item-1",
+            "Mystery Item",
+            "Exotic · Crossbow",
+            """<section data-reference-panel="attributes"><p>Unknown</p></section>""");
+
+        var entry = Assert.Single(ProtoTrackItemParser.Parse(html, PageUrl));
+
+        Assert.Equal(ItemCategory.Other, entry.Category);
+        Assert.Equal("Crossbow", entry.Slot);
+        Assert.Null(entry.GearSlot);
+        Assert.Null(entry.WeaponType);
+    }
+
+    private static string BuildItemHtml(string sourceId, string name, string slotLine, string detail) =>
+        $"""
+         <a class="set-card reference-card" id="{sourceId}" href="?item={sourceId}">
+         <h2>{name}</h2><span class="reference-slot">{slotLine}</span>
+         </a>
+         <template data-reference-details="{sourceId}"><div>{detail}</div></template>
+         """;
 
     private const string ExoticWeaponHtml = """
         <a class="set-card reference-card" id="exotic-weapon-a30862a6566aafdb" href="?item=exotic-weapon-a30862a6566aafdb#reference-static-detail" data-reference-id="exotic-weapon-a30862a6566aafdb" data-slot="" data-type="ar" data-kind="weapon" aria-haspopup="dialog">

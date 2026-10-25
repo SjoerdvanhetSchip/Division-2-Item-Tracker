@@ -13,7 +13,8 @@ dotnet run --project "Division 2 Item Tracker"
 ```
 
 Open the printed URL (by default `http://localhost:5034`). The first start creates `itemtracker.db`
-in the project folder and reads 260 items: 81 exotics and 179 named items.
+in the project folder, applies the EF Core migrations, and reads 260 items: 81 exotics and 179 named
+items. An existing database is upgraded in place, keeping your collection state.
 
 The catalog refreshes automatically when it is older than 24 hours, and on demand with the
 **Refresh catalog** button on the Items page.

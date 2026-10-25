@@ -44,11 +44,7 @@ public sealed class ProtoTrackCatalogSource(
             }
 
             var pageEntries = ProtoTrackItemParser.Parse(html, pageUrl);
-            if (pageEntries.Count == 0)
-            {
-                throw new InvalidDataException(
-                    $"ProtoTrack returned no items for {pageUrl}. The page markup may have changed.");
-            }
+            CatalogPageValidator.EnsureRecognizable(pageEntries, pageUrl);
 
             logger.LogInformation("Read {ItemCount} items from {PageUrl}.", pageEntries.Count, pageUrl);
             entries.AddRange(pageEntries);

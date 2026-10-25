@@ -50,7 +50,7 @@ else if (_items.Count == 0)
 else
 {
     <div class="filters">
-        <input class="form-control" type="search" placeholder="Search name, talent, or brand"
+        <input class="form-control" type="search" placeholder="Search name, talent, brand, or slot"
                aria-label="Search items" @bind="_search" @bind:event="oninput"/>
 
         <select class="form-select" aria-label="Rarity" @bind="_rarity">
@@ -61,13 +61,25 @@ else
             }
         </select>
 
-        <select class="form-select" aria-label="Category" @bind="_category">
+        <select class="form-select" aria-label="Category" @bind="_category"
+                @bind:after="NormalizeTypeAfterCategoryChange">
             <option value="">Gear and weapons</option>
             @foreach (var category in Enum.GetValues<ItemCategory>())
             {
-                <option value="@category">@(category == ItemCategory.Gear ? "Gear" : "Weapons")</option>
+                <option value="@category">@CategoryLabel(category)</option>
             }
         </select>
+
+        @if (_category != ItemCategory.Other)
+        {
+            <select class="form-select" aria-label="Slot or type" @bind="_typeKey">
+                <option value="">All types</option>
+                @foreach (var option in TypeOptions)
+                {
+                    <option value="@option.Key">@option.Label</option>
+                }
+            </select>
+        }
 
         <div class="form-check hide-collected">
             <input class="form-check-input" type="checkbox" id="hide-collected" @bind="_hideCollected"/>
@@ -128,40 +140,27 @@ else
     private string _search = string.Empty;
     private ItemRarity? _rarity;
     private ItemCategory? _category;
+    private string _typeKey = string.Empty;
     private bool _hideCollected;
 
-    private IEnumerable<Item> FilteredItems
-    {
-        get
-        {
-            var items = _items ?? [];
-            if (_rarity is { } rarity)
-            {
-                items = items.Where(item => item.Rarity == rarity).ToList();
-            }
+    private IReadOnlyList<ItemTypeOption> TypeOptions => _items is null
+        ? []
+        : ChecklistFilter.GetTypeOptions(_items, _category);
 
-            if (_category is { } category)
-            {
-                items = items.Where(item => item.Category == category).ToList();
-            }
+    private ItemTypeOption? SelectedType =>
+        TypeOptions.FirstOrDefault(option => option.Key == _typeKey);
 
-            if (_hideCollected)
-            {
-                items = items.Where(item => item.CollectedUtc is null).ToList();
-            }
-
-            var search = _search.Trim();
-            if (search.Length > 0)
-            {
-                items = items.Where(item => Matches(item, search)).ToList();
-            }
-
-            return items;
-        }
-    }
+    private IReadOnlyList<Item> FilteredItems => ChecklistFilter.Apply(
+        _items ?? [],
+        new ItemFilters(
+            Rarity: _rarity,
+            Category: _category,
+            Type: SelectedType,
+            HideCollected: _hideCollected,
+            Search: _search));
 
     private IEnumerable<IGrouping<string, Item>> VisibleGroups => FilteredItems
-        .GroupBy(item => $"{CategoryLabel(item.Category)} · {item.Slot}")
+        .GroupBy(item => $"{CategoryLabel(item.Category)} · {GroupSlotText(item)}")
         .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
 
     private int CollectedCount => _items?.Count(item => item.CollectedUtc.HasValue) ?? 0;
@@ -223,6 +222,14 @@ else
     {
         _items = await Catalog.GetItemsAsync(_cancellation.Token);
         _syncState = await Catalog.GetSyncStateAsync(_cancellation.Token);
+        NormalizeTypeAfterCategoryChange();
+    }
+
+    private void NormalizeTypeAfterCategoryChange()
+    {
+        _typeKey = ChecklistFilter
+            .NormalizeType(SelectedType, _items ?? [], _category)?
+            .Key ?? string.Empty;
     }
 
     private async Task ToggleCollectedAsync(Item item, ChangeEventArgs args)
@@ -239,14 +246,15 @@ else
         }
     }
 
-    private static bool Matches(Item item, string search) =>
-        item.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
-        || item.TalentName.Contains(search, StringComparison.OrdinalIgnoreCase)
-        || item.BrandOrVariant.Contains(search, StringComparison.OrdinalIgnoreCase)
-        || item.Slot.Contains(search, StringComparison.OrdinalIgnoreCase);
+    private static string CategoryLabel(ItemCategory category) => category switch
+    {
+        ItemCategory.Gear => "Gear",
+        ItemCategory.Weapon => "Weapons",
+        _ => "Other"
+    };
 
-    private static string CategoryLabel(ItemCategory category) =>
-        category == ItemCategory.Gear ? "Gear" : "Weapons";
+    private static string GroupSlotText(Item item) =>
+        string.IsNullOrWhiteSpace(item.Slot) ? "Other" : item.Slot;
 
     private static string BuildMeta(Item item) => string.Join(" · ", new[]
         {

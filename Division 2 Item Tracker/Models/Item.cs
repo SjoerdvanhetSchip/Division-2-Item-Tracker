@@ -18,8 +18,14 @@ public sealed class Item
 
     public ItemCategory Category { get; set; }
 
-    /// <summary>Gear slot or weapon type, for example <c>Mask</c> or <c>Assault Rifle</c>.</summary>
+    /// <summary>Raw slot text from the source, for example <c>Mask</c> or <c>Assault Rifle</c>.</summary>
     public string Slot { get; set; } = string.Empty;
+
+    /// <summary>Classified gear slot, or <c>null</c> for weapons, Other items, and unknown text.</summary>
+    public GearSlot? GearSlot { get; set; }
+
+    /// <summary>Classified weapon type, or <c>null</c> for gear, Other items, and unknown text.</summary>
+    public WeaponType? WeaponType { get; set; }
 
     /// <summary>Brand for named gear, base weapon variant for weapons.</summary>
     public string BrandOrVariant { get; set; } = string.Empty;

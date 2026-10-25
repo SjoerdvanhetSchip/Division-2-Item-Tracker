@@ -44,6 +44,8 @@ public sealed class CatalogSyncService(
                 Rarity = entry.Rarity,
                 Category = entry.Category,
                 Slot = entry.Slot,
+                GearSlot = entry.GearSlot,
+                WeaponType = entry.WeaponType,
                 BrandOrVariant = entry.BrandOrVariant,
                 TalentName = entry.TalentName,
                 TalentDescription = entry.TalentDescription,
@@ -106,6 +108,8 @@ public sealed class CatalogSyncService(
                       || item.Rarity != entry.Rarity
                       || item.Category != entry.Category
                       || item.Slot != entry.Slot
+                      || item.GearSlot != entry.GearSlot
+                      || item.WeaponType != entry.WeaponType
                       || item.BrandOrVariant != entry.BrandOrVariant
                       || item.TalentName != entry.TalentName
                       || item.TalentDescription != entry.TalentDescription
@@ -117,6 +121,8 @@ public sealed class CatalogSyncService(
         item.Rarity = entry.Rarity;
         item.Category = entry.Category;
         item.Slot = entry.Slot;
+        item.GearSlot = entry.GearSlot;
+        item.WeaponType = entry.WeaponType;
         item.BrandOrVariant = entry.BrandOrVariant;
         item.TalentName = entry.TalentName;
         item.TalentDescription = entry.TalentDescription;

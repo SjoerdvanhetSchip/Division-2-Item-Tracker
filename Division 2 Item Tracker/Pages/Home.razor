@@ -58,6 +58,12 @@ else
             yield return BuildSummary("Named", _items.Where(item => item.Rarity == ItemRarity.Named));
             yield return BuildSummary("Weapons", _items.Where(item => item.Category == ItemCategory.Weapon));
             yield return BuildSummary("Gear", _items.Where(item => item.Category == ItemCategory.Gear));
+
+            var others = _items.Where(item => item.Category == ItemCategory.Other).ToList();
+            if (others.Count > 0)
+            {
+                yield return BuildSummary("Other", others);
+            }
         }
     }
 

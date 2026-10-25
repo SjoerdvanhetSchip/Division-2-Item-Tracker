@@ -1,0 +1,96 @@
+using Division_2_Item_Tracker.Models;
+
+namespace Division_2_Item_Tracker.Tests;
+
+public sealed class SlotVocabularyTests
+{
+    [Fact]
+    public void GearSlotTryParse_KnownLabel_ReturnsTheSlot()
+    {
+        var parsed = GearSlotVocabulary.TryParse("Chest", out var slot);
+
+        Assert.True(parsed);
+        Assert.Equal(GearSlot.Chest, slot);
+    }
+
+    [Fact]
+    public void GearSlotTryParse_MixedCaseLabel_ReturnsTheSlot()
+    {
+        var parsed = GearSlotVocabulary.TryParse("kNeEpAdS", out var slot);
+
+        Assert.True(parsed);
+        Assert.Equal(GearSlot.Kneepads, slot);
+    }
+
+    [Fact]
+    public void GearSlotTryParse_UnknownText_ReturnsFalse()
+    {
+        var parsed = GearSlotVocabulary.TryParse("Crossbow", out _);
+
+        Assert.False(parsed);
+    }
+
+    [Fact]
+    public void GearSlotLabel_KnownSlot_ReturnsTheCanonicalLabel()
+    {
+        Assert.Equal("Backpack", GearSlotVocabulary.Label(GearSlot.Backpack));
+    }
+
+    [Fact]
+    public void GearSlotVocabulary_All_KeepsCanonicalOrder()
+    {
+        Assert.Equal(
+            [GearSlot.Mask, GearSlot.Backpack, GearSlot.Chest, GearSlot.Gloves, GearSlot.Holster, GearSlot.Kneepads],
+            GearSlotVocabulary.All.Select(entry => entry.Value));
+    }
+
+    [Fact]
+    public void WeaponTypeTryParse_KnownLabel_ReturnsTheType()
+    {
+        var parsed = WeaponTypeVocabulary.TryParse("Assault Rifle", out var type);
+
+        Assert.True(parsed);
+        Assert.Equal(WeaponType.AssaultRifle, type);
+    }
+
+    [Fact]
+    public void WeaponTypeTryParse_MixedCaseLabel_ReturnsTheType()
+    {
+        var parsed = WeaponTypeVocabulary.TryParse("mArKsMaN rIfLe", out var type);
+
+        Assert.True(parsed);
+        Assert.Equal(WeaponType.MarksmanRifle, type);
+    }
+
+    [Fact]
+    public void WeaponTypeTryParse_UnknownText_ReturnsFalse()
+    {
+        var parsed = WeaponTypeVocabulary.TryParse("Crossbow", out _);
+
+        Assert.False(parsed);
+    }
+
+    [Fact]
+    public void WeaponTypeLabel_ShortEnumNames_ReturnTheSourceLabels()
+    {
+        Assert.Equal("SMG", WeaponTypeVocabulary.Label(WeaponType.SubmachineGun));
+        Assert.Equal("LMG", WeaponTypeVocabulary.Label(WeaponType.LightMachineGun));
+        Assert.Equal("Marksman Rifle", WeaponTypeVocabulary.Label(WeaponType.MarksmanRifle));
+    }
+
+    [Fact]
+    public void WeaponTypeVocabulary_All_KeepsCanonicalOrder()
+    {
+        Assert.Equal(
+            [
+                WeaponType.Pistol,
+                WeaponType.SubmachineGun,
+                WeaponType.AssaultRifle,
+                WeaponType.LightMachineGun,
+                WeaponType.Rifle,
+                WeaponType.Shotgun,
+                WeaponType.MarksmanRifle
+            ],
+            WeaponTypeVocabulary.All.Select(entry => entry.Value));
+    }
+}

@@ -25,9 +25,10 @@ It targets **.NET 10** (`net10.0`), with nullable reference types and implicit u
 - `Layout/MainLayout.razor` and `Layout/NavMenu.razor` are the shell.
 - `Models/`, `Data/`, and `Services/` hold the catalog model, the EF Core context, the ProtoTrack
   source and parser, and the sync/collection services.
-- `Tests/` holds the xUnit tests (16 at the time of writing).
+- `Tests/` holds the xUnit tests (54 at the time of writing).
 
-There is no authentication, no per-user state, and no migrations.
+There is no authentication and no per-user state. The schema is upgraded with EF Core migrations,
+including a baseline for databases created before them.
 
 ## How the solution is laid out
 
@@ -75,7 +76,7 @@ folders.
 
 - `dotnet build "Division 2 Item Tracker.slnx"` from the repository root succeeds on this machine
   (.NET SDK 10.0.402, 0 warnings, 0 errors as of the last check).
-- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (16 tests passing at the time of
+- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (54 tests passing at the time of
   writing). Never present a build as test evidence.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates
@@ -115,8 +116,10 @@ consistent with [`doc.md`](doc.md).
   `CollectedUtc` and `FirstSeenUtc` are preserved. Items that disappear are deactivated, not deleted.
 - **One refresh at a time.** Startup and the Items page share `CatalogSyncRunner`'s semaphore. Keep
   it a singleton; do not register a second runner or call the source directly from a page.
-- **SQLite is created with `EnsureCreated`.** There are no migrations, so a schema change requires a
-  deliberate decision (see `doc.md#open-questions`). The database file is gitignored.
+- **SQLite is upgraded with EF Core migrations.** `DatabaseInitializer` baselines a database created
+  before migrations existed, then applies pending migrations. Add a migration for every schema
+  change; never delete the database to change the schema, because that loses collection state. The
+  database file is gitignored.
 - **Test project location.** The test project lives in `Division 2 Item Tracker/Tests/`, inside the
   web project folder, and the web project excludes `Tests/**`. The git root is the solution folder
   one level above, so the tests are versioned too. Keep them next to the code they test.
