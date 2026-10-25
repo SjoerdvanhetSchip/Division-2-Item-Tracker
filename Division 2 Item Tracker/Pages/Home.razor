@@ -24,12 +24,34 @@ else if (_items.Count == 0)
 else
 {
     <div class="summary-grid">
-        @foreach (var summary in Summaries)
+        @foreach (var card in _cards)
         {
-            <div class="summary-card">
-                <span class="summary-label">@summary.Label</span>
-                <strong class="summary-value">@summary.Collected / @summary.Total</strong>
-                <span class="summary-detail">@summary.Percentage% collected</span>
+            <div class="summary-card" tabindex="@(card.Groups.Count > 0 ? "0" : null)">
+                <span class="summary-label">@card.Label</span>
+                <strong class="summary-value">@card.Collected / @card.Total</strong>
+                <span class="summary-detail">@card.Percentage% collected</span>
+                @if (card.Groups.Count > 0)
+                {
+                    <div class="summary-breakdown@(card.Groups.Count > 1 ? " summary-breakdown-grouped" : string.Empty)">
+                        @foreach (var group in card.Groups)
+                        {
+                            <div class="summary-breakdown-group">
+                                @if (card.Groups.Count > 1)
+                                {
+                                    <span class="summary-breakdown-heading">@group.Label</span>
+                                }
+
+                                @foreach (var type in group.Types)
+                                {
+                                    <span class="summary-breakdown-entry">
+                                        <span>@type.Label</span>
+                                        <span class="summary-breakdown-percentage">@type.Percentage%</span>
+                                    </span>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
             </div>
         }
     </div>
@@ -43,29 +65,8 @@ else
 
 @code {
     private IReadOnlyList<Item>? _items;
+    private IReadOnlyList<SummaryCard> _cards = [];
     private CatalogSyncState _syncState = new();
-
-    private IEnumerable<(string Label, int Collected, int Total, int Percentage)> Summaries
-    {
-        get
-        {
-            if (_items is null)
-            {
-                yield break;
-            }
-
-            yield return BuildSummary("Exotics", _items.Where(item => item.Rarity == ItemRarity.Exotic));
-            yield return BuildSummary("Named", _items.Where(item => item.Rarity == ItemRarity.Named));
-            yield return BuildSummary("Weapons", _items.Where(item => item.Category == ItemCategory.Weapon));
-            yield return BuildSummary("Gear", _items.Where(item => item.Category == ItemCategory.Gear));
-
-            var others = _items.Where(item => item.Category == ItemCategory.Other).ToList();
-            if (others.Count > 0)
-            {
-                yield return BuildSummary("Other", others);
-            }
-        }
-    }
 
     private string SyncStatusText => _syncState.LastSuccessfulSyncUtc is { } lastSuccess
         ? $"Catalog synced {lastSuccess:yyyy-MM-dd HH:mm} UTC · {_syncState.ItemCount} items"
@@ -74,16 +75,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         _items = await Catalog.GetItemsAsync(CancellationToken.None);
+        _cards = DashboardSummary.Build(_items);
         _syncState = await Catalog.GetSyncStateAsync(CancellationToken.None);
-    }
-
-    private static (string Label, int Collected, int Total, int Percentage) BuildSummary(
-        string label,
-        IEnumerable<Item> items)
-    {
-        var all = items.ToList();
-        var collected = all.Count(item => item.CollectedUtc.HasValue);
-        var percentage = all.Count == 0 ? 0 : (int)Math.Round(100.0 * collected / all.Count);
-        return (label, collected, all.Count, percentage);
     }
 }

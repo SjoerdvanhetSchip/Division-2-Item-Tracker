@@ -1,0 +1,234 @@
+using Division_2_Item_Tracker.Models;
+using Division_2_Item_Tracker.Services;
+
+namespace Division_2_Item_Tracker.Tests;
+
+public sealed class DashboardSummaryTests
+{
+    [Fact]
+    public void Build_WholeCatalog_ReturnsCardsInDisplayOrder()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Other, rarity: ItemRarity.Exotic, slot: "Crossbow"),
+            BuildItem(2, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Mask),
+            BuildItem(3, ItemCategory.Weapon, rarity: ItemRarity.Named, weaponType: WeaponType.Rifle),
+            BuildItem(4, ItemCategory.Gear, rarity: ItemRarity.Exotic, gearSlot: GearSlot.Chest)
+        };
+
+        var cards = DashboardSummary.Build(items);
+
+        Assert.Equal(["Exotics", "Named", "Weapons", "Gear", "Other"], cards.Select(card => card.Label));
+    }
+
+    [Fact]
+    public void Build_NoOtherItems_OmitsTheOtherCard()
+    {
+        var items = new[] { BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Mask) };
+
+        var cards = DashboardSummary.Build(items);
+
+        Assert.DoesNotContain(cards, card => card.Label == "Other");
+    }
+
+    [Fact]
+    public void Build_CardCounts_AddCollectedAndTotalPerBanner()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Gear, rarity: ItemRarity.Exotic, gearSlot: GearSlot.Mask, collected: true),
+            BuildItem(2, ItemCategory.Weapon, rarity: ItemRarity.Exotic, weaponType: WeaponType.Rifle),
+            BuildItem(3, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Chest, collected: true)
+        };
+
+        var cards = DashboardSummary.Build(items);
+
+        var exotics = cards.Single(card => card.Label == "Exotics");
+        Assert.Equal(1, exotics.Collected);
+        Assert.Equal(2, exotics.Total);
+        Assert.Equal(50, exotics.Percentage);
+
+        var named = cards.Single(card => card.Label == "Named");
+        Assert.Equal(1, named.Collected);
+        Assert.Equal(1, named.Total);
+        Assert.Equal(100, named.Percentage);
+    }
+
+    [Fact]
+    public void Build_CardPercentage_RoundsToTheNearestWholePercent()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Mask, collected: true),
+            BuildItem(2, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Chest, collected: true),
+            BuildItem(3, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Gloves)
+        };
+
+        var named = DashboardSummary.Build(items).Single(card => card.Label == "Named");
+
+        Assert.Equal(67, named.Percentage);
+    }
+
+    [Fact]
+    public void Build_Exotics_ReturnsGearGroupThenWeaponsGroupInCanonicalOrder()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Weapon, rarity: ItemRarity.Exotic, weaponType: WeaponType.Rifle),
+            BuildItem(2, ItemCategory.Gear, rarity: ItemRarity.Exotic, gearSlot: GearSlot.Kneepads),
+            BuildItem(3, ItemCategory.Gear, rarity: ItemRarity.Exotic, gearSlot: GearSlot.Mask),
+            BuildItem(4, ItemCategory.Weapon, rarity: ItemRarity.Exotic, weaponType: WeaponType.LightMachineGun)
+        };
+
+        var exotics = DashboardSummary.Build(items).Single(card => card.Label == "Exotics");
+
+        Assert.Equal(["Gear", "Weapons"], exotics.Groups.Select(group => group.Label));
+        Assert.Equal(["Mask", "Kneepads"], exotics.Groups[0].Types.Select(type => type.Label));
+        Assert.Equal(["LMG", "Rifle"], exotics.Groups[1].Types.Select(type => type.Label));
+    }
+
+    [Fact]
+    public void Build_Named_ReturnsGearGroupThenWeaponsGroupInCanonicalOrder()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Weapon, rarity: ItemRarity.Named, weaponType: WeaponType.Pistol),
+            BuildItem(2, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Backpack),
+            BuildItem(3, ItemCategory.Weapon, rarity: ItemRarity.Named, weaponType: WeaponType.AssaultRifle),
+            BuildItem(4, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Holster)
+        };
+
+        var named = DashboardSummary.Build(items).Single(card => card.Label == "Named");
+
+        Assert.Equal(["Gear", "Weapons"], named.Groups.Select(group => group.Label));
+        Assert.Equal(["Backpack", "Holster"], named.Groups[0].Types.Select(type => type.Label));
+        Assert.Equal(["Assault Rifle", "Pistol"], named.Groups[1].Types.Select(type => type.Label));
+    }
+
+    [Fact]
+    public void Build_ExoticsWithoutWeapons_ReturnsOnlyTheGearGroup()
+    {
+        var items = new[] { BuildItem(1, ItemCategory.Gear, rarity: ItemRarity.Exotic, gearSlot: GearSlot.Mask) };
+
+        var exotics = DashboardSummary.Build(items).Single(card => card.Label == "Exotics");
+
+        var group = Assert.Single(exotics.Groups);
+        Assert.Equal("Gear", group.Label);
+    }
+
+    [Fact]
+    public void Build_Weapons_ReturnsOnlyOccurringWeaponTypes()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Mask),
+            BuildItem(2, ItemCategory.Weapon, weaponType: WeaponType.SubmachineGun),
+            BuildItem(3, ItemCategory.Weapon, weaponType: WeaponType.LightMachineGun)
+        };
+
+        var weapons = DashboardSummary.Build(items).Single(card => card.Label == "Weapons");
+
+        var group = Assert.Single(weapons.Groups);
+        Assert.Equal("Weapons", group.Label);
+        Assert.Equal(["LMG", "SMG"], group.Types.Select(type => type.Label));
+    }
+
+    [Fact]
+    public void Build_Gear_ReturnsOnlyOccurringGearSlots()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Rifle),
+            BuildItem(2, ItemCategory.Gear, gearSlot: GearSlot.Gloves),
+            BuildItem(3, ItemCategory.Gear, gearSlot: GearSlot.Mask)
+        };
+
+        var gear = DashboardSummary.Build(items).Single(card => card.Label == "Gear");
+
+        var group = Assert.Single(gear.Groups);
+        Assert.Equal("Gear", group.Label);
+        Assert.Equal(["Mask", "Gloves"], group.Types.Select(type => type.Label));
+    }
+
+    [Fact]
+    public void Build_TypePercentage_IsCollectedOverTheTypeTotal()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Mask, collected: true),
+            BuildItem(2, ItemCategory.Gear, gearSlot: GearSlot.Mask, collected: true),
+            BuildItem(3, ItemCategory.Gear, gearSlot: GearSlot.Mask),
+            BuildItem(4, ItemCategory.Gear, gearSlot: GearSlot.Mask)
+        };
+
+        var gear = DashboardSummary.Build(items).Single(card => card.Label == "Gear");
+
+        var type = Assert.Single(gear.Groups.Single().Types);
+        Assert.Equal(2, type.Collected);
+        Assert.Equal(4, type.Total);
+        Assert.Equal(50, type.Percentage);
+    }
+
+    [Fact]
+    public void Build_TypeWithoutItems_IsOmittedFromTheBreakdown()
+    {
+        var items = new[] { BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest) };
+
+        var gear = DashboardSummary.Build(items).Single(card => card.Label == "Gear");
+
+        Assert.Equal(["Chest"], gear.Groups.Single().Types.Select(type => type.Label));
+    }
+
+    [Fact]
+    public void Build_UnrecognizedType_CountsTowardTheCardWithoutAnEntry()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest, collected: true),
+            BuildItem(2, ItemCategory.Gear, slot: "Crossbow")
+        };
+
+        var gear = DashboardSummary.Build(items).Single(card => card.Label == "Gear");
+
+        Assert.Equal(2, gear.Total);
+        Assert.Equal(1, gear.Collected);
+        Assert.Equal(50, gear.Percentage);
+        var type = Assert.Single(gear.Groups.Single().Types);
+        Assert.Equal("Chest", type.Label);
+        Assert.Equal(1, type.Total);
+    }
+
+    [Fact]
+    public void Build_OtherCard_HasNoTypeBreakdown()
+    {
+        var items = new[] { BuildItem(1, ItemCategory.Other, rarity: ItemRarity.Exotic, slot: "Crossbow") };
+
+        var other = DashboardSummary.Build(items).Single(card => card.Label == "Other");
+
+        Assert.Empty(other.Groups);
+    }
+
+    private static Item BuildItem(
+        int id,
+        ItemCategory category,
+        GearSlot? gearSlot = null,
+        WeaponType? weaponType = null,
+        string slot = "",
+        ItemRarity rarity = ItemRarity.Exotic,
+        bool collected = false,
+        string name = "Item") => new()
+    {
+        Id = id,
+        SourceId = $"item-{id}",
+        Name = name,
+        Rarity = rarity,
+        Category = category,
+        Slot = slot,
+        GearSlot = gearSlot,
+        WeaponType = weaponType,
+        IsActive = true,
+        CollectedUtc = collected ? DateTime.UtcNow : null,
+        FirstSeenUtc = DateTime.UtcNow,
+        LastSyncedUtc = DateTime.UtcNow
+    };
+}

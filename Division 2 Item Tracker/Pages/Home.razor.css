@@ -1,7 +1,7 @@
 .summary-grid {
     display: grid;
     gap: 1rem;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
     margin: 1.5rem 0;
 }
 
@@ -11,7 +11,15 @@
     border-radius: 0.5rem;
     display: flex;
     flex-direction: column;
+    min-height: 11rem;
     padding: 1rem;
+    position: relative;
+}
+
+.summary-card:hover,
+.summary-card:focus-within {
+    border-color: #adb5bd;
+    box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.12);
 }
 
 .summary-label {
@@ -27,4 +35,52 @@
 .summary-detail {
     color: #6c757d;
     font-size: 0.8rem;
+}
+
+.summary-breakdown {
+    background-color: #ffffff;
+    border: 1px solid #dee2e6;
+    border-radius: 0.5rem;
+    box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.15);
+    display: none;
+    inset: 0;
+    line-height: 1.35;
+    overflow-y: auto;
+    padding: 0.4rem 0.6rem;
+    position: absolute;
+    z-index: 1;
+}
+
+.summary-card:hover .summary-breakdown,
+.summary-card:focus-within .summary-breakdown {
+    display: grid;
+    gap: 0.25rem 0.5rem;
+}
+
+.summary-breakdown-grouped {
+    grid-template-columns: 1fr 1.2fr;
+}
+
+.summary-breakdown-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.summary-breakdown-heading {
+    color: #6c757d;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.summary-breakdown-entry {
+    display: flex;
+    font-size: 0.7rem;
+    gap: 0.25rem;
+    justify-content: space-between;
+}
+
+.summary-breakdown-percentage {
+    color: #6c757d;
 }
