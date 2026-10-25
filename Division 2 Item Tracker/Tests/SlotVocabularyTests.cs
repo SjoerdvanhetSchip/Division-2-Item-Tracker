@@ -83,14 +83,28 @@ public sealed class SlotVocabularyTests
     {
         Assert.Equal(
             [
-                WeaponType.Pistol,
-                WeaponType.SubmachineGun,
-                WeaponType.AssaultRifle,
                 WeaponType.LightMachineGun,
-                WeaponType.Rifle,
+                WeaponType.AssaultRifle,
+                WeaponType.SubmachineGun,
                 WeaponType.Shotgun,
-                WeaponType.MarksmanRifle
+                WeaponType.MarksmanRifle,
+                WeaponType.Rifle,
+                WeaponType.Pistol
             ],
             WeaponTypeVocabulary.All.Select(entry => entry.Value));
+    }
+
+    [Fact]
+    public void GearSlotVocabulary_Rank_FollowsCanonicalOrder()
+    {
+        Assert.Equal(0, GearSlotVocabulary.Rank(GearSlot.Mask));
+        Assert.Equal(5, GearSlotVocabulary.Rank(GearSlot.Kneepads));
+    }
+
+    [Fact]
+    public void WeaponTypeVocabulary_Rank_FollowsCanonicalOrder()
+    {
+        Assert.Equal(0, WeaponTypeVocabulary.Rank(WeaponType.LightMachineGun));
+        Assert.Equal(6, WeaponTypeVocabulary.Rank(WeaponType.Pistol));
     }
 }

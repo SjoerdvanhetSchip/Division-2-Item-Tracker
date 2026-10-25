@@ -25,7 +25,7 @@ It targets **.NET 10** (`net10.0`), with nullable reference types and implicit u
 - `Layout/MainLayout.razor` and `Layout/NavMenu.razor` are the shell.
 - `Models/`, `Data/`, and `Services/` hold the catalog model, the EF Core context, the ProtoTrack
   source and parser, and the sync/collection services.
-- `Tests/` holds the xUnit tests (54 at the time of writing).
+- `Tests/` holds the xUnit tests (65 at the time of writing).
 
 There is no authentication and no per-user state. The schema is upgraded with EF Core migrations,
 including a baseline for databases created before them.
@@ -76,7 +76,7 @@ folders.
 
 - `dotnet build "Division 2 Item Tracker.slnx"` from the repository root succeeds on this machine
   (.NET SDK 10.0.402, 0 warnings, 0 errors as of the last check).
-- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (54 tests passing at the time of
+- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (65 tests passing at the time of
   writing). Never present a build as test evidence.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates

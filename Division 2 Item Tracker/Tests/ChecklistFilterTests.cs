@@ -18,7 +18,7 @@ public sealed class ChecklistFilterTests
 
         var options = ChecklistFilter.GetTypeOptions(items, category: null);
 
-        Assert.Equal(["Mask", "Chest", "SMG", "Assault Rifle"], options.Select(option => option.Label));
+        Assert.Equal(["Mask", "Chest", "Assault Rifle", "SMG"], options.Select(option => option.Label));
     }
 
     [Fact]
@@ -48,7 +48,28 @@ public sealed class ChecklistFilterTests
 
         var options = ChecklistFilter.GetTypeOptions(items, ItemCategory.Weapon);
 
-        Assert.Equal(["SMG", "Assault Rifle"], options.Select(option => option.Label));
+        Assert.Equal(["Assault Rifle", "SMG"], options.Select(option => option.Label));
+    }
+
+    [Fact]
+    public void GetTypeOptions_AllWeaponTypes_ReturnsTheCanonicalSequence()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Pistol),
+            BuildItem(2, ItemCategory.Weapon, weaponType: WeaponType.Rifle),
+            BuildItem(3, ItemCategory.Weapon, weaponType: WeaponType.MarksmanRifle),
+            BuildItem(4, ItemCategory.Weapon, weaponType: WeaponType.Shotgun),
+            BuildItem(5, ItemCategory.Weapon, weaponType: WeaponType.SubmachineGun),
+            BuildItem(6, ItemCategory.Weapon, weaponType: WeaponType.AssaultRifle),
+            BuildItem(7, ItemCategory.Weapon, weaponType: WeaponType.LightMachineGun)
+        };
+
+        var options = ChecklistFilter.GetTypeOptions(items, ItemCategory.Weapon);
+
+        Assert.Equal(
+            ["LMG", "Assault Rifle", "SMG", "Shotgun", "Marksman Rifle", "Rifle", "Pistol"],
+            options.Select(option => option.Label));
     }
 
     [Fact]

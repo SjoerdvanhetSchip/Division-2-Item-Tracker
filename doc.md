@@ -49,8 +49,12 @@ specific sub-type; Other has none.
 | Category | Specific types |
 |----------|----------------|
 | Gear | Mask, Backpack, Chest, Gloves, Holster, Kneepads |
-| Weapons | Pistol, SMG, Assault Rifle, LMG, Rifle, Shotgun, Marksman Rifle |
+| Weapons | LMG, Assault Rifle, SMG, Shotgun, Marksman Rifle, Rifle, Pistol |
 | Other | — |
+
+The order in this table is the canonical order. The slot/type filter lists gear slots before weapon
+types, and the checklist groups appear as Gear, then Weapons, then Other, following the same slot and
+type order. A group with an unrecognized slot text follows the recognized types in its category.
 
 `Item.Slot` keeps the raw source text. A recognized text is normalized to its canonical label and
 stored in `GearSlot` or `WeaponType`; an unknown text stays verbatim with no type. An item whose
@@ -95,7 +99,7 @@ deleted database.
 | Route | Component | Role |
 |-------|-----------|------|
 | `/` | `Pages/Home.razor` | Collected/total per rarity and category, plus Other when it has items, last sync, link to the checklist. |
-| `/items` | `Pages/Items.razor` | The checklist: search, rarity, category, and cascading slot/type filters, hide-collected toggle, grouped rows with checkboxes, sync status, refresh button. |
+| `/items` | `Pages/Items.razor` | The checklist: search, rarity, category, and cascading slot/type filters, hide-collected toggle, grouped rows ordered by category and canonical slot/type with checkboxes, sync status, refresh button. |
 | `/error` | `Pages/Error.razor` | Exception handler target. |
 | `/not-found` | `Pages/NotFound.razor` | Router fallback. |
 
@@ -211,9 +215,9 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.402, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 54 tests covering the slot/type vocabularies,
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 65 tests covering the slot/type vocabularies,
   parser classification, the page guard, sync upsert/deactivation/classification, the checklist
-  filters, collection timestamps, and the migration baseline and backfill.
+  filters and group ordering, collection timestamps, and the migration baseline and backfill.
 - `openspec validate --all` from the git repository root validates the baseline specs and any
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch

@@ -8,13 +8,13 @@ public static class WeaponTypeVocabulary
 {
     private static readonly (WeaponType Value, string Label)[] Entries =
     [
-        (WeaponType.Pistol, "Pistol"),
-        (WeaponType.SubmachineGun, "SMG"),
-        (WeaponType.AssaultRifle, "Assault Rifle"),
         (WeaponType.LightMachineGun, "LMG"),
-        (WeaponType.Rifle, "Rifle"),
+        (WeaponType.AssaultRifle, "Assault Rifle"),
+        (WeaponType.SubmachineGun, "SMG"),
         (WeaponType.Shotgun, "Shotgun"),
-        (WeaponType.MarksmanRifle, "Marksman Rifle")
+        (WeaponType.MarksmanRifle, "Marksman Rifle"),
+        (WeaponType.Rifle, "Rifle"),
+        (WeaponType.Pistol, "Pistol")
     ];
 
     /// <summary>Every weapon type with its label, in canonical order.</summary>
@@ -35,6 +35,23 @@ public static class WeaponTypeVocabulary
 
         value = default;
         return false;
+    }
+
+    /// <summary>
+    /// Returns the position of a type in the canonical order, or <see cref="int.MaxValue"/> for a
+    /// value that is not part of the vocabulary.
+    /// </summary>
+    public static int Rank(WeaponType value)
+    {
+        for (var index = 0; index < Entries.Length; index++)
+        {
+            if (Entries[index].Value == value)
+            {
+                return index;
+            }
+        }
+
+        return int.MaxValue;
     }
 
     /// <summary>Returns the canonical label, falling back to the enum name for an unknown value.</summary>

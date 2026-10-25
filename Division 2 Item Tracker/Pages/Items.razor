@@ -66,7 +66,7 @@ else
             <option value="">Gear and weapons</option>
             @foreach (var category in Enum.GetValues<ItemCategory>())
             {
-                <option value="@category">@CategoryLabel(category)</option>
+                <option value="@category">@ItemCategoryVocabulary.Label(category)</option>
             }
         </select>
 
@@ -74,9 +74,24 @@ else
         {
             <select class="form-select" aria-label="Slot or type" @bind="_typeKey">
                 <option value="">All types</option>
-                @foreach (var option in TypeOptions)
+                @if (HasMultipleTypeCategories)
                 {
-                    <option value="@option.Key">@option.Label</option>
+                    @foreach (var group in TypeOptionGroups)
+                    {
+                        <optgroup label="@ItemCategoryVocabulary.Label(group.Key)">
+                            @foreach (var option in group)
+                            {
+                                <option value="@option.Key">@option.Label</option>
+                            }
+                        </optgroup>
+                    }
+                }
+                else
+                {
+                    @foreach (var option in TypeOptions)
+                    {
+                        <option value="@option.Key">@option.Label</option>
+                    }
                 }
             </select>
         }
@@ -102,13 +117,13 @@ else
 
     @foreach (var group in VisibleGroups)
     {
-        <section class="item-group" @key="group.Key">
+        <section class="item-group" @key="group.Label">
             <h2>
-                @group.Key
-                <span class="group-progress">@group.Count(item => item.CollectedUtc.HasValue) / @group.Count()</span>
+                @group.Label
+                <span class="group-progress">@group.Items.Count(item => item.CollectedUtc.HasValue) / @group.Items.Count</span>
             </h2>
 
-            @foreach (var item in group)
+            @foreach (var item in group.Items)
             {
                 <div class="item-row @(item.CollectedUtc.HasValue ? "is-collected" : null)" @key="item.Id">
                     <input class="form-check-input" type="checkbox" id="@($"item-{item.Id}")"
@@ -147,6 +162,12 @@ else
         ? []
         : ChecklistFilter.GetTypeOptions(_items, _category);
 
+    private bool HasMultipleTypeCategories =>
+        TypeOptions.Select(option => option.Category).Distinct().Count() > 1;
+
+    private IEnumerable<IGrouping<ItemCategory, ItemTypeOption>> TypeOptionGroups =>
+        TypeOptions.GroupBy(option => option.Category);
+
     private ItemTypeOption? SelectedType =>
         TypeOptions.FirstOrDefault(option => option.Key == _typeKey);
 
@@ -159,9 +180,7 @@ else
             HideCollected: _hideCollected,
             Search: _search));
 
-    private IEnumerable<IGrouping<string, Item>> VisibleGroups => FilteredItems
-        .GroupBy(item => $"{CategoryLabel(item.Category)} · {GroupSlotText(item)}")
-        .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<ChecklistGroup> VisibleGroups => ChecklistGrouping.Group(FilteredItems);
 
     private int CollectedCount => _items?.Count(item => item.CollectedUtc.HasValue) ?? 0;
 
@@ -245,16 +264,6 @@ else
             _error = $"Could not save “{item.Name}”: {exception.Message}";
         }
     }
-
-    private static string CategoryLabel(ItemCategory category) => category switch
-    {
-        ItemCategory.Gear => "Gear",
-        ItemCategory.Weapon => "Weapons",
-        _ => "Other"
-    };
-
-    private static string GroupSlotText(Item item) =>
-        string.IsNullOrWhiteSpace(item.Slot) ? "Other" : item.Slot;
 
     private static string BuildMeta(Item item) => string.Join(" · ", new[]
         {

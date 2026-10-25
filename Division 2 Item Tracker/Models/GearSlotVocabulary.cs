@@ -36,6 +36,23 @@ public static class GearSlotVocabulary
         return false;
     }
 
+    /// <summary>
+    /// Returns the position of a slot in the canonical order, or <see cref="int.MaxValue"/> for a
+    /// value that is not part of the vocabulary.
+    /// </summary>
+    public static int Rank(GearSlot value)
+    {
+        for (var index = 0; index < Entries.Length; index++)
+        {
+            if (Entries[index].Value == value)
+            {
+                return index;
+            }
+        }
+
+        return int.MaxValue;
+    }
+
     /// <summary>Returns the canonical label, falling back to the enum name for an unknown value.</summary>
     public static string Label(GearSlot value)
     {
