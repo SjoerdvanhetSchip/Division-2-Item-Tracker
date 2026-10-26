@@ -99,7 +99,7 @@ deleted database.
 | Route | Component | Role |
 |-------|-----------|------|
 | `/` | `Pages/Home.razor` | Collected/total per rarity and category, plus Other when it has items; hovering or focusing a card reveals its per-slot/type breakdown; last sync, link to the checklist. |
-| `/items` | `Pages/Items.razor` | The checklist: search, rarity, category, and cascading slot/type filters, hide-collected toggle, grouped rows ordered by category and canonical slot/type with checkboxes, sync status, refresh button. |
+| `/items` | `Pages/Items.razor` | The checklist: search across name, talent, brand, slot, and drop location; rarity, category, and cascading slot/type filters; hide-collected toggle; grouped rows ordered by category and canonical slot/type with checkboxes, sync status, refresh button. |
 | `/error` | `Pages/Error.razor` | Exception handler target. |
 | `/not-found` | `Pages/NotFound.razor` | Router fallback. |
 
@@ -215,7 +215,7 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.402, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 78 tests covering the slot/type vocabularies,
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 80 tests covering the slot/type vocabularies,
   parser classification, the page guard, sync upsert/deactivation/classification, the checklist
   filters and group ordering, the dashboard summary and breakdown, collection timestamps, and the
   migration baseline and backfill.

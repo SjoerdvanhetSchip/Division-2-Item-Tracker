@@ -172,6 +172,34 @@ public sealed class ChecklistFilterTests
     }
 
     [Fact]
+    public void Apply_Search_MatchesAcquisitionText()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Gear, name: "Chest", acquisition: "Camp White Oak · Black Tusk boss"),
+            BuildItem(2, ItemCategory.Weapon, name: "Rifle", acquisition: "Exotic Caches")
+        };
+
+        var result = ChecklistFilter.Apply(items, new ItemFilters(Search: "White Oak"));
+
+        Assert.Equal(["Chest"], result.Select(item => item.Name));
+    }
+
+    [Fact]
+    public void Apply_Search_MatchesAcquisitionTextIgnoringCase()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Gear, name: "Gloves", acquisition: "The Summit · Rogue agent"),
+            BuildItem(2, ItemCategory.Gear, name: "Mask", acquisition: "Exotic Caches")
+        };
+
+        var result = ChecklistFilter.Apply(items, new ItemFilters(Search: "the summit"));
+
+        Assert.Equal(["Gloves"], result.Select(item => item.Name));
+    }
+
+    [Fact]
     public void Apply_HideCollectedAndType_ShowsOnlyUncollectedMatchingItems()
     {
         var items = new[]
@@ -199,7 +227,8 @@ public sealed class ChecklistFilterTests
         ItemRarity rarity = ItemRarity.Exotic,
         bool isActive = true,
         DateTime? collectedUtc = null,
-        string name = "Item") => new()
+        string name = "Item",
+        string acquisition = "") => new()
     {
         Id = id,
         SourceId = $"item-{id}",
@@ -209,6 +238,7 @@ public sealed class ChecklistFilterTests
         Slot = slot,
         GearSlot = gearSlot,
         WeaponType = weaponType,
+        Acquisition = acquisition,
         IsActive = isActive,
         CollectedUtc = collectedUtc,
         FirstSeenUtc = DateTime.UtcNow,

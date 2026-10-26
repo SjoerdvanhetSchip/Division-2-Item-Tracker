@@ -114,5 +114,6 @@ public static class ChecklistFilter
         item.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
         || item.TalentName.Contains(search, StringComparison.OrdinalIgnoreCase)
         || item.BrandOrVariant.Contains(search, StringComparison.OrdinalIgnoreCase)
-        || item.Slot.Contains(search, StringComparison.OrdinalIgnoreCase);
+        || item.Slot.Contains(search, StringComparison.OrdinalIgnoreCase)
+        || item.Acquisition.Contains(search, StringComparison.OrdinalIgnoreCase);
 }
