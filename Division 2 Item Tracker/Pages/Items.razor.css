@@ -47,11 +47,39 @@
     margin-left: 0.5rem;
 }
 
+.item-list {
+    --item-row-columns: 1.5rem 5.5rem minmax(0, 2fr) 7rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) 1.5rem;
+    --item-row-areas: "check rarity name type brand talent drop link";
+}
+
+.item-header,
 .item-row {
-    align-items: flex-start;
+    align-items: center;
+    column-gap: 0.75rem;
+    display: grid;
+    grid-template-areas: var(--item-row-areas);
+    grid-template-columns: var(--item-row-columns);
+    row-gap: 0.25rem;
+}
+
+.item-header {
+    color: #6c757d;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    padding: 0 0.25rem 0.4rem;
+    text-transform: uppercase;
+}
+
+.item-header span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.item-row {
     border-bottom: 1px solid #f0f0f0;
-    display: flex;
-    gap: 0.75rem;
     padding: 0.5rem 0.25rem;
 }
 
@@ -59,35 +87,75 @@
     background-color: #f8f9fa;
 }
 
-.item-row .form-check-input {
-    flex: none;
-    margin-top: 0.25rem;
+.item-check {
+    grid-area: check;
 }
 
-.item-main {
-    cursor: pointer;
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 0.1rem;
+.item-rarity {
+    grid-area: rarity;
 }
 
 .item-name {
-    font-weight: 600;
+    grid-area: name;
 }
 
-.item-meta {
-    color: #555;
-    font-size: 0.85rem;
+.item-type {
+    grid-area: type;
 }
 
-.item-source {
-    color: #6c757d;
-    font-size: 0.8rem;
+.item-brand {
+    grid-area: brand;
+}
+
+.item-talent {
+    grid-area: talent;
+}
+
+.item-drop {
+    grid-area: drop;
 }
 
 .item-link {
+    grid-area: link;
+}
+
+.item-row .item-check {
+    margin: 0;
+}
+
+.item-row .item-rarity {
     color: #6c757d;
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.item-row .item-name {
+    cursor: pointer;
+    font-weight: 600;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.item-row .item-type,
+.item-row .item-brand,
+.item-row .item-talent,
+.item-row .item-drop {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.item-row .item-drop {
+    color: #6c757d;
+    font-size: 0.9rem;
+}
+
+.item-row .item-link {
+    color: #6c757d;
+    text-align: right;
     text-decoration: none;
 }
 
@@ -99,6 +167,58 @@
     content: " ✓";
 }
 
+@media (max-width: 1100px) {
+    .item-list {
+        --item-row-columns: 1.5rem 5rem minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 1.5rem;
+        --item-row-areas:
+            "check rarity name name type link"
+            ". . brand talent drop .";
+    }
+
+    .item-row .item-brand,
+    .item-row .item-talent,
+    .item-row .item-drop {
+        color: #6c757d;
+        font-size: 0.85rem;
+    }
+}
+
+@media (max-width: 700px) {
+    .item-header {
+        display: none;
+    }
+
+    .item-list {
+        --item-row-columns: auto auto minmax(0, 1fr) auto;
+        --item-row-areas:
+            "check rarity name link"
+            "type type type type"
+            "brand brand brand brand"
+            "talent talent talent talent"
+            "drop drop drop drop";
+    }
+
+    .item-row {
+        row-gap: 0.15rem;
+    }
+
+    .item-row .item-type,
+    .item-row .item-brand,
+    .item-row .item-talent,
+    .item-row .item-drop {
+        font-size: 0.85rem;
+    }
+
+    .item-row .item-type::before,
+    .item-row .item-brand::before,
+    .item-row .item-talent::before,
+    .item-row .item-drop::before {
+        color: #6c757d;
+        content: attr(data-label) " ";
+        font-weight: 600;
+    }
+}
+
 @media (max-width: 768px) {
     .filters {
         grid-template-columns: 1fr;
@@ -108,4 +228,8 @@
         align-items: flex-start;
         flex-direction: column;
     }
+}
+
+.item-row .is-empty {
+    color: #adb5bd;
 }

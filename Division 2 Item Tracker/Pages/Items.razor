@@ -114,34 +114,47 @@ else
     {
         <p class="text-muted">No items match these filters.</p>
     }
-
-    @foreach (var group in VisibleGroups)
+    else
     {
-        <section class="item-group" @key="group.Label">
-            <h2>
-                @group.Label
-                <span class="group-progress">@group.Items.Count(item => item.CollectedUtc.HasValue) / @group.Items.Count</span>
-            </h2>
+        <div class="item-list">
+            <div class="item-header">
+                <span class="item-check"></span>
+                <span class="item-rarity">Rarity</span>
+                <span class="item-name">Name</span>
+                <span class="item-type">Type</span>
+                <span class="item-brand">Brand / variant</span>
+                <span class="item-talent">Talent</span>
+                <span class="item-drop">Drop location</span>
+                <span class="item-link"></span>
+            </div>
 
-            @foreach (var item in group.Items)
+            @foreach (var group in VisibleGroups)
             {
-                <div class="item-row @(item.CollectedUtc.HasValue ? "is-collected" : null)" @key="item.Id">
-                    <input class="form-check-input" type="checkbox" id="@($"item-{item.Id}")"
-                           checked="@item.CollectedUtc.HasValue"
-                           @onchange="args => ToggleCollectedAsync(item, args)"/>
-                    <label class="item-main" for="@($"item-{item.Id}")">
-                        <span class="item-name">@item.Name</span>
-                        <span class="item-meta">@BuildMeta(item)</span>
-                        @if (!string.IsNullOrWhiteSpace(item.Acquisition))
-                        {
-                            <span class="item-source">@item.Acquisition</span>
-                        }
-                    </label>
-                    <a class="item-link" href="@item.SourceUrl" target="_blank" rel="noopener noreferrer"
-                       title="Open @item.Name on ProtoTrack">↗</a>
-                </div>
+                <section class="item-group" @key="group.Label">
+                    <h2>
+                        @group.Label
+                        <span class="group-progress">@group.Items.Count(item => item.CollectedUtc.HasValue) / @group.Items.Count</span>
+                    </h2>
+
+                    @foreach (var item in group.Items)
+                    {
+                        <div class="item-row @(item.CollectedUtc.HasValue ? "is-collected" : null)" @key="item.Id">
+                            <input class="item-check form-check-input" type="checkbox" id="@($"item-{item.Id}")"
+                                   checked="@item.CollectedUtc.HasValue"
+                                   @onchange="args => ToggleCollectedAsync(item, args)"/>
+                            <span class="item-rarity">@item.Rarity</span>
+                            <label class="item-name" for="@($"item-{item.Id}")" title="@item.Name">@item.Name</label>
+                            <span class="@FieldClass("item-type", item.Slot)" data-label="Type" title="@FieldTitle(item.Slot)">@FieldText(item.Slot)</span>
+                            <span class="@FieldClass("item-brand", item.BrandOrVariant)" data-label="Brand / variant" title="@FieldTitle(item.BrandOrVariant)">@FieldText(item.BrandOrVariant)</span>
+                            <span class="@FieldClass("item-talent", item.TalentName)" data-label="Talent" title="@FieldTitle(item.TalentName)">@FieldText(item.TalentName)</span>
+                            <span class="@FieldClass("item-drop", item.Acquisition)" data-label="Drop location" title="@FieldTitle(item.Acquisition)">@FieldText(item.Acquisition)</span>
+                            <a class="item-link" href="@item.SourceUrl" target="_blank" rel="noopener noreferrer"
+                               title="Open @item.Name on ProtoTrack">↗</a>
+                        </div>
+                    }
+                </section>
             }
-        </section>
+        </div>
     }
 }
 
@@ -265,11 +278,14 @@ else
         }
     }
 
-    private static string BuildMeta(Item item) => string.Join(" · ", new[]
-        {
-            item.BrandOrVariant,
-            item.TalentName
-        }.Where(value => !string.IsNullOrWhiteSpace(value)));
+    private static string FieldClass(string fieldClass, string value) =>
+        string.IsNullOrWhiteSpace(value) ? $"{fieldClass} is-empty" : fieldClass;
+
+    private static string FieldText(string value) =>
+        string.IsNullOrWhiteSpace(value) ? "—" : value;
+
+    private static string? FieldTitle(string value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value;
 
     private string FormatAge(DateTime utc)
     {
