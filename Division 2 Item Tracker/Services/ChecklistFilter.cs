@@ -9,6 +9,42 @@ namespace Division_2_Item_Tracker.Services;
 public static class ChecklistFilter
 {
     /// <summary>
+    /// The number of trimmed search characters from which a search counts as a deliberate lookup.
+    /// </summary>
+    public const int MinimumRevealSearchLength = 4;
+
+    /// <summary>
+    /// Whether the trimmed search term is long enough to reveal collected matches.
+    /// </summary>
+    public static bool IsSearchSpecific(string search)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+
+        return search.Trim().Length >= MinimumRevealSearchLength;
+    }
+
+    /// <summary>
+    /// Whether turning hide-collected off would reveal items the current filters otherwise hide.
+    /// </summary>
+    public static bool ShouldRevealCollected(IEnumerable<Item> items, ItemFilters filters)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(filters);
+
+        if (!filters.HideCollected || !IsSearchSpecific(filters.Search))
+        {
+            return false;
+        }
+
+        if (Apply(items, filters).Count > 0)
+        {
+            return false;
+        }
+
+        return Apply(items, filters with { HideCollected = false }).Count > 0;
+    }
+
+    /// <summary>
     /// The specific types that occur among the active items in scope. Gear slots come first, then
     /// weapon types, each in vocabulary order. Other and an empty catalog offer no options.
     /// </summary>

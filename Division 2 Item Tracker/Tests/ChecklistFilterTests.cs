@@ -218,6 +218,98 @@ public sealed class ChecklistFilterTests
         Assert.Equal(["Missing chest"], result.Select(item => item.Name));
     }
 
+    [Fact]
+    public void IsSearchSpecific_ThreeCharacters_ReturnsFalse()
+    {
+        Assert.False(ChecklistFilter.IsSearchSpecific("  abc  "));
+    }
+
+    [Fact]
+    public void IsSearchSpecific_FourCharactersAfterTrimming_ReturnsTrue()
+    {
+        Assert.True(ChecklistFilter.IsSearchSpecific("  abcd  "));
+    }
+
+    [Fact]
+    public void ShouldRevealCollected_LongSearchHidingCollectedMatches_ReturnsTrue()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Rifle, name: "Eagle Bearer", collectedUtc: DateTime.UtcNow),
+            BuildItem(2, ItemCategory.Weapon, weaponType: WeaponType.Rifle, name: "Dodge City")
+        };
+
+        var result = ChecklistFilter.ShouldRevealCollected(
+            items,
+            new ItemFilters(HideCollected: true, Search: " eagle "));
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public void ShouldRevealCollected_ShortSearch_ReturnsFalse()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Rifle, name: "Eagle Bearer", collectedUtc: DateTime.UtcNow),
+            BuildItem(2, ItemCategory.Weapon, weaponType: WeaponType.Rifle, name: "Dodge City")
+        };
+
+        var result = ChecklistFilter.ShouldRevealCollected(
+            items,
+            new ItemFilters(HideCollected: true, Search: "eag"));
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public void ShouldRevealCollected_MatchesNothingEitherWay_ReturnsFalse()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Rifle, name: "Eagle Bearer", collectedUtc: DateTime.UtcNow)
+        };
+
+        var result = ChecklistFilter.ShouldRevealCollected(
+            items,
+            new ItemFilters(HideCollected: true, Search: "zzzz"));
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public void ShouldRevealCollected_AnotherFilterExcludesTheMatches_ReturnsFalse()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest, name: "Eagle Chest", collectedUtc: DateTime.UtcNow)
+        };
+
+        var result = ChecklistFilter.ShouldRevealCollected(
+            items,
+            new ItemFilters(
+                Category: ItemCategory.Weapon,
+                HideCollected: true,
+                Search: "eagle"));
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public void ShouldRevealCollected_HideCollectedAlreadyOff_ReturnsFalse()
+    {
+        var items = new[]
+        {
+            BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Rifle, name: "Eagle Bearer", collectedUtc: DateTime.UtcNow)
+        };
+
+        var result = ChecklistFilter.ShouldRevealCollected(
+            items,
+            new ItemFilters(HideCollected: false, Search: "eagle"));
+
+        Assert.False(result);
+    }
+
     private static Item BuildItem(
         int id,
         ItemCategory category,

@@ -105,6 +105,12 @@ deleted database.
 
 Each row links to its ProtoTrack detail page.
 
+**Hide collected** yields to a specific search. When the search holds at least four trimmed
+characters and the current filters match nothing with the filter on but at least one item with it off,
+the checklist unchecks the filter and shows the matches. When the search drops below four characters,
+including when it is cleared, the checklist checks the filter again. It restores only its own
+automatic change, so a filter the user unchecked stays off.
+
 Hovering over or focusing a checklist row reveals a stats panel with the stored attributes, one
 entry each, plus the talent name and description while the layout is wider than 700px. Below that
 breakpoint the talent field opens its own panel on hover or focus and the stats panel hides for as
@@ -227,10 +233,11 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.402, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 83 tests covering the slot/type vocabularies,
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 90 tests covering the slot/type vocabularies,
   parser classification, the page guard, sync upsert/deactivation/classification, the checklist
-  filters and group ordering, the hover-detail attribute splitting and wiki URL encoding, the
-  dashboard summary and breakdown, collection timestamps, and the migration baseline and backfill.
+  filters (including the search-triggered reveal of collected items) and group ordering, the
+  hover-detail attribute splitting and wiki URL encoding, the dashboard summary and breakdown,
+  collection timestamps, and the migration baseline and backfill.
 - `openspec validate --all` from the git repository root validates the baseline specs and any
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch

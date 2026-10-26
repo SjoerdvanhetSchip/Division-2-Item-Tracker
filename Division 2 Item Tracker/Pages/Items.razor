@@ -52,7 +52,7 @@ else
 {
     <div class="filters">
         <input class="form-control" type="search" placeholder="Search name, talent, brand, slot, or drop location"
-               aria-label="Search items" @bind="_search" @bind:event="oninput"/>
+               aria-label="Search items" value="@_search" @oninput="OnSearchInput"/>
 
         <select class="form-select" aria-label="Rarity" @bind="_rarity">
             <option value="">All rarities</option>
@@ -98,7 +98,8 @@ else
         }
 
         <div class="form-check hide-collected">
-            <input class="form-check-input" type="checkbox" id="hide-collected" @bind="_hideCollected"/>
+            <input class="form-check-input" type="checkbox" id="hide-collected"
+                   checked="@_hideCollected" @onchange="OnHideCollectedChanged"/>
             <label class="form-check-label" for="hide-collected">Hide collected</label>
         </div>
     </div>
@@ -215,6 +216,7 @@ else
     private ItemCategory? _category;
     private string _typeKey = string.Empty;
     private bool _hideCollected;
+    private bool _hideCollectedClearedForSearch;
     private IJSObjectReference? _itemHoverModule;
 
     private IReadOnlyList<ItemTypeOption> TypeOptions => _items is null
@@ -230,14 +232,14 @@ else
     private ItemTypeOption? SelectedType =>
         TypeOptions.FirstOrDefault(option => option.Key == _typeKey);
 
-    private IReadOnlyList<Item> FilteredItems => ChecklistFilter.Apply(
-        _items ?? [],
-        new ItemFilters(
-            Rarity: _rarity,
-            Category: _category,
-            Type: SelectedType,
-            HideCollected: _hideCollected,
-            Search: _search));
+    private ItemFilters CurrentFilters => new(
+        Rarity: _rarity,
+        Category: _category,
+        Type: SelectedType,
+        HideCollected: _hideCollected,
+        Search: _search);
+
+    private IReadOnlyList<Item> FilteredItems => ChecklistFilter.Apply(_items ?? [], CurrentFilters);
 
     private IReadOnlyList<ChecklistGroup> VisibleGroups => ChecklistGrouping.Group(FilteredItems);
 
@@ -308,6 +310,30 @@ else
         _typeKey = ChecklistFilter
             .NormalizeType(SelectedType, _items ?? [], _category)?
             .Key ?? string.Empty;
+    }
+
+    private void OnSearchInput(ChangeEventArgs args)
+    {
+        _search = args.Value?.ToString() ?? string.Empty;
+
+        if (_hideCollectedClearedForSearch && !ChecklistFilter.IsSearchSpecific(_search))
+        {
+            _hideCollected = true;
+            _hideCollectedClearedForSearch = false;
+            return;
+        }
+
+        if (ChecklistFilter.ShouldRevealCollected(_items ?? [], CurrentFilters))
+        {
+            _hideCollected = false;
+            _hideCollectedClearedForSearch = true;
+        }
+    }
+
+    private void OnHideCollectedChanged(ChangeEventArgs args)
+    {
+        _hideCollected = args.Value is true;
+        _hideCollectedClearedForSearch = false;
     }
 
     private async Task ToggleCollectedAsync(Item item, ChangeEventArgs args)
