@@ -2,7 +2,8 @@
 @inject ItemCatalogService Catalog
 @inject CatalogSyncRunner SyncRunner
 @inject TimeProvider Clock
-@implements IDisposable
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 
 <PageTitle>Item checklist</PageTitle>
 
@@ -138,7 +139,8 @@ else
 
                     @foreach (var item in group.Items)
                     {
-                        <div class="item-row @(item.CollectedUtc.HasValue ? "is-collected" : null)" @key="item.Id">
+                        <div class="item-row @(item.CollectedUtc.HasValue ? "is-collected" : null)" @key="item.Id"
+                             tabindex="0">
                             <input class="item-check form-check-input" type="checkbox" id="@($"item-{item.Id}")"
                                    checked="@item.CollectedUtc.HasValue"
                                    @onchange="args => ToggleCollectedAsync(item, args)"/>
@@ -146,10 +148,53 @@ else
                             <label class="item-name" for="@($"item-{item.Id}")" title="@item.Name">@item.Name</label>
                             <span class="@FieldClass("item-type", item.Slot)" data-label="Type" title="@FieldTitle(item.Slot)">@FieldText(item.Slot)</span>
                             <span class="@FieldClass("item-brand", item.BrandOrVariant)" data-label="Brand / variant" title="@FieldTitle(item.BrandOrVariant)">@FieldText(item.BrandOrVariant)</span>
-                            <span class="@FieldClass("item-talent", item.TalentName)" data-label="Talent" title="@FieldTitle(item.TalentName)">@FieldText(item.TalentName)</span>
+                            <span class="@FieldClass("item-talent", item.TalentName)" data-label="Talent"
+                                  tabindex="@(string.IsNullOrWhiteSpace(item.TalentName) ? null : "0")">
+                                <span class="item-talent-text">@FieldText(item.TalentName)</span>
+                                @if (!string.IsNullOrWhiteSpace(item.TalentName))
+                                {
+                                    <span class="item-talent-detail">
+                                        <strong class="item-talent-detail-name">@item.TalentName</strong>
+                                        @if (!string.IsNullOrWhiteSpace(item.TalentDescription))
+                                        {
+                                            <span class="item-talent-detail-description">@item.TalentDescription</span>
+                                        }
+                                    </span>
+                                }
+                            </span>
                             <span class="@FieldClass("item-drop", item.Acquisition)" data-label="Drop location" title="@FieldTitle(item.Acquisition)">@FieldText(item.Acquisition)</span>
                             <a class="item-link" href="@item.SourceUrl" target="_blank" rel="noopener noreferrer"
                                title="Open @item.Name on ProtoTrack">↗</a>
+                            <span class="item-stats">
+                                @if (ItemDetails.HasAttributes(item.Attributes))
+                                {
+                                    <span class="item-stats-heading">Attributes</span>
+                                    <span class="item-stats-attributes">
+                                        @foreach (var entry in ItemDetails.SplitAttributes(item.Attributes))
+                                        {
+                                            <span class="item-stats-attribute">@entry</span>
+                                        }
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="item-stats-missing">Stats are not listed yet.</span>
+                                    <a class="item-stats-wiki" href="@ItemDetails.BuildWikiSearchUrl(item.Name)"
+                                       target="_blank" rel="noopener noreferrer">Search the wiki for @item.Name</a>
+                                }
+
+                                @if (!string.IsNullOrWhiteSpace(item.TalentName))
+                                {
+                                    <span class="item-stats-talent">
+                                        <span class="item-stats-heading">Talent</span>
+                                        <strong class="item-stats-talent-name">@item.TalentName</strong>
+                                        @if (!string.IsNullOrWhiteSpace(item.TalentDescription))
+                                        {
+                                            <span class="item-stats-talent-description">@item.TalentDescription</span>
+                                        }
+                                    </span>
+                                }
+                            </span>
                         </div>
                     }
                 </section>
@@ -170,6 +215,7 @@ else
     private ItemCategory? _category;
     private string _typeKey = string.Empty;
     private bool _hideCollected;
+    private IJSObjectReference? _itemHoverModule;
 
     private IReadOnlyList<ItemTypeOption> TypeOptions => _items is null
         ? []
@@ -308,9 +354,32 @@ else
         return $"{(int)age.TotalDays} days ago";
     }
 
-    public void Dispose()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _itemHoverModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/item-hover.js");
+        await _itemHoverModule.InvokeVoidAsync("register");
+    }
+
+    public async ValueTask DisposeAsync()
     {
         _cancellation.Cancel();
+        if (_itemHoverModule is not null)
+        {
+            try
+            {
+                await _itemHoverModule.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit is already gone when the page closes; there is nothing left to clean up.
+            }
+        }
+
         _cancellation.Dispose();
     }
 }

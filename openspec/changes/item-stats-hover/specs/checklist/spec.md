@@ -51,6 +51,23 @@ no talent SHALL show no talent detail. A wide layout SHALL NOT show the talent t
 - **WHEN** the layout has room for the talent section
 - **THEN** the talent field does not open a second panel
 
+### Requirement: Panel placement
+
+A panel SHALL open below its anchor when there is room and above it when there is more room above
+than below. Opening a panel SHALL NOT extend the page or move the viewport.
+
+#### Scenario: Room below
+- **WHEN** the pointer hovers a row near the top of the window
+- **THEN** its panel opens below the row
+
+#### Scenario: No room below
+- **WHEN** the pointer hovers a row near the bottom of the window and the panel would not fit below it
+- **THEN** the panel opens above the row
+
+#### Scenario: Last row of the page
+- **WHEN** the pointer hovers the last row at the bottom of the page
+- **THEN** the panel opens above the row and the page does not grow or scroll
+
 ### Requirement: Missing attribute fallback
 
 When an item has no stored attributes, its stats panel SHALL state that the stats are not listed and

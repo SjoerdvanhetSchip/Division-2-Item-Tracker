@@ -105,6 +105,16 @@ deleted database.
 
 Each row links to its ProtoTrack detail page.
 
+Hovering over or focusing a checklist row reveals a stats panel with the stored attributes, one
+entry each, plus the talent name and description while the layout is wider than 700px. Below that
+breakpoint the talent field opens its own panel on hover or focus and the stats panel hides for as
+long as the talent field is active, so the two panels never appear together. The panels are
+absolutely positioned, so the row height does not change. A panel that does not fit below its row
+opens above it instead, so a row near the bottom of the window or the page never hides its detail or
+grows the page; `wwwroot/js/item-hover.js` makes that measurement and `Pages/Items.razor` registers
+it. An item without stored attributes says so and links to a Fandom wiki search for its name in a new
+tab. That link is the whole fallback: the app does not fetch, parse, or store anything from the wiki.
+
 ## Configuration
 
 `appsettings.json`:
@@ -167,7 +177,7 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext`, `DatabaseInitializer`, and EF Core migrations. |
 | `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes. |
 | `Division 2 Item Tracker/Services/ProtoTrack/` | Options, HTTP source, HTML parser. |
-| `Division 2 Item Tracker/wwwroot/` | Static assets: CSS, Bootstrap, icons. |
+| `Division 2 Item Tracker/wwwroot/` | Static assets: CSS, Bootstrap, icons, and the script that flips an open hover panel above its row. |
 | `Division 2 Item Tracker/Tests/` | xUnit tests for the parser and the storage logic. |
 
 The project name contains spaces, so the root namespace is `Division_2_Item_Tracker`. The test
@@ -208,6 +218,8 @@ These are deliberate gaps, not accidents. Ask before settling one.
   `ProtoTrackCatalogSource` and `ProtoTrackItemParser`.
 - **Components render; services gather.** Pages contain no HTTP, parsing, or EF Core queries.
 - **Collection state survives refreshes.** A refresh updates catalog columns only.
+- **The wiki is a link, not a source.** The stats fallback sends the browser to a Fandom search
+  page; the app never fetches or scrapes it. Only ProtoTrack is a runtime source.
 - **Failure is loud.** An unreachable source or an empty page produces a visible error, never a
   silently empty checklist.
 - **Testable without the browser.** Parser and storage logic are plain classes covered by xUnit.
@@ -215,10 +227,10 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.402, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 80 tests covering the slot/type vocabularies,
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 83 tests covering the slot/type vocabularies,
   parser classification, the page guard, sync upsert/deactivation/classification, the checklist
-  filters and group ordering, the dashboard summary and breakdown, collection timestamps, and the
-  migration baseline and backfill.
+  filters and group ordering, the hover-detail attribute splitting and wiki URL encoding, the
+  dashboard summary and breakdown, collection timestamps, and the migration baseline and backfill.
 - `openspec validate --all` from the git repository root validates the baseline specs and any
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch

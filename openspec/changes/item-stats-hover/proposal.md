@@ -18,6 +18,8 @@ ProtoTrack. A hover/focus detail keeps the comparison in the checklist without o
   wiki.
 - The popovers SHALL open on keyboard focus as well as hover and SHALL close when the pointer and
   focus leave. They SHALL NOT change the row's height.
+- A panel SHALL open above its row when it does not fit below and there is more room above, so a row
+  near the bottom of the window or the page never hides its detail or grows the page.
 - No storage, schema, or source change. The attributes and talent text are already stored by the
   existing parser and refresh.
 
@@ -36,7 +38,10 @@ None.
 
 - `Pages/Items.razor`: the row and talent hover targets and their popovers.
 - `Pages/Items.razor.css`: popover positioning, visibility, keyboard focus, the wide/narrow talent
-  split, and narrow-screen behavior.
+  split, the upward flip, and narrow-screen behavior.
+- `wwwroot/js/item-hover.js`: measures the open panel and flips it above its row when there is no
+  room below.
+- `Pages/Items.razor`: registers the module and adds no placement logic of its own.
 - `Services/ItemDetails.cs`: a small helper that splits the attribute summary and builds the wiki
   search URL.
 - `Tests/ItemDetailsTests.cs`: coverage for attribute splitting, an empty summary, and URL encoding.

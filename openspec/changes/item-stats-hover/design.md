@@ -5,7 +5,7 @@
 See `proposal.md` — Why. `Item` already stores `Attributes` (a ` · `-joined summary),
 `TalentName`, `TalentDescription`, and `SourceUrl`; the parser fills them and the sync copies them.
 All 81 exotics have attributes; 99 of 179 named items have none, so a fallback is needed.
-`Pages/Items.razor` currently renders the talent name in `BuildMeta` and has no row popover.
+`Pages/Items.razor` currently renders the talent name in the talent column and has no row popover.
 
 ## Goals / Non-Goals
 
@@ -42,8 +42,22 @@ Rejected because it makes the user hunt for the talent even on a wide screen.
 Show the panels with `.item-row:hover .item-stats`, `.item-row:focus-within .item-stats`,
 `.item-talent:hover .item-talent-detail`, and `.item-talent:focus-within .item-talent-detail`. Give
 the row and the talent field `tabindex="0"` when they have detail to show. Alternative considered:
-JavaScript interop. Rejected because the app is Interactive Server and the dashboard already uses
-CSS hover/focus for the same pattern.
+JavaScript interop for visibility. Rejected because the app is Interactive Server and the dashboard
+already uses CSS hover/focus for the same pattern. A small JavaScript module handles placement only
+(see below); visibility stays in CSS, so the panels still work if the module fails to load.
+
+### Flip the panel above its row when there is no room below
+
+Opening a panel downward near the bottom of the window leaves it off screen, and an absolutely
+positioned panel below the last row grows the page, so the view moves. The module
+`wwwroot/js/item-hover.js` measures the active panel and its anchor on open, focus, scroll, and
+resize, and adds `.opens-up` when the panel does not fit below and there is more room above. The CSS
+rule swaps `top: 100%` for `bottom: 100%` and moves the gap from `margin-top` to `margin-bottom`.
+
+A CSS-only `position-try-fallbacks: flip-block` cannot do this here: the panel's containing block is
+the row, not the viewport, so the fallback never sees the window edge. CSS anchor positioning could
+work, but needs unique anchor names per row and has narrower browser support. A tiny delegated module
+covers every row, including ones rendered after the first load, without per-row interop calls.
 
 ### Only one panel at a time on narrow layouts
 
@@ -68,7 +82,8 @@ Set `position: relative` on `.item-row` and position `.item-stats` absolutely be
 `left` aligned under the name column) with a `z-index` above later rows. The talent field is
 `position: relative` and its narrow-layout panel opens below the talent cell. On narrow screens, make
 both panels span the row width and allow a `max-height` with vertical scrolling. The panels must not
-push the list down; the row height stays fixed.
+push the list down; the row height stays fixed. The `.opens-up` rule overrides `top` and the gap when
+the module flips a panel upward, so the last row does not grow the page.
 
 ### Stored data, not a new source
 
@@ -93,8 +108,9 @@ the tests a plain target.
 
 - A long talent description can make the combined panel tall → cap its height and scroll inside it;
   the narrow layout moves the talent out of the panel entirely.
-- Popovers can be clipped or cover neighboring rows → keep the panel inside the content width and
-  verify the last row and the narrow layout.
+- Popovers can be clipped or cover neighboring rows → the module flips a panel upward when it does
+  not fit below, and the last row no longer grows the page; verify near the bottom of the window and
+  at the end of the page.
 - Hover-only information is inaccessible → rows and talent fields are focusable and the panels also
   open on `:focus-within`; tapping focuses them on touch.
 - Nested hover targets can show both panels on narrow layouts → the `:has()` rule hides the stats
