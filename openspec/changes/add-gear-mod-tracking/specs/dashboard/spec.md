@@ -11,18 +11,18 @@ cards. The home page SHALL link to the mods page.
 
 #### Scenario: Mods loaded
 
-- **WHEN** 4 of 12 mods are fully complete and the average power is 62%
-- **THEN** the card shows 4 / 12 and 62% average power
+- **WHEN** 4 of 17 mods are fully complete and the average power is 62%
+- **THEN** the card shows 4 / 17 and 62% average power
 
 #### Scenario: Mods count and power differ
 
-- **WHEN** 11 of 12 mods are fully complete and the last mod is at half power
-- **THEN** the card shows 11 / 12 and a percentage below 100%
+- **WHEN** 16 of 17 mods are fully complete and the last mod is at half power
+- **THEN** the card shows 16 / 17 and a percentage below 100%
 
 #### Scenario: Every mod complete
 
 - **WHEN** every mod has its wanted count at the maximum roll
-- **THEN** the card shows 12 / 12 and 100%
+- **THEN** the card shows 17 / 17 and 100%
 
 #### Scenario: No mods
 

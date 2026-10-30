@@ -8,8 +8,8 @@ See `proposal.md` — Why. Items are mirrored from ProtoTrack and stored as cata
 - ProtoTrack has no mod catalog page, so there is nothing to fetch, parse, or sync.
 - A mod is collected more than once, and each copy has a roll. A single timestamp on a single row
   cannot express a wanted count of 1-3 or the roll of each copy.
-- The final mod list and its min/max values are pending from the user's Google Docs **mods** tab.
-  The table in this design is provisional and must be replaced before implementation.
+- The mod list and its ranges come from the user's Google Docs **mods** tab and are recorded in the
+  catalog table below.
 
 The existing app has a single SQLite database upgraded by EF Core migrations. `DatabaseInitializer`
 baselines a database created before migrations existed; that path only looks at `Items` and
@@ -52,6 +52,7 @@ runtime, without giving the user an edit UI. Rejected.
 
 ```text
 GearModGroup        Offensive, Defensive, Utility
+GearModUnit         Percent, Armor
 GearModDefinition   Key, Name, Group, Unit, Minimum, Maximum
 GearModTarget       ModKey (PK), WantedCount (1-3)
 GearModCopy         Id (PK), ModKey, Value, CollectedUtc
@@ -60,10 +61,12 @@ GearModCopy         Id (PK), ModKey, Value, CollectedUtc
 `GearModDefinition` is an immutable record; `GearModCatalog.All` is the ordered catalog and
 `GearModCatalog.Find(key)` is the lookup used to validate stored keys. `GearModGroupVocabulary`
 provides the canonical group order and labels, following the existing slot and type vocabularies.
+`GearModUnitVocabulary` supplies the step and the number of decimals per unit: percent mods step by
+0.1 and show one decimal, armor mods step by 1 and show none.
 
 `GearModTarget` keeps the wanted count as an `int`; a missing row means 1. `GearModCopy.Value` is a
-`double` percentage stored as SQLite `REAL`; the service clamps it to the definition's range and
-rounds it to one decimal before saving. `CollectedUtc` is set from `TimeProvider` when the copy is
+`double` stored as SQLite `REAL`; the service clamps it to the definition's range and rounds it to
+the definition's precision before saving. `CollectedUtc` is set from `TimeProvider` when the copy is
 added. `ModKey` is capped at 64 characters and indexed on the copy table.
 
 No foreign key is declared because the definitions are not rows. The cost is that the database cannot
@@ -76,7 +79,8 @@ lowered after copies are collected. Completing the count alone is not enough: th
 reach the top of the mod's roll range.
 
 For a copy, power is its roll divided by the mod's maximum, so a minimum roll still earns partial
-credit (for example, 1.5% out of 6.0% is 25% power). For a mod:
+credit (for example, 0.5% out of 6.0% is 8% power, and 1,500 armor out of 19,000 is 8% power). For a
+mod:
 
 ```text
 power(copy)   = clamp(copy.Value / definition.Maximum, 0, 1)
@@ -103,9 +107,9 @@ of the percentage, and 100% is reached only when every mod has its wanted count 
 - `GetModsAsync` reads the target and copy rows, joins them onto the code catalog in catalog order,
   and ignores keys that are no longer defined.
 - `SetWantedCountAsync` validates 1-3 and upserts the target row.
-- `AddCopyAsync` validates the key, rejects a fourth copy, clamps and rounds the roll, and stores the
-  current UTC time.
-- `SetCopyValueAsync` clamps and rounds against the copy's mod definition.
+- `AddCopyAsync` validates the key, rejects a fourth copy, clamps and rounds the roll to the
+  definition's precision, and stores the current UTC time.
+- `SetCopyValueAsync` clamps and rounds against the copy's mod definition and unit.
 - `RemoveCopyAsync` deletes the row and is a no-op when the copy is already gone.
 
 `GearModState` exposes the selected copies (the best `WantedCount` by value), the completion
@@ -123,8 +127,8 @@ An unknown mod key or copy id throws `InvalidOperationException` with the key or
 - a **Want** select with 1, 2, and 3, saved on change;
 - the collected count over the wanted count, the power-weighted percentage, and a **Complete** marker
   only at 100%;
-- one slider per collected copy, from the mod's minimum to maximum with a 0.1 step, plus a value
-  label and a **Remove** button;
+- one slider per collected copy, from the mod's minimum to maximum with the unit's step, plus a value
+  label at the unit's precision and a **Remove** button;
 - an **Add collected copy** button while the mod has fewer than three copies.
 
 Sliders and selects save on change, matching the checklist's immediate-save behavior. A failed save
@@ -143,34 +147,36 @@ breakdown. `SummaryCard` gains a detail label so this card reads **average power
 cards read **collected**. `Pages/Home.razor` appends that card to the item cards and adds an **Open
 gear mods** link beside the checklist link. The nav menu gains a **Mods** entry.
 
-### Seed catalog — pending the user's sheet
+### Catalog
 
-**Do not implement from this table.** It is a provisional starting point so the shape of the catalog
-is visible: the group names and the feature are a useful start, but the mod list and its values are
-not final. The authoritative list is the Google Docs **mods** tab the user shared, recorded in
-`tasks.md` task 0.1. Before implementation, ask the user for every mod's name, group, minimum, and
-maximum, and replace this table and the `GearModCatalog` rows with that data.
+The final catalog comes from the user's Google Docs **mods** tab. It holds 17 mods: 3 Offensive,
+11 Defensive, and 3 Utility. The three numbered roll columns in that tab are the user's current
+copies, not definition data, so they are not seeded into the database; the user enters them on
+`/mods`.
 
-The provisional values are percentages. The maximum is the level-40 high-end attribute maximum and
-the minimum is 25% of it, rounded to one decimal. Treat them as placeholders, not game data.
+| Key | Mod | Group | Unit | Min | Max |
+|-----|-----|-------|------|-----|-----|
+| `critical-hit-chance` | Critical Hit Chance | Offensive | Percent | 0.5 | 6.0 |
+| `critical-hit-damage` | Critical Hit Damage | Offensive | Percent | 1.5 | 12.0 |
+| `headshot-damage` | Headshot Damage | Offensive | Percent | 1.5 | 10.0 |
+| `armor-on-kill` | Armor On Kill | Defensive | Armor | 1500 | 19000 |
+| `bleed-resistance` | Bleed Resistance | Defensive | Percent | 1.0 | 10.0 |
+| `blind-deaf-resistance` | Blind/Deaf Resistance | Defensive | Percent | 1.0 | 10.0 |
+| `burn-resistance` | Burn Resistance | Defensive | Percent | 1.0 | 10.0 |
+| `disorient-resistance` | Disorient Resistance | Defensive | Percent | 1.0 | 10.0 |
+| `disrupt-resistance` | Disrupt Resistance | Defensive | Percent | 1.0 | 10.0 |
+| `ensnare-resistance` | Ensnare Resistance | Defensive | Percent | 1.0 | 10.0 |
+| `incoming-repairs` | Incoming Repairs | Defensive | Percent | 1.0 | 20.0 |
+| `protection-from-elites` | Protection from Elites | Defensive | Percent | 1.0 | 13.0 |
+| `pulse-resistance` | Pulse Resistance | Defensive | Percent | 1.0 | 10.0 |
+| `shock-resistance` | Shock Resistance | Defensive | Percent | 1.0 | 10.0 |
+| `repair-skills` | Repair Skills | Utility | Percent | 2.0 | 20.0 |
+| `skill-duration` | Skill Duration | Utility | Percent | 1.0 | 10.0 |
+| `skill-haste` | Skill Haste | Utility | Percent | 1.0 | 12.0 |
 
-| Key | Mod | Group | Min | Max |
-|-----|-----|-------|-----|-----|
-| `critical-hit-chance` | Critical Hit Chance | Offensive | 1.5% | 6.0% |
-| `critical-hit-damage` | Critical Hit Damage | Offensive | 3.0% | 12.0% |
-| `headshot-damage` | Headshot Damage | Offensive | 2.5% | 10.0% |
-| `weapon-handling` | Weapon Handling | Offensive | 2.0% | 8.0% |
-| `damage-to-armor` | Damage to Armor | Offensive | 1.5% | 6.0% |
-| `hazard-protection` | Hazard Protection | Defensive | 2.5% | 10.0% |
-| `explosive-resistance` | Explosive Resistance | Defensive | 2.5% | 10.0% |
-| `protection-from-elites` | Protection from Elites | Defensive | 1.0% | 4.0% |
-| `skill-damage` | Skill Damage | Utility | 2.5% | 10.0% |
-| `skill-haste` | Skill Haste | Utility | 3.0% | 12.0% |
-| `repair-skills` | Repair Skills | Utility | 5.0% | 20.0% |
-| `status-effects` | Status Effects | Utility | 2.5% | 10.0% |
-
-Every final definition must have a one-decimal minimum and maximum on the slider's 0.1 grid, so a
-stored roll can always be represented exactly by the range input.
+Percent definitions keep both bounds on the 0.1 grid and show one decimal. Armor On Kill uses whole
+armor points and shows no decimal. Each bound therefore sits exactly on its unit's slider step, and
+a stored roll is always represented exactly by the range input.
 
 ### Migration
 
@@ -181,13 +187,14 @@ collection timestamp.
 
 ## Risks / Trade-offs
 
-- **The seed list is not available yet.** The user will provide it from the Google Docs **mods** tab.
-  Task 0.1 blocks implementation until then. The table in this design must not be shipped as the
-  final catalog.
+- **One mod is not a percentage.** Armor On Kill rolls 1,500-19,000 armor, so the page must not
+  append `%` to it or round it to a tenth. The unit, step, and format stay together in
+  `GearModUnitVocabulary`.
 - **Fixed list means code changes to add a mod.** That is the chosen trade-off. A future manual
   editor or a real source is a separate change.
-- **`double` rolls.** Values are rounded to one decimal at the boundary and formatted to one decimal,
-  so binary representation does not reach the UI. No query orders or compares the column.
+- **`double` rolls.** Values are rounded to the definition's precision at the boundary and formatted
+  the same way, so binary representation does not reach the UI. No query orders or compares the
+  column.
 - **Power is share of maximum, so a minimum roll still earns partial credit.** The count reaching the
   wanted number is not enough for 100%; every selected copy must be at the maximum. The page must show
   both the count and the percentage so the two signals cannot be mistaken for each other.

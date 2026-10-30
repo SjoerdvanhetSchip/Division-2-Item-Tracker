@@ -4,15 +4,25 @@
 
 ### Requirement: Fixed gear-mod catalog
 
-The system SHALL provide the gear-mod catalog from a fixed list in code, grouped as Offensive,
-Defensive, and Utility. Each definition SHALL have a stable key, a display name, a group, a unit, a
-minimum, and a maximum, with the minimum below the maximum and both values on the slider's 0.1 grid.
+The system SHALL provide a fixed catalog of 17 gear mods in code, grouped as Offensive (3),
+Defensive (11), and Utility (3). Each definition SHALL have a stable key, a display name, a group, a
+unit, a minimum, and a maximum, with the minimum below the maximum. Percent bounds SHALL lie on a
+0.1 grid and armor bounds SHALL be whole armor points, so every bound is on its unit's slider step.
 The catalog SHALL NOT be fetched, parsed, or stored as catalog rows.
 
 #### Scenario: Fresh database
 
 - **WHEN** the application starts with a database that has no gear-mod state
 - **THEN** the mods page shows every definition in the code catalog
+
+#### Scenario: Catalog contents
+
+- **WHEN** the application loads the code catalog
+- **THEN** it contains the 3 Offensive mods (Critical Hit Chance, Critical Hit Damage, Headshot
+  Damage), the 11 Defensive mods (Armor On Kill, Bleed Resistance, Blind/Deaf Resistance, Burn
+  Resistance, Disorient Resistance, Disrupt Resistance, Ensnare Resistance, Incoming Repairs,
+  Protection from Elites, Pulse Resistance, Shock Resistance), and the 3 Utility mods (Repair
+  Skills, Skill Duration, Skill Haste)
 
 #### Scenario: No source access
 
@@ -54,11 +64,11 @@ count SHALL NOT delete collected copies.
 
 A mod SHALL hold at most three collected copies. Each copy SHALL store a roll between the mod's
 minimum and maximum and the UTC time it was added. Adding a copy SHALL store the current UTC time from
-`TimeProvider`. A roll outside the range SHALL be clamped to the nearest bound, and a roll with more
-than one decimal SHALL be rounded to one decimal before it is stored. Editing or removing a copy
-SHALL persist immediately, and removing a copy that no longer exists SHALL do nothing. A fourth copy
-SHALL be rejected. An unknown mod key or copy id SHALL throw an `InvalidOperationException` that
-includes the key or id.
+`TimeProvider`. A roll outside the range SHALL be clamped to the nearest bound, and a roll SHALL be
+rounded to its unit's precision before it is stored: one decimal for percent mods and whole armor
+points for armor mods. Editing or removing a copy SHALL persist immediately, and removing a copy
+that no longer exists SHALL do nothing. A fourth copy SHALL be rejected. An unknown mod key or copy
+id SHALL throw an `InvalidOperationException` that includes the key or id.
 
 #### Scenario: Add a copy
 
@@ -77,8 +87,13 @@ includes the key or id.
 
 #### Scenario: Roll with too many decimals
 
-- **WHEN** a copy roll has more than one decimal
+- **WHEN** a percent-mod copy roll has more than one decimal
 - **THEN** the stored roll is rounded to one decimal
+
+#### Scenario: Armor roll precision
+
+- **WHEN** a copy of Armor On Kill has a roll of 17452.4
+- **THEN** the stored roll is 17452 armor
 
 #### Scenario: Edit a copy
 
@@ -131,8 +146,8 @@ average of the mods' completion rounded to the nearest whole percent; that perce
 
 #### Scenario: Minimum roll
 
-- **WHEN** a mod spans 1.5% to 6.0% and its copy is at 1.5%
-- **THEN** the mod shows 25%, not 0%
+- **WHEN** a mod spans 1.0% to 10.0% and its copy is at 1.0%
+- **THEN** the mod shows 10%, not 0%
 
 #### Scenario: Partial count
 
@@ -156,8 +171,8 @@ average of the mods' completion rounded to the nearest whole percent; that perce
 
 #### Scenario: Overall progress
 
-- **WHEN** 4 of 12 mods are fully complete and the average completion is 62%
-- **THEN** the page shows 4 of 12 and 62%
+- **WHEN** 4 of 17 mods are fully complete and the average completion is 62%
+- **THEN** the page shows 4 of 17 and 62%
 
 #### Scenario: Overall 100%
 
@@ -174,12 +189,13 @@ average of the mods' completion rounded to the nearest whole percent; that perce
 The `/mods` page SHALL show a loading state until the mods are read, then one section per group in
 canonical order. Each mod SHALL show its name, its wanted-count control, its collected and wanted
 counts, its power percentage, and a **Complete** marker only at 100%. Each mod SHALL also show one
-editable slider per collected copy with its value. Each slider SHALL offer the mod's
-minimum and maximum with a 0.1 step and SHALL label its value with the mod's unit and one decimal.
-The page SHALL offer an **Add collected copy** action while the mod has fewer than three copies and a
-remove action for each copy. Each change SHALL save immediately. A failed save SHALL show an error
-naming the mod and SHALL show the stored state rather than the rejected edit. The page SHALL show an
-empty message when the code catalog has no definitions.
+editable slider per collected copy with its value. Each slider SHALL offer the mod's minimum and
+maximum with the unit's step and SHALL label its value with the mod's unit at the unit's precision:
+one decimal for percent mods and no decimal for armor mods. The page SHALL offer an **Add collected
+copy** action while the mod has fewer than three copies and a remove action for each copy. Each
+change SHALL save immediately. A failed save SHALL show an error naming the mod and SHALL show the
+stored state rather than the rejected edit. The page SHALL show an empty message when the code
+catalog has no definitions.
 
 #### Scenario: Page loads
 
@@ -193,8 +209,13 @@ empty message when the code catalog has no definitions.
 
 #### Scenario: Slider bounds
 
-- **WHEN** a mod spans 1.5% to 6.0%
-- **THEN** its copy slider moves from 1.5 to 6.0 in 0.1 steps and shows the value with one decimal
+- **WHEN** a mod spans 0.5% to 6.0%
+- **THEN** its copy slider moves from 0.5 to 6.0 in 0.1 steps and shows the value with one decimal
+
+#### Scenario: Armor slider bounds
+
+- **WHEN** Armor On Kill spans 1,500 to 19,000 armor
+- **THEN** its copy slider moves from 1,500 to 19,000 in whole armor points and shows no decimal
 
 #### Scenario: Power and complete marker
 

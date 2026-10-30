@@ -15,11 +15,10 @@ still gives the user a useful set to track.
 
 ## What Changes
 
-- Add a fixed gear-mod catalog in code, grouped as **Offensive**, **Defensive**, and **Utility**.
-  Each mod has a stable key, a name, a unit, and a minimum and maximum roll.
-- The final mod list and its min/max values are still pending from the user's Google Docs **mods**
-  tab. `design.md` holds a provisional table, and task 0.1 records the handoff. Implementation must
-  not start until the complete list arrives.
+- Add a fixed gear-mod catalog of 17 mods in code, grouped as **Offensive** (3), **Defensive** (11),
+  and **Utility** (3). Each mod has a stable key, a name, a unit, and a minimum and maximum roll.
+- The list and its ranges come from the user's Google Docs **mods** tab and are recorded in
+  `design.md`. Sixteen mods roll a percentage; Armor On Kill rolls flat armor from 1,500 to 19,000.
 - For each mod the user SHALL choose a wanted count of **1**, **2**, or **3**. The default SHALL be
   1, and the choice SHALL persist.
 - For each collected copy the user SHALL record the roll on a slider between the mod's minimum and
