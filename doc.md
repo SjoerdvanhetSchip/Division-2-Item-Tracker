@@ -7,7 +7,11 @@ items** in The Division 2. It mirrors the item catalog from
 [prototrack.gg](https://prototrack.gg/exotic-gear.php) into a local **SQLite** database, shows one
 checkbox per item, and stores what you have collected.
 
-The catalog is refreshed automatically when the app starts and the stored data is older than 24
+It also tracks **gear mods**: how many copies of each mod you want and the roll of every copy you
+own, scored as a share of the mod's maximum roll. The mod list is fixed in code, because ProtoTrack
+has no mod page to mirror.
+
+The item catalog is refreshed automatically when the app starts and the stored data is older than 24
 hours, and on demand through a **Refresh catalog** button. The application runs on your machine with
 `dotnet run`; it is not a static site.
 
@@ -22,7 +26,8 @@ hours, and on demand through a **Refresh catalog** button. The application runs 
 - **Repository**: [SjoerdvanhetSchip/Division-2-Item-Tracker](https://github.com/SjoerdvanhetSchip/Division-2-Item-Tracker)
   on GitHub, branch `main`, remote `origin` (SSH).
 - **Bootstrap**: `Program.cs` registers the database factory, the ProtoTrack source, the sync
-  services, and the hosted startup sync, then maps the interactive server render mode.
+  services, the hosted startup sync, and the item and gear-mod services, then maps the interactive
+  server render mode.
 - **Nullable reference types and implicit usings** are enabled in both projects.
 
 ## Data flow
@@ -40,6 +45,9 @@ hours, and on demand through a **Refresh catalog** button. The application runs 
    renders the checklist and `Pages/Home` the totals.
 
 The current source yields **260 items**: 81 exotics, 110 named weapons, and 69 named gear pieces.
+
+Gear mods bypass this flow entirely: there is no source, no parser, and no sync. `GearModCatalog`
+is a fixed list in code and `GearModService` reads and writes only the user's targets and copies.
 
 ## Item taxonomy
 
@@ -74,12 +82,52 @@ category cannot be determined is Other rather than being dropped.
   temporary removal does not lose collection history. They reappear automatically if the source
   lists them again.
 
+## Gear mods
+
+ProtoTrack lists items, not mods, so the mod catalog lives in `Models/GearModCatalog.cs` and never
+syncs. It holds 17 mods in three groups: 3 Offensive, 11 Defensive, and 3 Utility.
+
+| Group | Mods |
+|-------|------|
+| Offensive | Critical Hit Chance, Critical Hit Damage, Headshot Damage |
+| Defensive | Armor On Kill, Bleed Resistance, Blind/Deaf Resistance, Burn Resistance, Disorient Resistance, Disrupt Resistance, Ensnare Resistance, Incoming Repairs, Protection from Elites, Pulse Resistance, Shock Resistance |
+| Utility | Repair Skills, Skill Duration, Skill Haste |
+
+Every mod except **Armor On Kill** rolls a percentage on a 0.1 grid; Armor On Kill rolls whole armor
+(1,500-19,000). Each definition carries its unit, minimum, and maximum, and its key is stable, so a
+stored target or copy survives a display rename.
+
+Each mod stores a **wanted count** of 1-3 and up to three **collected copies**, each with a roll and
+the UTC time it was added. Completion combines the count with the roll quality:
+
+```text
+power(copy)  = copy roll / the mod's maximum          (0-1)
+completion   = sum(power of the best wanted copies) / wanted count
+percentage   = round(100 * completion)
+complete     = wanted copies present and every counted copy at maximum
+```
+
+So a minimum roll still earns partial credit, an extra low roll never lowers the percentage, extra
+copies never push it above 100%, and 100% is reached only when every counted copy is at maximum.
+Lowering the wanted count keeps every copy; the best ones then count.
+
+`Pages/GearMods.razor` (`/mods`) renders one section per group in canonical order. Each row has a
+**Want** select, the collected count over the wanted count, the power percentage, a **Complete**
+marker at 100%, one slider per copy at the mod's step and precision, and add/remove copy actions.
+Every edit saves immediately; a failed save shows an error naming the mod and reloads the stored
+state.
+
+The home page appends a **Gear mods** card: fully complete mods over the total, and the average power
+of every mod as its detail line.
+
 ## Data model
 
 | Table | Purpose |
 |-------|---------|
 | `Items` | One row per exotic or named item. Identity (`SourceId`), display fields (name, rarity, category, raw slot text, gear slot, weapon type, brand or base variant, talent, attributes, acquisition), `SourceUrl`, `IsActive`, timestamps, and `CollectedUtc` (the checkbox). |
 | `SyncStates` | One row (`Id = 1`): last successful sync, last attempt, last error, item count. |
+| `GearModTargets` | One row per mod the user set a wanted count for: `ModKey` (primary key) and `WantedCount` (1-3). A missing row means 1. |
+| `GearModCopies` | One row per collected copy: `Id`, indexed `ModKey`, `Value`, and `CollectedUtc`. |
 
 `SourceId` is ProtoTrack's reference id (for example `exotic-weapon-a30862a6566aafdb`) and is
 unique. It is the key a refresh matches on.
@@ -88,6 +136,12 @@ unique. It is the key a refresh matches on.
 can hold a gear slot, a weapon item a weapon type, and an Other item neither. An unrecognized slot
 text leaves both empty and stays verbatim in `Slot`. The parser enforces that invariant; the
 database does not.
+
+`GearModTargets.ModKey` and `GearModCopies.ModKey` hold the stable key of a definition in
+`GearModCatalog`, capped at 64 characters. There is no foreign key, because the definitions are code
+rather than rows; the database cannot validate the key, so `GearModService` is the boundary and throws
+on an unknown key. Targets and copies whose key is no longer defined are ignored by the read and kept
+in the database, so a catalog change does not lose data.
 
 The database file is created on first run in the project working directory and is ignored by git.
 `DatabaseInitializer` baselines a database created before migrations existed, then applies the
@@ -98,8 +152,9 @@ deleted database.
 
 | Route | Component | Role |
 |-------|-----------|------|
-| `/` | `Pages/Home.razor` | Collected/total per rarity and category, plus Other when it has items; hovering or focusing a card reveals its per-slot/type breakdown; last sync, link to the checklist. |
+| `/` | `Pages/Home.razor` | Collected/total per rarity and category, plus Other when it has items; hovering or focusing a card reveals its per-slot/type breakdown; a **Gear mods** card shows complete mods and average power; last sync, links to the checklist and to the mods page. |
 | `/items` | `Pages/Items.razor` | The checklist: search across name, talent, brand, slot, and drop location; rarity, category, and cascading slot/type filters; hide-collected toggle; grouped rows ordered by category and canonical slot/type. Each row is a responsive column layout (checkbox, rarity, name, type, brand or variant, talent, drop location, ProtoTrack link): one line with a column header above 1100px, two lines with the header below that, and stacked fields with inline labels below 700px. Long values truncate with an ellipsis and keep the full text in a tooltip. Also shows sync status and the refresh button. |
+| `/mods` | `Pages/GearMods.razor` | The gear-mod tracker: one section per group, wanted count per mod, collected/wanted counts, power percentage, complete marker, and a labeled slider per copy with add and remove actions. Every edit saves immediately. |
 | `/error` | `Pages/Error.razor` | Exception handler target. |
 | `/not-found` | `Pages/NotFound.razor` | Router fallback. |
 
@@ -179,12 +234,12 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `Division 2 Item Tracker/App.razor`, `Routes.razor` | HTML document and router. |
 | `Division 2 Item Tracker/Pages/` | Routable components. |
 | `Division 2 Item Tracker/Layout/` | Layout and navigation. |
-| `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, enums, sync state, sync result. |
+| `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, enums and their vocabularies, sync state/result, and the gear-mod definitions, targets, copies, and state. |
 | `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext`, `DatabaseInitializer`, and EF Core migrations. |
-| `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes. |
+| `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes, and the gear-mod service. |
 | `Division 2 Item Tracker/Services/ProtoTrack/` | Options, HTTP source, HTML parser. |
 | `Division 2 Item Tracker/wwwroot/` | Static assets: CSS, Bootstrap, icons, and the script that flips an open hover panel above its row. |
-| `Division 2 Item Tracker/Tests/` | xUnit tests for the parser and the storage logic. |
+| `Division 2 Item Tracker/Tests/` | xUnit tests for the parser, the storage logic, and the gear-mod catalog and service. |
 
 The project name contains spaces, so the root namespace is `Division_2_Item_Tracker`. The test
 project sits inside the web project folder, and the web project excludes `Tests/**` from its default
@@ -217,6 +272,8 @@ These are deliberate gaps, not accidents. Ask before settling one.
    per-character tracking would need a separate table.
 3. **Hosting** — the app is run locally. Publishing it for others needs a host and a decision about
    shared versus per-user collection state.
+4. **Gear-mod catalog editing** — the 17 mods and their ranges are fixed in code. Adding, renaming,
+   or retiring a mod is a code change; an editor or a real source would be a separate change.
 
 ## Design principles
 
@@ -224,6 +281,8 @@ These are deliberate gaps, not accidents. Ask before settling one.
   `ProtoTrackCatalogSource` and `ProtoTrackItemParser`.
 - **Components render; services gather.** Pages contain no HTTP, parsing, or EF Core queries.
 - **Collection state survives refreshes.** A refresh updates catalog columns only.
+- **Gear mods are code, not a source.** The definitions live in `GearModCatalog` and only the
+  user's targets and copies are stored, so the mod tracker adds no second sync path.
 - **The wiki is a link, not a source.** The stats fallback sends the browser to a Fandom search
   page; the app never fetches or scrapes it. Only ProtoTrack is a runtime source.
 - **Failure is loud.** An unreachable source or an empty page produces a visible error, never a
@@ -233,13 +292,15 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.402, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 90 tests covering the slot/type vocabularies,
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 128 tests covering the slot/type vocabularies,
   parser classification, the page guard, sync upsert/deactivation/classification, the checklist
   filters (including the search-triggered reveal of collected items) and group ordering, the
   hover-detail attribute splitting and wiki URL encoding, the dashboard summary and breakdown,
-  collection timestamps, and the migration baseline and backfill.
+  collection timestamps, the migration baseline and backfill, and the gear-mod catalog, completion
+  rule, service writes, and dashboard card.
 - `openspec validate --all` from the git repository root validates the baseline specs and any
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates
-  `itemtracker.db`, reads 260 items, and the checklist shows 13 groups.
+  `itemtracker.db`, reads 260 items, and the checklist shows 13 groups; `/mods` shows 17 mods in three
+  groups, and edits there survive a restart.

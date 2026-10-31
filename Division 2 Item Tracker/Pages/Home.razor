@@ -1,5 +1,6 @@
 ﻿@page "/"
 @inject ItemCatalogService Catalog
+@inject GearModService Mods
 @inject TimeProvider Clock
 
 <PageTitle>Division 2 Item Tracker</PageTitle>
@@ -10,26 +11,27 @@
     Keep track of the exotic and named items you have gathered in The Division 2.
 </p>
 
-@if (_items is null)
+@if (_items is null || _gearModCard is null)
 {
     <p><em>Loading the catalog…</em></p>
 }
-else if (_items.Count == 0)
-{
-    <div class="alert alert-warning" role="alert">
-        The catalog is empty. Open the <a href="items">checklist</a> and use <strong>Refresh catalog</strong>
-        to read it from prototrack.gg.
-    </div>
-}
 else
 {
+    @if (_items.Count == 0)
+    {
+        <div class="alert alert-warning" role="alert">
+            The catalog is empty. Open the <a href="items">checklist</a> and use <strong>Refresh catalog</strong>
+            to read it from prototrack.gg.
+        </div>
+    }
+
     <div class="summary-grid">
-        @foreach (var card in _cards)
+        @foreach (var card in DisplayCards)
         {
             <div class="summary-card" tabindex="@(card.Groups.Count > 0 ? "0" : null)">
                 <span class="summary-label">@card.Label</span>
                 <strong class="summary-value">@card.Collected / @card.Total</strong>
-                <span class="summary-detail">@card.Percentage% collected</span>
+                <span class="summary-detail">@card.Percentage% @card.DetailLabel</span>
                 @if (card.Groups.Count > 0)
                 {
                     <div class="summary-breakdown@(card.Groups.Count > 1 ? " summary-breakdown-grouped" : string.Empty)">
@@ -60,22 +62,42 @@ else
         @SyncStatusText
     </p>
 
-    <a class="btn btn-primary" href="items">Open the checklist</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="items">Open the checklist</a>
+        <a class="btn btn-outline-primary" href="mods">Open gear mods</a>
+    </div>
 }
 
 @code {
     private IReadOnlyList<Item>? _items;
     private IReadOnlyList<SummaryCard> _cards = [];
+    private SummaryCard? _gearModCard;
     private CatalogSyncState _syncState = new();
 
     private string SyncStatusText => _syncState.LastSuccessfulSyncUtc is { } lastSuccess
         ? $"Catalog synced {lastSuccess:yyyy-MM-dd HH:mm} UTC · {_syncState.ItemCount} items"
         : "Catalog has not been synced yet.";
 
+    private IReadOnlyList<SummaryCard> DisplayCards
+    {
+        get
+        {
+            var gearModCard = _gearModCard;
+            if (gearModCard is null)
+            {
+                return [];
+            }
+
+            return _items is { Count: > 0 } ? [.. _cards, gearModCard] : [gearModCard];
+        }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         _items = await Catalog.GetItemsAsync(CancellationToken.None);
         _cards = DashboardSummary.Build(_items);
+        var mods = await Mods.GetModsAsync(CancellationToken.None);
+        _gearModCard = DashboardSummary.BuildGearModCard(mods);
         _syncState = await Catalog.GetSyncStateAsync(CancellationToken.None);
     }
 }

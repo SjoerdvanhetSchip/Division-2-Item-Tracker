@@ -8,13 +8,14 @@ public sealed record SummaryType(string Label, int Collected, int Total, int Per
 /// <summary>The gear slots or the weapon types of a summary card, in canonical order.</summary>
 public sealed record SummaryTypeGroup(string Label, IReadOnlyList<SummaryType> Types);
 
-/// <summary>A home page summary card with its collected totals and its per-type breakdown.</summary>
+/// <summary>A home page summary card with its totals, detail label, and per-type breakdown.</summary>
 public sealed record SummaryCard(
     string Label,
     int Collected,
     int Total,
     int Percentage,
-    IReadOnlyList<SummaryTypeGroup> Groups);
+    IReadOnlyList<SummaryTypeGroup> Groups,
+    string DetailLabel = "collected");
 
 /// <summary>
 /// Builds the home page cards and their per-type breakdown, so the page only renders what this
@@ -51,6 +52,23 @@ public static class DashboardSummary
         }
 
         return cards;
+    }
+
+    /// <summary>
+    /// Returns the gear-mod card: the number of fully complete mods over the total and the average
+    /// power of every mod, rounded once to a whole percent.
+    /// </summary>
+    public static SummaryCard BuildGearModCard(IEnumerable<GearModState> mods)
+    {
+        ArgumentNullException.ThrowIfNull(mods);
+
+        var all = mods.ToList();
+        var complete = all.Count(mod => mod.IsComplete);
+        var percentage = all.Count == 0
+            ? 0
+            : (int)Math.Round(100 * all.Average(mod => mod.Completion));
+
+        return new SummaryCard("Gear mods", complete, all.Count, percentage, [], "average power");
     }
 
     private static SummaryCard BuildCard(

@@ -43,6 +43,44 @@ namespace Division_2_Item_Tracker.Data.Migrations
                     b.ToTable("SyncStates");
                 });
 
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.GearModCopy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CollectedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ModKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Value")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModKey");
+
+                    b.ToTable("GearModCopies");
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.GearModTarget", b =>
+                {
+                    b.Property<string>("ModKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("WantedCount")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ModKey");
+
+                    b.ToTable("GearModTargets");
+                });
+
             modelBuilder.Entity("Division_2_Item_Tracker.Models.Item", b =>
                 {
                     b.Property<int>("Id")

@@ -26,6 +26,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CatalogSyncService>();
 builder.Services.AddSingleton<CatalogSyncRunner>();
 builder.Services.AddScoped<ItemCatalogService>();
+builder.Services.AddScoped<GearModService>();
 builder.Services.AddHostedService<CatalogStartupSync>();
 
 var app = builder.Build();

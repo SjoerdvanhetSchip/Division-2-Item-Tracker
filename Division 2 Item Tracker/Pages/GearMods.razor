@@ -1,0 +1,185 @@
+@page "/mods"
+@inject GearModService Mods
+@using System.Globalization
+
+<PageTitle>Gear mods</PageTitle>
+
+<h1>Gear mods</h1>
+
+<p class="lead">
+    Track how many copies of each gear mod you want and how close every collected roll is to its maximum.
+</p>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="alert alert-danger py-2" role="alert">
+        <strong>Gear mod problem.</strong> @_error
+    </div>
+}
+
+@if (_mods is null)
+{
+    <p><em>Loading the gear mods…</em></p>
+}
+else if (_mods.Count == 0)
+{
+    <div class="alert alert-warning" role="alert">
+        The gear-mod catalog is empty.
+    </div>
+}
+else
+{
+    @foreach (var group in Groups)
+    {
+        <section class="mod-group" @key="group.Key">
+            <h2>@GearModGroupVocabulary.Label(group.Key)</h2>
+
+            @foreach (var mod in group)
+            {
+                <div class="mod-row @(mod.IsComplete ? "is-complete" : null)" @key="mod.Key">
+                    <div class="mod-summary">
+                        <span class="mod-name">@mod.Name</span>
+                        <span class="mod-progress">@mod.Copies.Count / @mod.WantedCount</span>
+                        <span class="mod-power">@mod.Percentage%</span>
+                        @if (mod.IsComplete)
+                        {
+                            <span class="badge text-bg-success">Complete</span>
+                        }
+                    </div>
+
+                    <div class="mod-controls">
+                        <label class="mod-want">
+                            <span>Want</span>
+                            <select class="form-select form-select-sm" aria-label="@($"{mod.Name} wanted count")"
+                                    value="@mod.WantedCount"
+                                    @onchange="args => SetWantedCountAsync(mod, args)">
+                                @for (var count = 1; count <= 3; count++)
+                                {
+                                    <option value="@count">@count</option>
+                                }
+                            </select>
+                        </label>
+
+                        @if (mod.Copies.Count < 3)
+                        {
+                            <button class="btn btn-outline-primary btn-sm" title="Adds a copy at the minimum roll"
+                                    @onclick="() => AddCopyAsync(mod)">
+                                Add collected copy
+                            </button>
+                        }
+                    </div>
+
+                    @if (mod.Copies.Count == 0)
+                    {
+                        <p class="mod-empty">No copies collected yet.</p>
+                    }
+                    else
+                    {
+                        <div class="mod-copies">
+                            @for (var index = 0; index < mod.Copies.Count; index++)
+                            {
+                                var copy = mod.Copies[index];
+                                <div class="mod-copy" @key="copy.Id">
+                                    <input class="form-range" type="range"
+                                           min="@Invariant(mod.Definition.Minimum)"
+                                           max="@Invariant(mod.Definition.Maximum)"
+                                           step="@Invariant(GearModUnitVocabulary.Step(mod.Unit))"
+                                           value="@Invariant(copy.Value)"
+                                           aria-label="@($"{mod.Name} copy {index + 1} roll")"
+                                           @onchange="args => SetCopyValueAsync(mod, copy, args)"/>
+                                    <span class="mod-copy-value">@GearModUnitVocabulary.Format(copy.Value, mod.Unit)</span>
+                                    <button class="btn btn-outline-danger btn-sm"
+                                            aria-label="@($"Remove {mod.Name} copy {index + 1}")"
+                                            @onclick="() => RemoveCopyAsync(mod, copy)">
+                                        Remove
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<GearModState>? _mods;
+    private string? _error;
+
+    private IEnumerable<IGrouping<GearModGroup, GearModState>> Groups => _mods is null
+        ? []
+        : _mods
+            .GroupBy(mod => mod.Group)
+            .OrderBy(group => GearModGroupVocabulary.Rank(group.Key));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mods = await Mods.GetModsAsync(CancellationToken.None);
+    }
+
+    private async Task SetWantedCountAsync(GearModState mod, ChangeEventArgs args)
+    {
+        if (!int.TryParse(args.Value?.ToString(), out var wantedCount))
+        {
+            await ReloadAsync();
+            return;
+        }
+
+        await SaveAsync(mod, () => Mods.SetWantedCountAsync(mod.Key, wantedCount, CancellationToken.None));
+    }
+
+    private async Task AddCopyAsync(GearModState mod)
+    {
+        await SaveAsync(mod, () => Mods.AddCopyAsync(mod.Key, mod.Definition.Minimum, CancellationToken.None));
+    }
+
+    private async Task SetCopyValueAsync(GearModState mod, GearModCopy copy, ChangeEventArgs args)
+    {
+        if (!double.TryParse(
+                args.Value?.ToString(),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out var value))
+        {
+            await ReloadAsync();
+            return;
+        }
+
+        await SaveAsync(mod, () => Mods.SetCopyValueAsync(copy.Id, value, CancellationToken.None));
+    }
+
+    private async Task RemoveCopyAsync(GearModState mod, GearModCopy copy)
+    {
+        await SaveAsync(mod, () => Mods.RemoveCopyAsync(copy.Id, CancellationToken.None));
+    }
+
+    private async Task SaveAsync(GearModState mod, Func<Task> save)
+    {
+        try
+        {
+            await save();
+            _error = null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = $"Could not save “{mod.Name}”: {exception.Message}";
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            _mods = await Mods.GetModsAsync(CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private static string Invariant(double value) => value.ToString(CultureInfo.InvariantCulture);
+}

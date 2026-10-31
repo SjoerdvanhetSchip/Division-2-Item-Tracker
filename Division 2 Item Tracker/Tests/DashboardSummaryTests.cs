@@ -208,6 +208,78 @@ public sealed class DashboardSummaryTests
         Assert.Empty(other.Groups);
     }
 
+    [Fact]
+    public void BuildGearModCard_MixedCompletion_ShowsCompleteCountAndAveragePower()
+    {
+        var mods = new[]
+        {
+            BuildMod("bleed-resistance", 10.0),
+            BuildMod("burn-resistance", 5.0)
+        };
+
+        var card = DashboardSummary.BuildGearModCard(mods);
+
+        Assert.Equal("Gear mods", card.Label);
+        Assert.Equal(1, card.Collected);
+        Assert.Equal(2, card.Total);
+        Assert.Equal(75, card.Percentage);
+        Assert.Equal("average power", card.DetailLabel);
+        Assert.Empty(card.Groups);
+    }
+
+    [Fact]
+    public void BuildGearModCard_PartlyPowered_ShowsNoCompleteMods()
+    {
+        var mods = new[]
+        {
+            BuildMod("bleed-resistance", 2.5),
+            BuildMod("burn-resistance", 5.0)
+        };
+
+        var card = DashboardSummary.BuildGearModCard(mods);
+
+        Assert.Equal(0, card.Collected);
+        Assert.Equal(2, card.Total);
+        Assert.Equal(38, card.Percentage);
+    }
+
+    [Fact]
+    public void BuildGearModCard_EveryModComplete_Shows100()
+    {
+        var mods = new[]
+        {
+            BuildMod("bleed-resistance", 10.0),
+            BuildMod("burn-resistance", 10.0)
+        };
+
+        var card = DashboardSummary.BuildGearModCard(mods);
+
+        Assert.Equal(2, card.Collected);
+        Assert.Equal(2, card.Total);
+        Assert.Equal(100, card.Percentage);
+    }
+
+    [Fact]
+    public void BuildGearModCard_NoMods_ShowsZeroOfZero()
+    {
+        var card = DashboardSummary.BuildGearModCard([]);
+
+        Assert.Equal(0, card.Collected);
+        Assert.Equal(0, card.Total);
+        Assert.Equal(0, card.Percentage);
+        Assert.Equal("average power", card.DetailLabel);
+    }
+
+    private static GearModState BuildMod(string key, double value)
+    {
+        var definition = GearModCatalog.Find(key)
+                         ?? throw new InvalidOperationException($"Unknown mod '{key}'.");
+        return new GearModState(
+            definition,
+            1,
+            [new GearModCopy { ModKey = key, Value = value }]);
+    }
+
     private static Item BuildItem(
         int id,
         ItemCategory category,

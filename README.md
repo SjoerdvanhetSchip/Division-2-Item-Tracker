@@ -1,10 +1,11 @@
 # Division-2-Item-Tracker
 
-Check which exotic and named Division 2 items you have already gathered.
+Check which exotic and named Division 2 items you have already gathered — and track your gear mods.
 
 The app is a small Blazor Web App (Interactive Server) on .NET 10. It mirrors the item catalog from
 [prototrack.gg](https://prototrack.gg/exotic-gear.php) into a local SQLite database, shows one
-checkbox per item, and keeps your collection state across refreshes.
+checkbox per item, and keeps your collection state across refreshes. A separate page tracks gear
+mods: how many copies of each mod you want and the roll of every copy, scored against its maximum.
 
 ## Run
 
@@ -17,7 +18,8 @@ in the project folder, applies the EF Core migrations, and reads 260 items: 81 e
 items. An existing database is upgraded in place, keeping your collection state.
 
 The catalog refreshes automatically when it is older than 24 hours, and on demand with the
-**Refresh catalog** button on the Items page.
+**Refresh catalog** button on the Items page. The 17 gear mods are fixed in code and need no refresh;
+open **Mods** to set a wanted count and add copies.
 
 ## Build and test
 
@@ -28,8 +30,9 @@ dotnet test "Division 2 Item Tracker.slnx"
 
 ## Layout
 
-- `Division 2 Item Tracker/` — the web application.
-- `Division 2 Item Tracker/Tests/` — xUnit tests for the parser and storage logic.
+- `Division 2 Item Tracker/` — the web application: the checklist at `/items`, the gear-mod tracker
+  at `/mods`, and the summary at `/`.
+- `Division 2 Item Tracker/Tests/` — xUnit tests for the parser, storage, and gear-mod logic.
 - `openspec/` — specs and in-flight changes.
 - `.opencode/` — generated OpenSpec workflows for OpenCode.
 - `AGENTS.md`, `doc.md`, `styleguide.md` — working rules, documentation, and conventions.

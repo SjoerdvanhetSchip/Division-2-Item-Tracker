@@ -9,6 +9,10 @@ public sealed class ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> 
 
     public DbSet<CatalogSyncState> SyncStates => Set<CatalogSyncState>();
 
+    public DbSet<GearModTarget> GearModTargets => Set<GearModTarget>();
+
+    public DbSet<GearModCopy> GearModCopies => Set<GearModCopy>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var item = modelBuilder.Entity<Item>();
@@ -33,5 +37,13 @@ public sealed class ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> 
 
         var syncState = modelBuilder.Entity<CatalogSyncState>();
         syncState.Property(state => state.LastError).HasMaxLength(1000);
+
+        var gearModTarget = modelBuilder.Entity<GearModTarget>();
+        gearModTarget.HasKey(target => target.ModKey);
+        gearModTarget.Property(target => target.ModKey).HasMaxLength(64);
+
+        var gearModCopy = modelBuilder.Entity<GearModCopy>();
+        gearModCopy.Property(copy => copy.ModKey).HasMaxLength(64).IsRequired();
+        gearModCopy.HasIndex(copy => copy.ModKey);
     }
 }

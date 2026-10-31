@@ -31,6 +31,10 @@ public sealed class DatabaseInitializerTests
             var indexes = await ReadItemIndexesAsync(path);
             Assert.Contains("IX_Items_IsActive_Category_GearSlot_WeaponType", indexes);
             Assert.DoesNotContain("IX_Items_IsActive_Category_Slot", indexes);
+
+            var tables = await ReadTableNamesAsync(path);
+            Assert.Contains("GearModTargets", tables);
+            Assert.Contains("GearModCopies", tables);
         }
         finally
         {
@@ -50,6 +54,10 @@ public sealed class DatabaseInitializerTests
             {
                 await DatabaseInitializer.InitializeAsync(db);
             }
+
+            var tables = await ReadTableNamesAsync(path);
+            Assert.Contains("GearModTargets", tables);
+            Assert.Contains("GearModCopies", tables);
 
             await using var verify = CreateContext(path);
             var items = await verify.Items.OrderBy(item => item.Id).ToListAsync();
@@ -126,6 +134,22 @@ public sealed class DatabaseInitializerTests
     {
         SqliteConnection.ClearAllPools();
         File.Delete(path);
+    }
+
+    private static async Task<HashSet<string>> ReadTableNamesAsync(string path)
+    {
+        await using var connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table';";
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            names.Add(reader.GetString(0));
+        }
+
+        return names;
     }
 
     private static async Task<HashSet<string>> ReadItemColumnsAsync(string path)

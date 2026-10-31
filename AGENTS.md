@@ -10,7 +10,8 @@ silent, those apply. It only adds what is specific to this project.
 A small **Blazor Web App** (Interactive Server) that keeps a checklist of the **exotic and named
 items** in The Division 2. It mirrors the catalog from [prototrack.gg](https://prototrack.gg/exotic-gear.php)
 into a local **SQLite** database through EF Core, shows one checkbox per item, and stores what the
-user has collected.
+user has collected. A second page tracks **gear mods**: a wanted count per mod and the roll of every
+collected copy.
 
 The app runs on the local machine with `dotnet run`. It is **not** a static site: the catalog fetch
 happens server-side because the source sends no CORS headers, and SQLite needs a real file.
@@ -19,13 +20,15 @@ It targets **.NET 10** (`net10.0`), with nullable reference types and implicit u
 
 ## Current state
 
-- `Pages/Home.razor` shows collected/total per rarity and category plus the last sync.
+- `Pages/Home.razor` shows collected/total per rarity and category, the gear-mod card, and the last
+  sync.
 - `Pages/Items.razor` is the checklist: search, filters, grouped rows, checkboxes, refresh button.
+- `Pages/GearMods.razor` is the gear-mod tracker: wanted counts, copy sliders, complete markers.
 - `Pages/Error.razor` and `Pages/NotFound.razor` are the failure and 404 pages.
 - `Layout/MainLayout.razor` and `Layout/NavMenu.razor` are the shell.
-- `Models/`, `Data/`, and `Services/` hold the catalog model, the EF Core context, the ProtoTrack
-  source and parser, and the sync/collection services.
-- `Tests/` holds the xUnit tests (90 at the time of writing).
+- `Models/`, `Data/`, and `Services/` hold the item catalog model, the fixed gear-mod catalog, the EF
+  Core context, the ProtoTrack source and parser, and the item/gear-mod services.
+- `Tests/` holds the xUnit tests (128 at the time of writing).
 
 There is no authentication and no per-user state. The schema is upgraded with EF Core migrations,
 including a baseline for databases created before them.
@@ -45,9 +48,9 @@ including a baseline for databases created before them.
 | `Division 2 Item Tracker/App.razor`, `Routes.razor` | HTML document and router. |
 | `Division 2 Item Tracker/Pages/` | Routable pages (components with `@page`). |
 | `Division 2 Item Tracker/Layout/` | Layout components and their scoped CSS. |
-| `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, `ItemRarity`, `ItemCategory`, sync state/result. |
-| `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext`. |
-| `Division 2 Item Tracker/Services/` | Sync, refresh runner, startup sync, catalog reads/writes. |
+| `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, `ItemRarity`, `ItemCategory`, sync state/result, and the gear-mod definitions, targets, copies, and state. |
+| `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext` and the migrations. |
+| `Division 2 Item Tracker/Services/` | Sync, refresh runner, startup sync, catalog reads/writes, and the gear-mod service. |
 | `Division 2 Item Tracker/Services/ProtoTrack/` | Catalog options, HTTP source, HTML parser. |
 | `Division 2 Item Tracker/Tests/` | The xUnit test project, inside the web project folder. |
 | `Division 2 Item Tracker/wwwroot/` | Static assets: CSS, Bootstrap, icons, and the hover placement script. |
@@ -65,8 +68,9 @@ folders.
    proposal, specs, design, and tasks; review them, implement with `/opsx-apply`, then archive with
    `/opsx-archive`. Small fixes can go straight in.
 3. Follow [`styleguide.md`](styleguide.md) for C# and Razor.
-4. Keep the item model, source access, parsing, and EF Core out of `.razor` files. Components render
-   and raise events; services gather and store. That is what keeps the logic testable.
+4. Keep the item and gear-mod model, source access, parsing, and EF Core out of `.razor` files.
+   Components render and raise events; services gather and store. That is what keeps the logic
+   testable.
 5. Add or update tests with the logic, then run them.
 6. Update [`doc.md`](doc.md) when the behavior, the entry point, the source boundary, the pages, the
    configuration keys, or the project layout changes. Update the `NavMenu` when a page is added or
@@ -76,11 +80,11 @@ folders.
 
 - `dotnet build "Division 2 Item Tracker.slnx"` from the repository root succeeds on this machine
   (.NET SDK 10.0.402, 0 warnings, 0 errors as of the last check).
-- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (90 tests passing at the time of
+- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (128 tests passing at the time of
   writing). Never present a build as test evidence.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates
-  `itemtracker.db` in the project folder and syncs 260 items.
+  `itemtracker.db` in the project folder and syncs 260 items; `/mods` shows the 17 gear mods.
 - `dotnet build`, `dotnet test`, and the read-only `openspec` commands (`validate`, `list`, `show`,
   `status`, `instructions`, `context`, `schemas`, `view`, `doctor`, `store list`) are allow-listed in
   [../opencode.json](../opencode.json); `openspec` write commands (`new`, `sync`, `archive`, `update`)
@@ -116,6 +120,10 @@ consistent with [`doc.md`](doc.md).
   `CollectedUtc` and `FirstSeenUtc` are preserved. Items that disappear are deactivated, not deleted.
 - **One refresh at a time.** Startup and the Items page share `CatalogSyncRunner`'s semaphore. Keep
   it a singleton; do not register a second runner or call the source directly from a page.
+- **Gear mods are a code catalog.** `GearModCatalog` holds the 17 definitions; nothing fetches or
+  syncs them, and `ModKey` has no foreign key. `GearModService` is the boundary that validates keys,
+  clamps rolls, and rejects a fourth copy. Targets and copies with a retired key stay in the database
+  and are simply hidden.
 - **SQLite is upgraded with EF Core migrations.** `DatabaseInitializer` baselines a database created
   before migrations existed, then applies pending migrations. Add a migration for every schema
   change; never delete the database to change the schema, because that loses collection state. The
