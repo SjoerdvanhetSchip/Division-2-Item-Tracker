@@ -44,7 +44,9 @@ hours, and on demand through a **Refresh catalog** button. The application runs 
 4. **Present** — `ItemCatalogService` reads active items and writes collection state. `Pages/Items`
    renders the checklist and `Pages/Home` the totals.
 
-The current source yields **260 items**: 81 exotics, 110 named weapons, and 69 named gear pieces.
+The current source yields **262 items**: 83 exotics, 110 named weapons, and 69 named gear pieces. The
+count follows the source, so it changes when ProtoTrack adds, renames, or removes items; the two
+exotics from the November 2026 update are already included.
 
 Gear mods bypass this flow entirely: there is no source, no parser, and no sync. `GearModCatalog`
 is a fixed list in code and `GearModService` reads and writes only the user's targets and copies.
@@ -308,5 +310,5 @@ These are deliberate gaps, not accidents. Ask before settling one.
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates
-  `itemtracker.db`, reads 260 items, and the checklist shows 13 groups; `/mods` shows 17 mods in three
+  `itemtracker.db`, reads 262 items, and the checklist shows 13 groups; `/mods` shows 17 mods in three
   groups, and edits there survive a restart.

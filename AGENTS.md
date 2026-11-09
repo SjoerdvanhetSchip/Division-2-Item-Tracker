@@ -84,7 +84,7 @@ folders.
   writing). Never present a build as test evidence.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates
-  `itemtracker.db` in the project folder and syncs 260 items; `/mods` shows the 17 gear mods.
+  `itemtracker.db` in the project folder and syncs 262 items; `/mods` shows the 17 gear mods.
 - `dotnet build`, `dotnet test`, and the read-only `openspec` commands (`validate`, `list`, `show`,
   `status`, `instructions`, `context`, `schemas`, `view`, `doctor`, `store list`) are allow-listed in
   [../opencode.json](../opencode.json); `openspec` write commands (`new`, `sync`, `archive`, `update`)
