@@ -60,7 +60,10 @@ the service still owns clamping and rounding, so a typed out-of-range value land
 as a slider drag would.
 
 `@onchange` on `<input type="number">` fires on blur and on Enter, which is the commit the spec asks
-for. No per-keystroke saves: a half-typed "17" must not become a stored roll.
+for. No per-keystroke saves: a half-typed "17" must not become a stored roll. A number input normalizes
+a trailing zero in the DOM (`12.0` renders as `12`), so the box shows the stored roll as typed and the
+unit's precision applies to what is saved rather than to trailing zeros; a text input was rejected
+because it loses the spinner, the numeric keypad hint, and native range hints.
 
 ### Re-key each editor on the stored value
 

@@ -113,11 +113,17 @@ So a minimum roll still earns partial credit, an extra low roll never lowers the
 copies never push it above 100%, and 100% is reached only when every counted copy is at maximum.
 Lowering the wanted count keeps every copy; the best ones then count.
 
-`Pages/GearMods.razor` (`/mods`) renders one section per group in canonical order. Each row has a
-**Want** select, the collected count over the wanted count, the power percentage, a **Complete**
-marker at 100%, one slider per copy at the mod's step and precision, and add/remove copy actions.
-Every edit saves immediately; a failed save shows an error naming the mod and reloads the stored
-state.
+`Pages/GearMods.razor` (`/mods`) renders one section per group in canonical order. Each mod is a
+compact card: a header line holds its name, the collected count over the wanted count, the power
+percentage, the **Complete** marker at 100%, and the **Want** select at the right end. Below that, the
+copy editors sit side by side in up to three equal columns, each with a slider, a number box showing
+the roll at the unit's precision with its unit suffix, and a compact remove action; the **Add
+collected copy** action sits at the end of the same row. A typed value is saved when the box loses
+focus or Enter is pressed, clamped and rounded exactly like a slider drag, and an unreadable entry
+restores the stored roll. Every edit saves immediately; a failed save shows an error naming the mod and
+reloads the stored state. Group headings and mod headers collapse and expand through a toggle button;
+everything starts expanded and the state resets on reload. The copy editors stack into one column below
+700px.
 
 The home page appends a **Gear mods** card: fully complete mods over the total, and the average power
 of every mod as its detail line.
@@ -156,7 +162,7 @@ deleted database.
 |-------|-----------|------|
 | `/` | `Pages/Home.razor` | Collected/total per rarity and category, plus Other when it has items; hovering or focusing a card reveals its per-slot/type breakdown; a **Gear mods** card shows complete mods and average power; last sync, links to the checklist and to the mods page. |
 | `/items` | `Pages/Items.razor` | The checklist: search across name, talent, brand, slot, and drop location; rarity, category, and cascading slot/type filters; hide-collected toggle; grouped rows ordered by category and canonical slot/type. Each row is a responsive column layout (checkbox, rarity, name, type, brand or variant, talent, drop location, ProtoTrack link): one line with a column header above 1100px, two lines with the header below that, and stacked fields with inline labels below 700px. Long values truncate with an ellipsis and keep the full text in a tooltip. Also shows sync status and the refresh button. |
-| `/mods` | `Pages/GearMods.razor` | The gear-mod tracker: one section per group, wanted count per mod, collected/wanted counts, power percentage, complete marker, and a labeled slider per copy with add and remove actions. Every edit saves immediately. |
+| `/mods` | `Pages/GearMods.razor` | The gear-mod tracker: one section per group with collapsible headings, a compact header line per mod (wanted count at the right, collected/wanted counts, power percentage, complete marker), and up to three side-by-side copy editors, each with a slider and an editable value box, plus add and remove actions. Mods collapse too. Every edit saves immediately. |
 | `/error` | `Pages/Error.razor` | Exception handler target. |
 | `/not-found` | `Pages/NotFound.razor` | Router fallback. |
 
@@ -300,12 +306,12 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.402, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 128 tests covering the slot/type vocabularies,
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 135 tests covering the slot/type vocabularies,
   parser classification, the page guard, sync upsert/deactivation/classification, the checklist
   filters (including the search-triggered reveal of collected items) and group ordering, the
   hover-detail attribute splitting and wiki URL encoding, the dashboard summary and breakdown,
-  collection timestamps, the migration baseline and backfill, and the gear-mod catalog, completion
-  rule, service writes, and dashboard card.
+  collection timestamps, the migration baseline and backfill, and the gear-mod catalog, unit
+  parse/suffix helpers, completion rule, service writes, and dashboard card.
 - `openspec validate --all` from the git repository root validates the baseline specs and any
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch

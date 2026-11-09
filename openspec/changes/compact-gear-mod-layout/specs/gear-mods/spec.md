@@ -8,12 +8,13 @@ The `/mods` page SHALL show a loading state until the mods are read, then one se
 canonical order. Each mod SHALL show its name and its wanted-count control on one header line, with
 its collected and wanted counts, its power percentage, and a **Complete** marker only at 100%. Each
 mod SHALL show one editable slider and one editable value box per collected copy. Each slider SHALL
-offer the mod's minimum and maximum with the unit's step and each value box SHALL show and accept the
-roll with the mod's unit at the unit's precision: one decimal for percent mods and no decimal for
-armor mods. The page SHALL offer an **Add collected copy** action while the mod has fewer than three
-copies and a remove action for each copy. Each change SHALL save immediately. A failed save SHALL show
-an error naming the mod and SHALL show the stored state rather than the rejected edit. The page SHALL
-show an empty message when the code catalog has no definitions.
+offer the mod's minimum and maximum with the unit's step and SHALL show the roll at the unit's
+precision; each value box SHALL show the stored roll with the mod's unit and SHALL accept a typed roll,
+which the page rounds to that precision before saving: one decimal for percent mods and whole armor
+points for armor mods. The page SHALL offer an **Add collected copy** action while the mod has fewer
+than three copies and a remove action for each copy. Each change SHALL save immediately. A failed save
+SHALL show an error naming the mod and SHALL show the stored state rather than the rejected edit. The
+page SHALL show an empty message when the code catalog has no definitions.
 
 #### Scenario: Page loads
 
@@ -104,10 +105,10 @@ viewport width the columns SHALL stack into one column.
 ### Requirement: Typed copy value
 
 Each copy SHALL have a number box beside its slider that shows the stored roll and accepts a typed one.
-The box SHALL show the roll at the unit's precision and SHALL label it with the mod's unit. Committing
-the box with blur or Enter SHALL save the value through the same clamping and rounding as the slider.
-Text that cannot be read as a number SHALL restore the stored roll without saving. After a save the
-slider and the box SHALL show the same roll.
+The box SHALL label the roll with the mod's unit and SHALL round a typed roll to that unit's precision.
+Committing the box with blur or Enter SHALL save the value through the same clamping and rounding as
+the slider. Text that cannot be read as a number SHALL restore the stored roll without saving. After a
+save the slider and the box SHALL show the same roll.
 
 #### Scenario: Type a roll
 

@@ -31,81 +31,114 @@ else
 {
     @foreach (var group in Groups)
     {
+        var isGroupExpanded = !_collapsedGroups.Contains(group.Key);
         <section class="mod-group" @key="group.Key">
-            <h2>@GearModGroupVocabulary.Label(group.Key)</h2>
+            <h2>
+                <button type="button" class="mod-toggle"
+                        aria-expanded="@(isGroupExpanded ? "true" : "false")"
+                        @onclick="() => ToggleGroup(group.Key)">
+                    <span class="mod-toggle-mark" aria-hidden="true">@(isGroupExpanded ? "▾" : "▸")</span>
+                    @GearModGroupVocabulary.Label(group.Key)
+                </button>
+            </h2>
 
-            @foreach (var mod in group)
+            @if (isGroupExpanded)
             {
-                <div class="mod-row @(mod.IsComplete ? "is-complete" : null)" @key="mod.Key">
-                    <div class="mod-summary">
-                        <span class="mod-name">@mod.Name</span>
-                        <span class="mod-progress">@mod.Copies.Count / @mod.WantedCount</span>
-                        <span class="mod-power">@mod.Percentage%</span>
-                        @if (mod.IsComplete)
-                        {
-                            <span class="badge text-bg-success">Complete</span>
-                        }
-                    </div>
-
-                    <div class="mod-controls">
-                        <label class="mod-want">
-                            <span>Want</span>
-                            <select class="form-select form-select-sm" aria-label="@($"{mod.Name} wanted count")"
-                                    value="@mod.WantedCount"
-                                    @onchange="args => SetWantedCountAsync(mod, args)">
-                                @for (var count = 1; count <= 3; count++)
-                                {
-                                    <option value="@count">@count</option>
-                                }
-                            </select>
-                        </label>
-
-                        @if (mod.Copies.Count < 3)
-                        {
-                            <button class="btn btn-outline-primary btn-sm" title="Adds a copy at the minimum roll"
-                                    @onclick="() => AddCopyAsync(mod)">
-                                Add collected copy
+                @foreach (var mod in group)
+                {
+                    var isModExpanded = !_collapsedMods.Contains(mod.Key);
+                    <div class="mod-row @(mod.IsComplete ? "is-complete" : null)" @key="mod.Key">
+                        <div class="mod-summary">
+                            <button type="button" class="mod-toggle mod-name"
+                                    aria-expanded="@(isModExpanded ? "true" : "false")"
+                                    @onclick="() => ToggleMod(mod.Key)">
+                                <span class="mod-toggle-mark" aria-hidden="true">@(isModExpanded ? "▾" : "▸")</span>
+                                @mod.Name
                             </button>
+                            <span class="mod-progress">@mod.Copies.Count / @mod.WantedCount</span>
+                            <span class="mod-power">@mod.Percentage%</span>
+                            @if (mod.IsComplete)
+                            {
+                                <span class="badge text-bg-success">Complete</span>
+                            }
+                            <label class="mod-want">
+                                <span>Want</span>
+                                <select class="form-select form-select-sm" aria-label="@($"{mod.Name} wanted count")"
+                                        value="@mod.WantedCount"
+                                        @onchange="args => SetWantedCountAsync(mod, args)">
+                                    @for (var count = 1; count <= 3; count++)
+                                    {
+                                        <option value="@count">@count</option>
+                                    }
+                                </select>
+                            </label>
+                        </div>
+
+                        @if (isModExpanded)
+                        {
+                            <div class="mod-copies-row">
+                                @if (mod.Copies.Count == 0)
+                                {
+                                    <p class="mod-empty">No copies collected yet.</p>
+                                }
+                                else
+                                {
+                                    <div class="mod-copies copy-count-@mod.Copies.Count">
+                                        @for (var index = 0; index < mod.Copies.Count; index++)
+                                        {
+                                            var copy = mod.Copies[index];
+                                            <div class="mod-copy" @key="@($"{copy.Id}-{copy.Value}-{_copyRevision}")">
+                                                <input class="form-range" type="range"
+                                                       min="@Invariant(mod.Definition.Minimum)"
+                                                       max="@Invariant(mod.Definition.Maximum)"
+                                                       step="@Invariant(GearModUnitVocabulary.Step(mod.Unit))"
+                                                       value="@Invariant(copy.Value)"
+                                                       aria-label="@($"{mod.Name} copy {index + 1} roll")"
+                                                       @onchange="args => SetCopyValueAsync(mod, copy, args)"/>
+                                                <span class="mod-copy-value">
+                                                    <input class="form-control form-control-sm mod-copy-input"
+                                                           type="number" inputmode="decimal"
+                                                           min="@Invariant(mod.Definition.Minimum)"
+                                                           max="@Invariant(mod.Definition.Maximum)"
+                                                           step="@Invariant(GearModUnitVocabulary.Step(mod.Unit))"
+                                                           value="@Invariant(copy.Value)"
+                                                           aria-label="@($"{mod.Name} copy {index + 1} roll value")"
+                                                           @onchange="args => SetCopyValueAsync(mod, copy, args)"/>
+                                                    <span class="mod-copy-unit">@GearModUnitVocabulary.Suffix(mod.Unit)</span>
+                                                </span>
+                                                <button class="btn btn-outline-danger btn-sm mod-copy-remove"
+                                                        aria-label="@($"Remove {mod.Name} copy {index + 1}")"
+                                                        @onclick="() => RemoveCopyAsync(mod, copy)">
+                                                    ×
+                                                </button>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+
+                                @if (mod.Copies.Count < 3)
+                                {
+                                    <button class="btn btn-outline-primary btn-sm mod-add"
+                                            title="Adds a copy at the minimum roll"
+                                            @onclick="() => AddCopyAsync(mod)">
+                                        Add collected copy
+                                    </button>
+                                }
+                            </div>
                         }
                     </div>
-
-                    @if (mod.Copies.Count == 0)
-                    {
-                        <p class="mod-empty">No copies collected yet.</p>
-                    }
-                    else
-                    {
-                        <div class="mod-copies">
-                            @for (var index = 0; index < mod.Copies.Count; index++)
-                            {
-                                var copy = mod.Copies[index];
-                                <div class="mod-copy" @key="copy.Id">
-                                    <input class="form-range" type="range"
-                                           min="@Invariant(mod.Definition.Minimum)"
-                                           max="@Invariant(mod.Definition.Maximum)"
-                                           step="@Invariant(GearModUnitVocabulary.Step(mod.Unit))"
-                                           value="@Invariant(copy.Value)"
-                                           aria-label="@($"{mod.Name} copy {index + 1} roll")"
-                                           @onchange="args => SetCopyValueAsync(mod, copy, args)"/>
-                                    <span class="mod-copy-value">@GearModUnitVocabulary.Format(copy.Value, mod.Unit)</span>
-                                    <button class="btn btn-outline-danger btn-sm"
-                                            aria-label="@($"Remove {mod.Name} copy {index + 1}")"
-                                            @onclick="() => RemoveCopyAsync(mod, copy)">
-                                        Remove
-                                    </button>
-                                </div>
-                            }
-                        </div>
-                    }
-                </div>
+                }
             }
         </section>
     }
 }
 
 @code {
+    private readonly HashSet<GearModGroup> _collapsedGroups = [];
+    private readonly HashSet<string> _collapsedMods = [];
     private IReadOnlyList<GearModState>? _mods;
     private string? _error;
+    private int _copyRevision;
 
     private IEnumerable<IGrouping<GearModGroup, GearModState>> Groups => _mods is null
         ? []
@@ -116,6 +149,24 @@ else
     protected override async Task OnInitializedAsync()
     {
         _mods = await Mods.GetModsAsync(CancellationToken.None);
+    }
+
+    private void ToggleGroup(GearModGroup group)
+    {
+        ToggleCollapsed(_collapsedGroups, group);
+    }
+
+    private void ToggleMod(string modKey)
+    {
+        ToggleCollapsed(_collapsedMods, modKey);
+    }
+
+    private static void ToggleCollapsed<T>(HashSet<T> collapsed, T value)
+    {
+        if (!collapsed.Remove(value))
+        {
+            collapsed.Add(value);
+        }
     }
 
     private async Task SetWantedCountAsync(GearModState mod, ChangeEventArgs args)
@@ -136,11 +187,7 @@ else
 
     private async Task SetCopyValueAsync(GearModState mod, GearModCopy copy, ChangeEventArgs args)
     {
-        if (!double.TryParse(
-                args.Value?.ToString(),
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out var value))
+        if (!GearModUnitVocabulary.TryParse(args.Value?.ToString(), mod.Unit, out var value))
         {
             await ReloadAsync();
             return;
@@ -171,6 +218,7 @@ else
 
     private async Task ReloadAsync()
     {
+        _copyRevision++;
         try
         {
             _mods = await Mods.GetModsAsync(CancellationToken.None);

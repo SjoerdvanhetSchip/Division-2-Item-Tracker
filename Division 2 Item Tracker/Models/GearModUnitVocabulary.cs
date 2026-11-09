@@ -22,4 +22,24 @@ public static class GearModUnitVocabulary
     /// <summary>Rounds a roll to the precision the unit stores.</summary>
     public static double Round(double value, GearModUnit unit) =>
         Math.Round(value, Decimals(unit), MidpointRounding.AwayFromZero);
+
+    /// <summary>Returns the unit suffix, for example <c>%</c> or <c>armor</c>.</summary>
+    public static string Suffix(GearModUnit value) => value == GearModUnit.Armor ? "armor" : "%";
+
+    /// <summary>
+    /// Reads a typed roll with the invariant culture and rounds it to the precision the unit stores.
+    /// Text that is not a finite number returns <c>false</c>.
+    /// </summary>
+    public static bool TryParse(string? text, GearModUnit unit, out double value)
+    {
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+            || !double.IsFinite(parsed))
+        {
+            value = 0;
+            return false;
+        }
+
+        value = Round(parsed, unit);
+        return true;
+    }
 }
