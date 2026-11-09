@@ -1,6 +1,11 @@
-# Spec Delta
+# gear-mods Specification
 
-## ADDED Requirements
+## Purpose
+
+Tracks a fixed catalog of gear mods: the wanted count per mod and the roll of every collected copy, so
+a player can see which mods are done and how strong the collected copies are.
+
+## Requirements
 
 ### Requirement: Fixed gear-mod catalog
 

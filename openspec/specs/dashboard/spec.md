@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Defines the `/` home page: the collection summary per rarity and category, the last sync status,
-and the entry point to the checklist.
+Defines the `/` home page: the collection summary per rarity and category, the gear-mod summary, the
+last sync status, and the entry points to the checklist and the gear-mod tracker.
 
 ## Requirements
 
@@ -100,3 +100,29 @@ The home page SHALL link to the checklist.
 #### Scenario: Open the checklist
 - **WHEN** the user follows the home page link
 - **THEN** the checklist opens
+
+### Requirement: Gear mod summary
+The home page SHALL show a **Gear mods** summary card with the number of fully complete mods over the
+total number of mods and the average power percentage, rounded to a whole percent and labelled
+**average power**. The card SHALL have no type breakdown and SHALL appear after the item summary
+cards. The home page SHALL link to the mods page.
+
+#### Scenario: Mods loaded
+- **WHEN** 4 of 17 mods are fully complete and the average power is 62%
+- **THEN** the card shows 4 / 17 and 62% average power
+
+#### Scenario: Mods count and power differ
+- **WHEN** 16 of 17 mods are fully complete and the last mod is at half power
+- **THEN** the card shows 16 / 17 and a percentage below 100%
+
+#### Scenario: Every mod complete
+- **WHEN** every mod has its wanted count at the maximum roll
+- **THEN** the card shows 17 / 17 and 100%
+
+#### Scenario: No mods
+- **WHEN** the code catalog has no definitions
+- **THEN** the card shows 0 / 0 and 0% average power
+
+#### Scenario: Open the mods page
+- **WHEN** the user follows the gear-mod link on the home page
+- **THEN** the `/mods` page opens
