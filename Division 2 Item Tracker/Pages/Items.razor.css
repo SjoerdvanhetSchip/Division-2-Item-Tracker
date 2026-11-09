@@ -50,6 +50,8 @@
 .item-list {
     --item-row-columns: 1.5rem 5.5rem minmax(0, 2fr) 7rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) 1.5rem;
     --item-row-areas: "check rarity name type brand talent drop link";
+    --rarity-exotic: #ff6337;
+    --rarity-named: #ffaf10;
 }
 
 .item-header,
@@ -63,6 +65,7 @@
 }
 
 .item-header {
+    border-left: 3px solid transparent;
     color: #6c757d;
     font-size: 0.75rem;
     font-weight: 600;
@@ -86,6 +89,19 @@
 
 .item-row:hover {
     background-color: #f8f9fa;
+}
+
+.item-row.rarity-exotic {
+    --rarity-colour: var(--rarity-exotic);
+}
+
+.item-row.rarity-named {
+    --rarity-colour: var(--rarity-named);
+}
+
+.item-row.rarity-exotic,
+.item-row.rarity-named {
+    border-left: 3px solid var(--rarity-colour);
 }
 
 .item-check {
@@ -128,6 +144,16 @@
     color: #6c757d;
     font-size: 0.85rem;
     white-space: nowrap;
+}
+
+.item-row .item-rarity.rarity-badge {
+    background-color: var(--rarity-colour);
+    border-radius: 0.25rem;
+    color: #212529;
+    font-size: 0.75rem;
+    font-weight: 600;
+    justify-self: start;
+    padding: 0.05rem 0.4rem;
 }
 
 .item-row .item-name {

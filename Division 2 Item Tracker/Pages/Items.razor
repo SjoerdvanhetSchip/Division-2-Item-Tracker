@@ -140,12 +140,12 @@ else
 
                     @foreach (var item in group.Items)
                     {
-                        <div class="item-row @(item.CollectedUtc.HasValue ? "is-collected" : null)" @key="item.Id"
-                             tabindex="0">
+                        <div class="item-row @RarityClass(item.Rarity) @(item.CollectedUtc.HasValue ? "is-collected" : null)"
+                             @key="item.Id" tabindex="0">
                             <input class="item-check form-check-input" type="checkbox" id="@($"item-{item.Id}")"
                                    checked="@item.CollectedUtc.HasValue"
                                    @onchange="args => ToggleCollectedAsync(item, args)"/>
-                            <span class="item-rarity">@item.Rarity</span>
+                            <span class="item-rarity rarity-badge">@item.Rarity</span>
                             <label class="item-name" for="@($"item-{item.Id}")" title="@item.Name">@item.Name</label>
                             <span class="@FieldClass("item-type", item.Slot)" data-label="Type" title="@FieldTitle(item.Slot)">@FieldText(item.Slot)</span>
                             <span class="@FieldClass("item-brand", item.BrandOrVariant)" data-label="Brand / variant" title="@FieldTitle(item.BrandOrVariant)">@FieldText(item.BrandOrVariant)</span>
@@ -349,6 +349,12 @@ else
             _error = $"Could not save “{item.Name}”: {exception.Message}";
         }
     }
+
+    private static string RarityClass(ItemRarity rarity) => rarity switch
+    {
+        ItemRarity.Exotic => "rarity-exotic",
+        _ => "rarity-named"
+    };
 
     private static string FieldClass(string fieldClass, string value) =>
         string.IsNullOrWhiteSpace(value) ? $"{fieldClass} is-empty" : fieldClass;

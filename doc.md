@@ -160,6 +160,12 @@ deleted database.
 
 Each row links to its ProtoTrack detail page.
 
+Checklist rows are colour-coded by rarity: a 3px left edge and a filled badge carry `#FF6337` for
+Exotic and `#FFAF10` for Named, both with dark `#212529` text on the fill. The rarity is still spelled
+out in the row, so colour is never the only cue, and a collected row keeps its green name, check mark,
+and rarity accent. The two colours are custom properties at the top of `Pages/Items.razor.css`, and the
+rarity class on a row only sets the accent and the badge — it does not touch the column layout.
+
 **Hide collected** yields to a specific search. When the search holds at least four trimmed
 characters and the current filters match nothing with the filter on but at least one item with it off,
 the checklist unchecks the filter and shows the matches. When the search drops below four characters,
