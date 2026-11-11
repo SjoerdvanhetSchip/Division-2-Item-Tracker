@@ -2,6 +2,12 @@
     margin-bottom: 1.25rem;
 }
 
+.mod-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0.75rem;
+}
+
 .mod-group h2 {
     border-bottom: 1px solid #dee2e6;
     font-size: 1.1rem;

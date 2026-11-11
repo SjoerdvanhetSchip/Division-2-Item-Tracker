@@ -15,7 +15,7 @@ defines it.
 **Goals:**
 
 - Order every mod's copy editors by roll while keeping all stored data and calculations untouched.
-- Make the toggle's state visible and keep the ordering independent of collapse state.
+- Keep the ordering independent of collapse state and reset it on reload.
 - Restore the Items icon using the same CSS pattern as the other two entries.
 
 **Non-Goals:**
@@ -31,11 +31,11 @@ defines it.
   page choose a list without LINQ, and avoids touching the service or the database.
   *Alternative rejected:* sorting in the page hides the rule from tests; sorting in the service would
   change the stored read order for every consumer.
-- **One page-level toggle, session-only.** A single `bool` in the page, defaulting to off, mirrors the
-  collapse state: no storage, reset on reload. One button affects every mod, which matches "per mod"
-  without adding a control per row.
-  *Alternative rejected:* a per-mod button adds noise; a stored preference needs a migration and is
-  not requested.
+- **One page-level button, session-only.** A button sets a `bool` in the page that starts off, so a
+  click sorts every mod and a reload starts unsorted. There is no off state: the request is a sort
+  action, not a view toggle, and pressing it again is a no-op. No storage is involved.
+  *Alternative rejected:* a pressed toggle implies an off state the user did not ask for; a stored
+  preference needs a migration.
 - **Render the chosen list through a local variable.** Inside the mod loop the page picks
   `CopiesHighestFirst` or `Copies`, then keeps the existing keyed editor markup. Keys stay based on
   copy id, so Blazor moves the editors instead of rebuilding them.

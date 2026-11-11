@@ -87,6 +87,23 @@ public sealed class GearModStateTests
     }
 
     [Fact]
+    public void CopiesHighestFirst_OrdersTheRollsFromHighToLow()
+    {
+        var state = BuildState("critical-hit-chance", wantedCount: 3, 1.5, 6.0, 3.0);
+
+        Assert.Equal([6.0, 3.0, 1.5], state.CopiesHighestFirst.Select(copy => copy.Value));
+        Assert.Equal([1.5, 6.0, 3.0], state.Copies.Select(copy => copy.Value));
+    }
+
+    [Fact]
+    public void CopiesHighestFirst_EqualRolls_KeepTheStoredOrder()
+    {
+        var state = BuildState("critical-hit-chance", wantedCount: 2, 3.0, 3.0);
+
+        Assert.Equal([1, 2], state.CopiesHighestFirst.Select(copy => copy.Id));
+    }
+
+    [Fact]
     public void State_WantedCountOutsideRange_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(

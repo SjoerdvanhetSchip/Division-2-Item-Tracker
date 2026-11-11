@@ -29,6 +29,14 @@ else if (_mods.Count == 0)
 }
 else
 {
+    <div class="mod-toolbar">
+        <button type="button" class="btn btn-outline-secondary btn-sm"
+                title="Show the highest roll on the left"
+                @onclick="SortCopiesByRoll">
+            Sort copies by roll
+        </button>
+    </div>
+
     @foreach (var group in Groups)
     {
         var isGroupExpanded = !_collapsedGroups.Contains(group.Key);
@@ -47,6 +55,7 @@ else
                 @foreach (var mod in group)
                 {
                     var isModExpanded = !_collapsedMods.Contains(mod.Key);
+                    var copies = _sortedByRoll ? mod.CopiesHighestFirst : mod.Copies;
                     <div class="mod-row @(mod.IsComplete ? "is-complete" : null)" @key="mod.Key">
                         <div class="mod-summary">
                             <button type="button" class="mod-toggle mod-name"
@@ -77,16 +86,16 @@ else
                         @if (isModExpanded)
                         {
                             <div class="mod-copies-row">
-                                @if (mod.Copies.Count == 0)
+                                @if (copies.Count == 0)
                                 {
                                     <p class="mod-empty">No copies collected yet.</p>
                                 }
                                 else
                                 {
-                                    <div class="mod-copies copy-count-@mod.Copies.Count">
-                                        @for (var index = 0; index < mod.Copies.Count; index++)
+                                    <div class="mod-copies copy-count-@copies.Count">
+                                        @for (var index = 0; index < copies.Count; index++)
                                         {
-                                            var copy = mod.Copies[index];
+                                            var copy = copies[index];
                                             <div class="mod-copy" @key="@($"{copy.Id}-{copy.Value}-{_copyRevision}")">
                                                 <input class="form-range" type="range"
                                                        min="@Invariant(mod.Definition.Minimum)"
@@ -116,7 +125,7 @@ else
                                     </div>
                                 }
 
-                                @if (mod.Copies.Count < 3)
+                                @if (copies.Count < 3)
                                 {
                                     <button class="btn btn-outline-primary btn-sm mod-add"
                                             title="Adds a copy at the minimum roll"
@@ -139,6 +148,7 @@ else
     private IReadOnlyList<GearModState>? _mods;
     private string? _error;
     private int _copyRevision;
+    private bool _sortedByRoll;
 
     private IEnumerable<IGrouping<GearModGroup, GearModState>> Groups => _mods is null
         ? []
@@ -159,6 +169,11 @@ else
     private void ToggleMod(string modKey)
     {
         ToggleCollapsed(_collapsedMods, modKey);
+    }
+
+    private void SortCopiesByRoll()
+    {
+        _sortedByRoll = true;
     }
 
     private static void ToggleCollapsed<T>(HashSet<T> collapsed, T value)

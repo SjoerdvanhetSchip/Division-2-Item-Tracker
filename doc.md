@@ -122,8 +122,10 @@ collected copy** action sits at the end of the same row. A typed value is saved 
 focus or Enter is pressed, clamped and rounded exactly like a slider drag, and an unreadable entry
 restores the stored roll. Every edit saves immediately; a failed save shows an error naming the mod and
 reloads the stored state. Group headings and mod headers collapse and expand through a toggle button;
-everything starts expanded and the state resets on reload. The copy editors stack into one column below
-700px.
+everything starts expanded and the state resets on reload. A **Sort copies by roll** button orders every
+mod's copy editors by roll, highest on the left, without changing the stored order, rolls, or counts;
+the page starts unsorted and a reload restores the collected order. The copy editors stack into one
+column below 700px.
 
 The home page appends a **Gear mods** card: fully complete mods over the total, and the average power
 of every mod as its detail line.
@@ -162,7 +164,7 @@ deleted database.
 |-------|-----------|------|
 | `/` | `Pages/Home.razor` | Collected/total per rarity and category, plus Other when it has items; hovering or focusing a card reveals its per-slot/type breakdown; a **Gear mods** card shows complete mods and average power; last sync, links to the checklist and to the mods page. |
 | `/items` | `Pages/Items.razor` | The checklist: search across name, talent, brand, slot, and drop location; rarity, category, and cascading slot/type filters; hide-collected toggle; grouped rows ordered by category and canonical slot/type. Each row is a responsive column layout (checkbox, rarity, name, type, brand or variant, talent, drop location, ProtoTrack link): one line with a column header above 1100px, two lines with the header below that, and stacked fields with inline labels below 700px. Long values truncate with an ellipsis and keep the full text in a tooltip. Also shows sync status and the refresh button. |
-| `/mods` | `Pages/GearMods.razor` | The gear-mod tracker: one section per group with collapsible headings, a compact header line per mod (wanted count at the right, collected/wanted counts, power percentage, complete marker), and up to three side-by-side copy editors, each with a slider and an editable value box, plus add and remove actions. Mods collapse too. Every edit saves immediately. |
+| `/mods` | `Pages/GearMods.razor` | The gear-mod tracker: one section per group with collapsible headings, a compact header line per mod (wanted count at the right, collected/wanted counts, power percentage, complete marker), and up to three side-by-side copy editors, each with a slider and an editable value box, plus add and remove actions. Mods collapse too, and a **Sort copies by roll** button shows every mod's copies highest first. Every edit saves immediately. |
 | `/error` | `Pages/Error.razor` | Exception handler target. |
 | `/not-found` | `Pages/NotFound.razor` | Router fallback. |
 
@@ -306,7 +308,7 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.402, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 135 tests covering the slot/type vocabularies,
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 137 tests covering the slot/type vocabularies,
   parser classification, the page guard, sync upsert/deactivation/classification, the checklist
   filters (including the search-triggered reveal of collected items) and group ordering, the
   hover-detail attribute splitting and wiki URL encoding, the dashboard summary and breakdown,

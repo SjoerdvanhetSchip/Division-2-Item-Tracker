@@ -20,6 +20,10 @@ public sealed class GearModState
         Definition = definition;
         WantedCount = wantedCount;
         Copies = copies.OrderBy(copy => copy.Id).ToList();
+        CopiesHighestFirst = Copies
+            .OrderByDescending(copy => copy.Value)
+            .ThenBy(copy => copy.Id)
+            .ToList();
         SelectedCopies = Copies
             .OrderByDescending(copy => copy.Value)
             .ThenBy(copy => copy.Id)
@@ -46,6 +50,9 @@ public sealed class GearModState
 
     /// <summary>Every stored copy, ordered by id.</summary>
     public IReadOnlyList<GearModCopy> Copies { get; }
+
+    /// <summary>Every stored copy, highest roll first, for the page's sort toggle.</summary>
+    public IReadOnlyList<GearModCopy> CopiesHighestFirst { get; }
 
     /// <summary>The best copies up to the wanted count, highest power first.</summary>
     public IReadOnlyList<GearModCopy> SelectedCopies { get; }
