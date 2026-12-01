@@ -1,129 +1,106 @@
-using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Division_2_Item_Tracker.Models;
 
 namespace Division_2_Item_Tracker.Services.ProtoTrack;
 
 /// <summary>
-/// Reads one ProtoTrack wiki page into catalog entries. Each item appears twice: as an
-/// <c>a.set-card.reference-card</c> with its name and slot, and as a
-/// <c>template[data-reference-details]</c> block with attribute, talent, and acquisition sections.
-/// The card supplies identity, the template supplies detail.
+/// Reads the JSON atlas a ProtoTrack wiki page renders from into catalog entries. The page carries
+/// identity and classification, while the atlas carries the talents, attributes, mods, and sources.
 /// </summary>
 public static partial class ProtoTrackItemParser
 {
-    /// <summary>
-    /// Parses the items of a wiki page. Items whose card or detail block cannot be recognised are
-    /// skipped, so one changed record does not discard the rest of the page.
-    /// </summary>
-    /// <param name="html">Full HTML of the page.</param>
-    /// <param name="pageUrl">Address the page was read from; used to build per-item source links.</param>
-    public static IReadOnlyList<CatalogEntry> Parse(string html, Uri pageUrl)
+    private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(html);
+        PropertyNameCaseInsensitive = true
+    };
+
+    /// <summary>
+    /// Parses the items of one atlas. Items without an id or a name are skipped, so one changed
+    /// record does not discard the rest of the atlas.
+    /// </summary>
+    /// <param name="atlasJson">Full JSON of the atlas.</param>
+    /// <param name="pageUrl">Address the page was read from; used to build per-item source links.</param>
+    /// <param name="atlasName">The page's <c>data-atlas</c> value; identifies the rarity family.</param>
+    /// <exception cref="InvalidDataException">The atlas is not readable JSON.</exception>
+    public static IReadOnlyList<CatalogEntry> Parse(string atlasJson, Uri pageUrl, string? atlasName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(atlasJson);
         ArgumentNullException.ThrowIfNull(pageUrl);
 
-        var details = ReadDetailBlocks(html);
+        AtlasDocument? document;
+        try
+        {
+            document = JsonSerializer.Deserialize<AtlasDocument>(atlasJson, JsonOptions);
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException(
+                $"Could not read the ProtoTrack catalog for {pageUrl}: {exception.Message}",
+                exception);
+        }
+
+        if (document is null)
+        {
+            throw new InvalidDataException(
+                $"Could not read the ProtoTrack catalog for {pageUrl}: the atlas is empty.");
+        }
+
+        var rarity = ReadRarity(atlasName, pageUrl);
         var entries = new List<CatalogEntry>();
 
-        foreach (Match card in CardRegex().Matches(html))
+        foreach (var item in document.Items ?? [])
         {
-            var sourceId = card.Groups["id"].Value;
-            if (!details.TryGetValue(sourceId, out var detail))
+            var sourceId = Clean(item.Id);
+            var name = Clean(item.Name);
+            if (sourceId.Length == 0 || name.Length == 0)
             {
                 continue;
             }
 
-            var name = Clean(FirstGroup(NameRegex(), card.Value));
-            var slotLine = Clean(FirstGroup(SlotRegex(), card.Value));
-            var rarity = ReadRarity(slotLine);
-            var category = ReadCategory(sourceId, detail);
-            if (name.Length == 0 || rarity is null)
-            {
-                continue;
-            }
-
-            var slotText = slotLine.Split('·', 2).Last().Trim();
+            var category = ReadCategory(item.Kind);
+            var slotText = Clean(item.Category);
             var (slot, gearSlot, weaponType) = ClassifySlot(category, slotText);
-            var variant = Clean(FirstGroup(VariantRegex(), detail));
-            var context = Clean(FirstGroup(ContextRegex(), card.Value));
-            var talent = ReadTalent(detail);
+            var talent = ReadTalent(item.Talents);
 
             entries.Add(new CatalogEntry(
                 SourceId: sourceId,
                 Name: name,
-                Rarity: rarity.Value,
+                Rarity: rarity,
                 Category: category,
                 Slot: slot,
                 GearSlot: gearSlot,
                 WeaponType: weaponType,
-                BrandOrVariant: category == ItemCategory.Weapon
-                    ? FirstNonEmpty(variant, context)
-                    : context,
+                BrandOrVariant: ReadBrandOrVariant(item, category),
                 TalentName: talent.Name,
                 TalentDescription: talent.Description,
-                Attributes: ReadAttributes(detail),
-                Acquisition: CleanLines(FirstGroup(AcquisitionRegex(), detail)),
-                SourceUrl: $"{pageUrl.GetLeftPart(UriPartial.Path)}?item={sourceId}"));
+                Attributes: ReadAttributes(item.Attributes, item.Mods),
+                Acquisition: ReadAcquisition(item.Sources),
+                SourceUrl: $"{pageUrl.GetLeftPart(UriPartial.Path)}#item={sourceId}"));
         }
 
         return entries;
     }
 
-    private static Dictionary<string, string> ReadDetailBlocks(string html)
+    private static ItemRarity ReadRarity(string? atlasName, Uri pageUrl)
     {
-        var blocks = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (Match match in DetailBlockRegex().Matches(html))
-        {
-            blocks[match.Groups["id"].Value] = match.Groups["body"].Value;
-        }
-
-        return blocks;
+        var name = atlasName ?? string.Empty;
+        return name.Contains("exotic", StringComparison.OrdinalIgnoreCase)
+               || pageUrl.AbsolutePath.Contains("exotic", StringComparison.OrdinalIgnoreCase)
+            ? ItemRarity.Exotic
+            : ItemRarity.Named;
     }
 
-    private static ItemRarity? ReadRarity(string slotLine)
+    private static ItemCategory ReadCategory(string? kind) => kind?.Trim().ToLowerInvariant() switch
     {
-        if (slotLine.StartsWith("Exotic", StringComparison.OrdinalIgnoreCase))
-        {
-            return ItemRarity.Exotic;
-        }
-
-        if (slotLine.StartsWith("Named", StringComparison.OrdinalIgnoreCase))
-        {
-            return ItemRarity.Named;
-        }
-
-        return null;
-    }
-
-    private static ItemCategory ReadCategory(string sourceId, string detail)
-    {
-        if (sourceId.Contains("-weapon-", StringComparison.OrdinalIgnoreCase))
-        {
-            return ItemCategory.Weapon;
-        }
-
-        if (sourceId.Contains("-gear-", StringComparison.OrdinalIgnoreCase))
-        {
-            return ItemCategory.Gear;
-        }
-
-        if (detail.Contains("Weapon type", StringComparison.Ordinal))
-        {
-            return ItemCategory.Weapon;
-        }
-
-        if (detail.Contains("Gear slot", StringComparison.Ordinal) || detail.Contains("Core attribute", StringComparison.Ordinal))
-        {
-            return ItemCategory.Gear;
-        }
-
-        return ItemCategory.Other;
-    }
+        "weapon" => ItemCategory.Weapon,
+        "gear" => ItemCategory.Gear,
+        _ => ItemCategory.Other
+    };
 
     /// <summary>
-    /// Classifies the slot text within the entry's category. The canonical label replaces a
-    /// recognized text; an unknown text, or one from the other category, stays verbatim without a
+    /// Classifies the atlas category text within the entry's category. The canonical label replaces
+    /// a recognized text; an unknown text, or one from the other category, stays verbatim without a
     /// type. Other entries never carry a type.
     /// </summary>
     private static (string Slot, GearSlot? GearSlot, WeaponType? WeaponType) ClassifySlot(
@@ -143,142 +120,98 @@ public static partial class ProtoTrackItemParser
         return (slotText, null, null);
     }
 
+    private static string ReadBrandOrVariant(AtlasItem item, ItemCategory category) =>
+        category == ItemCategory.Gear ? Clean(item.Brand) : Clean(item.Model);
+
     /// <summary>
-    /// Collects the attribute summary: core attribute, fixed attributes, exotic mods, and the
-    /// standard value of a named attribute. Duplicates are dropped because the wiki repeats values
-    /// in its search metadata.
+    /// Picks the item's own talent. A named item nests the standard talent it upgrades from inside
+    /// the first entry; that nested talent must not win.
     /// </summary>
-    private static string ReadAttributes(string detail)
+    private static (string Name, string Description) ReadTalent(List<AtlasTalent>? talents)
     {
-        var section = FirstGroup(AttributesSectionRegex(), detail);
-        if (section.Length == 0)
+        var talent = (talents ?? []).FirstOrDefault();
+        return talent is null
+            ? (string.Empty, string.Empty)
+            : (Clean(talent.Name), Clean(talent.Text));
+    }
+
+    /// <summary>
+    /// Builds the attribute summary: core, fixed, and named bonuses contribute their names, each
+    /// random group contributes one marker, and fixed mod bonuses contribute their display value
+    /// followed by the bonus name. Duplicates are dropped because the atlas repeats groups.
+    /// </summary>
+    private static string ReadAttributes(List<AtlasAttribute>? attributes, List<AtlasMod>? mods)
+    {
+        var values = new List<string>();
+
+        foreach (var attribute in attributes ?? [])
         {
-            return string.Empty;
+            if (attribute.RandomType)
+            {
+                values.Add("Random Attribute");
+                continue;
+            }
+
+            values.AddRange((attribute.Bonuses ?? [])
+                .Select(bonus => Clean(bonus.Name))
+                .Where(name => name.Length > 0));
         }
 
-        var values = new List<string>();
-        values.AddRange(ListItemRegex().Matches(section).Select(match => Clean(match.Groups["value"].Value)));
-        values.AddRange(CoreAttributeRegex().Matches(section).Select(match => Clean(match.Groups["value"].Value)));
-        values.AddRange(StandardValueRegex().Matches(section).Select(match => Clean(match.Groups["value"].Value)));
+        foreach (var mod in mods ?? [])
+        {
+            foreach (var bonus in mod.Attached?.Bonuses ?? [])
+            {
+                var name = Clean(bonus.Name);
+                if (name.Length == 0)
+                {
+                    continue;
+                }
+
+                var display = Clean(bonus.Display).TrimStart('+');
+                values.Add(display.Length > 0 ? $"{display} {name}" : name);
+            }
+        }
 
         return string.Join(" · ", values
             .Where(value => value.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase));
     }
 
-    /// <summary>
-    /// Picks the item's own talent. Named items also show the standard talent they upgrade from,
-    /// which is labelled <c>Standard talent</c> and must not win.
-    /// </summary>
-    private static (string Name, string Description) ReadTalent(string detail)
-    {
-        var section = FirstGroup(TalentSectionRegex(), detail);
-        if (section.Length == 0)
-        {
-            return (string.Empty, string.Empty);
-        }
+    private static string ReadAcquisition(List<AtlasSource>? sources) =>
+        string.Join(" · ", (sources ?? [])
+            .Select(source => Clean(source.Title))
+            .Where(title => title.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase));
 
-        var boxes = TalentBoxRegex().Matches(section)
-            .Select(match => new
-            {
-                Label = Clean(match.Groups["label"].Value),
-                Name = Clean(match.Groups["name"].Value),
-                Description = Clean(match.Groups["description"].Value)
-            })
-            .Where(box => box.Name.Length > 0)
-            .ToList();
-
-        var talent = boxes.FirstOrDefault(box => box.Label.Equals("Talent", StringComparison.OrdinalIgnoreCase))
-                     ?? boxes.FirstOrDefault();
-
-        return talent is null ? (string.Empty, string.Empty) : (talent.Name, talent.Description);
-    }
-
-    private static string FirstGroup(Regex regex, string input)
-    {
-        var match = regex.Match(input);
-        return match.Success ? match.Groups["value"].Value : string.Empty;
-    }
-
-    private static string FirstNonEmpty(params string[] values) =>
-        values.FirstOrDefault(value => value.Length > 0) ?? string.Empty;
-
-    private static string Clean(string html)
-    {
-        if (string.IsNullOrWhiteSpace(html))
-        {
-            return string.Empty;
-        }
-
-        var text = BreakRegex().Replace(html, " ");
-        text = TagRegex().Replace(text, " ");
-        text = WebUtility.HtmlDecode(text);
-        return WhitespaceRegex().Replace(text, " ").Trim();
-    }
-
-    /// <summary>Cleans multi-line text and keeps the source's line breaks as <c> · </c> separators.</summary>
-    private static string CleanLines(string html)
-    {
-        if (string.IsNullOrWhiteSpace(html))
-        {
-            return string.Empty;
-        }
-
-        var text = BreakRegex().Replace(html, "\n");
-        text = TagRegex().Replace(text, " ");
-        text = WebUtility.HtmlDecode(text);
-
-        return string.Join(" · ", text
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(line => WhitespaceRegex().Replace(line, " ").Trim())
-            .Where(line => line.Length > 0));
-    }
-
-    [GeneratedRegex("<a[^>]*class=\"set-card reference-card\"[^>]*id=\"(?<id>[^\"]+)\"[^>]*>[\\s\\S]*?</a>")]
-    private static partial Regex CardRegex();
-
-    [GeneratedRegex("<template data-reference-details=\"(?<id>[^\"]+)\">(?<body>[\\s\\S]*?)</template>")]
-    private static partial Regex DetailBlockRegex();
-
-    [GeneratedRegex("<h2>(?<value>[\\s\\S]*?)</h2>")]
-    private static partial Regex NameRegex();
-
-    [GeneratedRegex("class=\"reference-slot\">(?<value>[\\s\\S]*?)</span>")]
-    private static partial Regex SlotRegex();
-
-    [GeneratedRegex("<div class=\"reference-context\">[\\s\\S]*?<span>(?<value>[\\s\\S]*?)</span>")]
-    private static partial Regex ContextRegex();
-
-    [GeneratedRegex("detail-label\">Base variant</span><span>(?<value>[\\s\\S]*?)</span>")]
-    private static partial Regex VariantRegex();
-
-    [GeneratedRegex("<section data-reference-panel=\"attributes\"[^>]*>(?<value>[\\s\\S]*?)</section>")]
-    private static partial Regex AttributesSectionRegex();
-
-    [GeneratedRegex("<section data-reference-panel=\"talent\"[^>]*>(?<value>[\\s\\S]*?)</section>")]
-    private static partial Regex TalentSectionRegex();
-
-    [GeneratedRegex("<section data-reference-panel=\"acquisition\"[^>]*>[\\s\\S]*?<div class=\"detail-copy\">(?<value>[\\s\\S]*?)</div>")]
-    private static partial Regex AcquisitionRegex();
-
-    [GeneratedRegex("<li[^>]*>(?<value>[\\s\\S]*?)</li>")]
-    private static partial Regex ListItemRegex();
-
-    [GeneratedRegex("<div class=\"reference-core\"><span>Core attribute</span><strong[^>]*>(?<value>[\\s\\S]*?)</strong>")]
-    private static partial Regex CoreAttributeRegex();
-
-    [GeneratedRegex("<small>Standard</small><strong>(?<value>[\\s\\S]*?)</strong>")]
-    private static partial Regex StandardValueRegex();
-
-    [GeneratedRegex("<span class=\"detail-label\">(?<label>[^<]+)</span>[\\s\\S]*?<h3>(?<name>[\\s\\S]*?)</h3>[\\s\\S]*?<div class=\"detail-copy\">(?<description>[\\s\\S]*?)</div>")]
-    private static partial Regex TalentBoxRegex();
-
-    [GeneratedRegex("<br\\s*/?>")]
-    private static partial Regex BreakRegex();
-
-    [GeneratedRegex("<[^>]+>")]
-    private static partial Regex TagRegex();
+    private static string Clean(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? string.Empty : WhitespaceRegex().Replace(text, " ").Trim();
 
     [GeneratedRegex("\\s+")]
     private static partial Regex WhitespaceRegex();
+
+    private sealed record AtlasDocument(List<AtlasItem>? Items);
+
+    private sealed record AtlasItem(
+        string? Id,
+        string? Name,
+        string? Kind,
+        string? Category,
+        string? Brand,
+        string? Model,
+        List<AtlasTalent>? Talents,
+        List<AtlasAttribute>? Attributes,
+        List<AtlasMod>? Mods,
+        List<AtlasSource>? Sources);
+
+    private sealed record AtlasTalent(string? Name, string? Text);
+
+    private sealed record AtlasAttribute(bool RandomType, List<AtlasBonus>? Bonuses);
+
+    private sealed record AtlasBonus(string? Name, string? Display);
+
+    private sealed record AtlasMod(AtlasAttached? Attached);
+
+    private sealed record AtlasAttached(List<AtlasBonus>? Bonuses);
+
+    private sealed record AtlasSource(string? Title);
 }

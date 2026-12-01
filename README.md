@@ -14,7 +14,7 @@ dotnet run --project "Division 2 Item Tracker"
 ```
 
 Open the printed URL (by default `http://localhost:5034`). The first start creates `itemtracker.db`
-in the project folder, applies the EF Core migrations, and reads 262 items: 83 exotics and 179 named
+in the project folder, applies the EF Core migrations, and reads 264 items: 83 exotics and 181 named
 items. An existing database is upgraded in place, keeping your collection state.
 
 The catalog refreshes automatically when it is older than 24 hours, and on demand with the
@@ -32,7 +32,7 @@ dotnet test "Division 2 Item Tracker.slnx"
 
 - `Division 2 Item Tracker/` — the web application: the checklist at `/items`, the gear-mod tracker
   at `/mods`, and the summary at `/`.
-- `Division 2 Item Tracker/Tests/` — xUnit tests for the parser, storage, and gear-mod logic.
+- `Division 2 Item Tracker/Tests/` — xUnit tests for the atlas locator, parser, storage, and gear-mod logic.
 - `openspec/` — specs and in-flight changes.
 - `.opencode/` — generated OpenSpec workflows for OpenCode.
 - `AGENTS.md`, `doc.md`, `styleguide.md` — working rules, documentation, and conventions.

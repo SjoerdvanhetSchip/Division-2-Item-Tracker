@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using Division_2_Item_Tracker.Data;
 using Division_2_Item_Tracker.Models;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +8,8 @@ namespace Division_2_Item_Tracker.Services;
 
 /// <summary>
 /// Writes a freshly read catalog into the database. Catalog columns are overwritten; collection
-/// state and the first-seen timestamp are never touched by a refresh.
+/// state and the first-seen timestamp are never touched by a refresh. When the source renames its
+/// ids, a stored row with the same normalized name, category, and rarity is adopted in place.
 /// </summary>
 public sealed class CatalogSyncService(
     IDbContextFactory<ItemTrackerDbContext> dbFactory,
@@ -17,7 +20,9 @@ public sealed class CatalogSyncService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var stored = await db.Items.ToDictionaryAsync(item => item.SourceId, cancellationToken);
+        var storedItems = await db.Items.ToListAsync(cancellationToken);
+        var byId = storedItems.ToDictionary(item => item.SourceId, StringComparer.Ordinal);
+        var byName = BuildNameIndex(storedItems);
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var added = 0;
@@ -26,14 +31,28 @@ public sealed class CatalogSyncService(
         foreach (var entry in entries)
         {
             seen.Add(entry.SourceId);
-            if (stored.TryGetValue(entry.SourceId, out var item))
+            if (byId.TryGetValue(entry.SourceId, out var item))
             {
+                RemoveFromNameIndex(byName, item);
                 if (Apply(item, entry, now))
                 {
                     updated++;
                 }
 
                 item.IsActive = true;
+                continue;
+            }
+
+            var candidate = FindAdoptionCandidate(byName, entry);
+            if (candidate is not null)
+            {
+                RemoveFromNameIndex(byName, candidate);
+                byId.Remove(candidate.SourceId);
+                candidate.SourceId = entry.SourceId;
+                byId[entry.SourceId] = candidate;
+                Apply(candidate, entry, now);
+                candidate.IsActive = true;
+                updated++;
                 continue;
             }
 
@@ -60,7 +79,7 @@ public sealed class CatalogSyncService(
         }
 
         var deactivated = 0;
-        foreach (var item in stored.Values.Where(item => item.IsActive && !seen.Contains(item.SourceId)))
+        foreach (var item in storedItems.Where(item => item.IsActive && !seen.Contains(item.SourceId)))
         {
             item.IsActive = false;
             deactivated++;
@@ -133,4 +152,91 @@ public sealed class CatalogSyncService(
 
         return changed;
     }
+
+    private static Dictionary<NameKey, List<Item>> BuildNameIndex(IEnumerable<Item> items)
+    {
+        var index = new Dictionary<NameKey, List<Item>>();
+        foreach (var item in items)
+        {
+            AddToNameIndex(index, item);
+        }
+
+        return index;
+    }
+
+    private static void AddToNameIndex(Dictionary<NameKey, List<Item>> index, Item item)
+    {
+        var key = NameKeyFor(item);
+        if (key.Name.Length == 0)
+        {
+            return;
+        }
+
+        if (!index.TryGetValue(key, out var matches))
+        {
+            matches = [];
+            index[key] = matches;
+        }
+
+        matches.Add(item);
+    }
+
+    private static void RemoveFromNameIndex(Dictionary<NameKey, List<Item>> index, Item item)
+    {
+        var key = NameKeyFor(item);
+        if (!index.TryGetValue(key, out var matches))
+        {
+            return;
+        }
+
+        matches.Remove(item);
+        if (matches.Count == 0)
+        {
+            index.Remove(key);
+        }
+    }
+
+    private static Item? FindAdoptionCandidate(
+        Dictionary<NameKey, List<Item>> index,
+        CatalogEntry entry)
+    {
+        var key = new NameKey(NormalizeName(entry.Name), entry.Category, entry.Rarity);
+        return key.Name.Length > 0 && index.TryGetValue(key, out var matches) && matches.Count == 1
+            ? matches[0]
+            : null;
+    }
+
+    private static NameKey NameKeyFor(Item item) =>
+        new(NormalizeName(item.Name), item.Category, item.Rarity);
+
+    /// <summary>
+    /// Reduces a name to lowercase ASCII letters and digits, dropping diacritics and punctuation, so
+    /// a source rename from punctuation or a broken character still matches the stored row.
+    /// </summary>
+    private static string NormalizeName(string name)
+    {
+        if (string.IsNullOrEmpty(name))
+        {
+            return string.Empty;
+        }
+
+        var decomposed = name.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var character in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            if (char.IsAsciiLetterOrDigit(character))
+            {
+                builder.Append(char.ToLowerInvariant(character));
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    private readonly record struct NameKey(string Name, ItemCategory Category, ItemRarity Rarity);
 }

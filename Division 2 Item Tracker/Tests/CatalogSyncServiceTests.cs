@@ -217,6 +217,205 @@ public sealed class CatalogSyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SyncAsync_NewSourceIdWithSingleNameMatch_AdoptsRowAndKeepsCollection()
+    {
+        var service = CreateService();
+        await service.SyncAsync([BuildEntry("exotic-weapon-old", "St. Elmo's Engine")], CancellationToken.None);
+
+        var firstSeen = _clock.Now.UtcDateTime;
+        var collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        await using (var db = _database.Factory.CreateDbContext())
+        {
+            var item = await db.Items.SingleAsync();
+            item.CollectedUtc = collectedAt;
+            await db.SaveChangesAsync();
+        }
+
+        _clock.Now = _clock.Now.AddDays(1);
+        var result = await service.SyncAsync(
+            [BuildEntry("st-elmo-s-engine", "St. Elmo's Engine")],
+            CancellationToken.None);
+
+        Assert.Equal(0, result.Added);
+        Assert.Equal(1, result.Updated);
+        Assert.Equal(0, result.Deactivated);
+
+        await using var verify = _database.Factory.CreateDbContext();
+        var stored = await verify.Items.SingleAsync();
+        Assert.Equal("st-elmo-s-engine", stored.SourceId);
+        Assert.Equal(collectedAt, stored.CollectedUtc);
+        Assert.Equal(firstSeen, stored.FirstSeenUtc);
+        Assert.True(stored.IsActive);
+    }
+
+    [Fact]
+    public async Task SyncAsync_NameDiffersByPunctuationAndCase_AdoptsRow()
+    {
+        var service = CreateService();
+        await service.SyncAsync(
+            [BuildEntry("named-gear-old", "Anarchist's Cookbook", ItemCategory.Gear, "Backpack", GearSlot.Backpack, rarity: ItemRarity.Named)],
+            CancellationToken.None);
+
+        var result = await service.SyncAsync(
+            [BuildEntry("anarchist-s-cookbook", "anarchists cookbook", ItemCategory.Gear, "Backpack", GearSlot.Backpack, rarity: ItemRarity.Named)],
+            CancellationToken.None);
+
+        Assert.Equal(0, result.Added);
+        Assert.Equal(1, result.Updated);
+
+        await using var db = _database.Factory.CreateDbContext();
+        var stored = await db.Items.SingleAsync();
+        Assert.Equal("anarchist-s-cookbook", stored.SourceId);
+    }
+
+    [Fact]
+    public async Task SyncAsync_InactiveRowWithMatchingName_IsAdoptedAndReactivated()
+    {
+        var service = CreateService();
+        await service.SyncAsync(
+            [BuildEntry("named-gear-old", "Ammo Dump", ItemCategory.Gear, "Holster", GearSlot.Holster, rarity: ItemRarity.Named)],
+            CancellationToken.None);
+
+        var collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        await using (var db = _database.Factory.CreateDbContext())
+        {
+            var item = await db.Items.SingleAsync();
+            item.CollectedUtc = collectedAt;
+            await db.SaveChangesAsync();
+        }
+
+        await service.SyncAsync([], CancellationToken.None);
+
+        var result = await service.SyncAsync(
+            [BuildEntry("ammo-dump", "Ammo Dump", ItemCategory.Gear, "Holster", GearSlot.Holster, rarity: ItemRarity.Named)],
+            CancellationToken.None);
+
+        Assert.Equal(0, result.Added);
+        Assert.Equal(1, result.Updated);
+        Assert.Equal(0, result.Deactivated);
+
+        await using var verify = _database.Factory.CreateDbContext();
+        var stored = await verify.Items.SingleAsync();
+        Assert.Equal("ammo-dump", stored.SourceId);
+        Assert.True(stored.IsActive);
+        Assert.Equal(collectedAt, stored.CollectedUtc);
+    }
+
+    [Fact]
+    public async Task SyncAsync_AmbiguousNameMatch_InsertsNewRowAndKeepsExistingCollectionState()
+    {
+        var collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        var seededAt = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+        await using (var db = _database.Factory.CreateDbContext())
+        {
+            db.Items.AddRange(
+                new Item
+                {
+                    SourceId = "named-gear-dup-a",
+                    Name = "Ammo Dump",
+                    Rarity = ItemRarity.Named,
+                    Category = ItemCategory.Gear,
+                    Slot = "Holster",
+                    GearSlot = GearSlot.Holster,
+                    IsActive = true,
+                    FirstSeenUtc = seededAt,
+                    LastSyncedUtc = seededAt,
+                    CollectedUtc = collectedAt
+                },
+                new Item
+                {
+                    SourceId = "named-gear-dup-b",
+                    Name = "Ammo Dump",
+                    Rarity = ItemRarity.Named,
+                    Category = ItemCategory.Gear,
+                    Slot = "Holster",
+                    GearSlot = GearSlot.Holster,
+                    IsActive = true,
+                    FirstSeenUtc = seededAt,
+                    LastSyncedUtc = seededAt
+                });
+            await db.SaveChangesAsync();
+        }
+
+        var result = await CreateService().SyncAsync(
+            [BuildEntry("ammo-dump", "Ammo Dump", ItemCategory.Gear, "Holster", GearSlot.Holster, rarity: ItemRarity.Named)],
+            CancellationToken.None);
+
+        Assert.Equal(1, result.Added);
+        Assert.Equal(0, result.Updated);
+        Assert.Equal(2, result.Deactivated);
+
+        await using var verify = _database.Factory.CreateDbContext();
+        Assert.Equal(3, await verify.Items.CountAsync());
+        var inserted = await verify.Items.SingleAsync(item => item.SourceId == "ammo-dump");
+        Assert.True(inserted.IsActive);
+        Assert.Null(inserted.CollectedUtc);
+        var seeded = await verify.Items.SingleAsync(item => item.SourceId == "named-gear-dup-a");
+        Assert.False(seeded.IsActive);
+        Assert.Equal(collectedAt, seeded.CollectedUtc);
+    }
+
+    [Fact]
+    public async Task SyncAsync_NoNameMatch_InsertsNewRow()
+    {
+        var service = CreateService();
+        await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
+
+        var result = await service.SyncAsync([BuildEntry("backfire", "Backfire")], CancellationToken.None);
+
+        Assert.Equal(1, result.Added);
+        Assert.Equal(0, result.Updated);
+        Assert.Equal(1, result.Deactivated);
+
+        await using var db = _database.Factory.CreateDbContext();
+        Assert.Equal(2, await db.Items.CountAsync());
+    }
+
+    [Fact]
+    public async Task SyncAsync_NameMatchesButCategoryDiffers_InsertsNewRow()
+    {
+        var service = CreateService();
+        await service.SyncAsync(
+            [BuildEntry("named-gear-old", "Ammo Dump", ItemCategory.Gear, "Holster", GearSlot.Holster, rarity: ItemRarity.Named)],
+            CancellationToken.None);
+
+        var result = await service.SyncAsync(
+            [BuildEntry("named-weapon-ammo-dump", "Ammo Dump", ItemCategory.Weapon, "Rifle", weaponType: WeaponType.Rifle, rarity: ItemRarity.Named)],
+            CancellationToken.None);
+
+        Assert.Equal(1, result.Added);
+        Assert.Equal(0, result.Updated);
+        Assert.Equal(1, result.Deactivated);
+
+        await using var db = _database.Factory.CreateDbContext();
+        Assert.Equal(2, await db.Items.CountAsync());
+    }
+
+    [Fact]
+    public async Task SyncAsync_TwoEntriesWithTheSameName_AdoptOneRowAndInsertTheOther()
+    {
+        var service = CreateService();
+        await service.SyncAsync([BuildEntry("exotic-weapon-old", "St. Elmo's Engine")], CancellationToken.None);
+
+        var result = await service.SyncAsync(
+            [
+                BuildEntry("st-elmo-s-engine", "St. Elmo's Engine"),
+                BuildEntry("st-elmo-clone", "St. Elmo's Engine")
+            ],
+            CancellationToken.None);
+
+        Assert.Equal(1, result.Added);
+        Assert.Equal(1, result.Updated);
+        Assert.Equal(0, result.Deactivated);
+
+        await using var db = _database.Factory.CreateDbContext();
+        var ids = await db.Items.Select(item => item.SourceId).ToListAsync();
+        Assert.Contains("st-elmo-s-engine", ids);
+        Assert.Contains("st-elmo-clone", ids);
+        Assert.DoesNotContain("exotic-weapon-old", ids);
+    }
+
+    [Fact]
     public async Task RecordFailureAsync_KeepsLastSuccessAndStoresTheError()
     {
         var service = CreateService();
@@ -239,10 +438,11 @@ public sealed class CatalogSyncServiceTests : IDisposable
         ItemCategory category = ItemCategory.Weapon,
         string slot = "Assault Rifle",
         GearSlot? gearSlot = null,
-        WeaponType? weaponType = null) => new(
+        WeaponType? weaponType = null,
+        ItemRarity rarity = ItemRarity.Exotic) => new(
         SourceId: sourceId,
         Name: name,
-        Rarity: ItemRarity.Exotic,
+        Rarity: rarity,
         Category: category,
         Slot: slot,
         GearSlot: gearSlot,

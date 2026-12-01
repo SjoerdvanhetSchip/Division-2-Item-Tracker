@@ -29,8 +29,8 @@ It targets **.NET 10** (`net10.0`), with nullable reference types and implicit u
 - `Pages/Error.razor` and `Pages/NotFound.razor` are the failure and 404 pages.
 - `Layout/MainLayout.razor` and `Layout/NavMenu.razor` are the shell.
 - `Models/`, `Data/`, and `Services/` hold the item catalog model, the fixed gear-mod catalog, the EF
-  Core context, the ProtoTrack source and parser, and the item/gear-mod services.
-- `Tests/` holds the xUnit tests (137 at the time of writing).
+  Core context, the ProtoTrack atlas locator, source and parser, and the item/gear-mod services.
+- `Tests/` holds the xUnit tests (153 at the time of writing).
 
 There is no authentication and no per-user state. The schema is upgraded with EF Core migrations,
 including a baseline for databases created before them.
@@ -53,7 +53,7 @@ including a baseline for databases created before them.
 | `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, `ItemRarity`, `ItemCategory`, sync state/result, and the gear-mod definitions, targets, copies, and state. |
 | `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext` and the migrations. |
 | `Division 2 Item Tracker/Services/` | Sync, refresh runner, startup sync, catalog reads/writes, and the gear-mod service. |
-| `Division 2 Item Tracker/Services/ProtoTrack/` | Catalog options, HTTP source, HTML parser. |
+| `Division 2 Item Tracker/Services/ProtoTrack/` | Catalog options, atlas locator, HTTP source, JSON parser. |
 | `Division 2 Item Tracker/Tests/` | The xUnit test project, inside the web project folder. |
 | `Division 2 Item Tracker/wwwroot/` | Static assets: CSS, Bootstrap, icons, and the hover placement script. |
 | `.idea/`, `bin/`, `obj/` (project and tests) | Local IDE settings and build output — not source. `.idea/` is gitignored. |
@@ -81,12 +81,12 @@ folders.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` from the repository root succeeds on this machine
-  (.NET SDK 10.0.402, 0 warnings, 0 errors as of the last check).
-- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (137 tests passing at the time of
+  (.NET SDK 10.0.404, 0 warnings, 0 errors as of the last check).
+- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (153 tests passing at the time of
   writing). Never present a build as test evidence.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates
-  `itemtracker.db` in the project folder and syncs 262 items; `/mods` shows the 17 gear mods.
+  `itemtracker.db` in the project folder and syncs 264 items; `/mods` shows the 17 gear mods.
 - `dotnet build`, `dotnet test`, and the read-only `openspec` commands (`validate`, `list`, `show`,
   `status`, `instructions`, `context`, `schemas`, `view`, `doctor`, `store list`) are allow-listed in
   [../opencode.json](../opencode.json); `openspec` write commands (`new`, `sync`, `archive`, `update`)
@@ -115,11 +115,15 @@ consistent with [`doc.md`](doc.md).
   checkboxes. Do not add secrets to the client, and do not assume per-user state.
 - **The source has no CORS headers.** prototrack.gg cannot be fetched from browser code. Any refresh
   must stay server-side; do not move the fetch into a WASM component.
-- **The parser depends on third-party markup.** `ProtoTrackItemParser` matches exact class names and
-  `data-reference-panel` sections. If a page stops yielding items, the refresh fails loudly with the
-  page URL rather than storing an empty catalog. Update the parser and its fixtures together.
+- **The source depends on ProtoTrack's page and atlas shape.** Each page must carry a
+  `#wa-app[data-catalog]` link, and the JSON atlas it points at must list items.
+  `AtlasLocator` reads the link and `ProtoTrackItemParser` maps the atlas. If a page or atlas stops
+  yielding items, the refresh fails loudly with the page URL rather than storing an empty catalog.
+  Update the locator, parser, and fixtures together.
 - **Refreshes must not touch collection state.** `CatalogSyncService` overwrites catalog columns only;
-  `CollectedUtc` and `FirstSeenUtc` are preserved. Items that disappear are deactivated, not deleted.
+  `CollectedUtc` and `FirstSeenUtc` are preserved. A new atlas id adopts a single stored row with the
+  same normalized name, category, and rarity, so a source rename does not orphan a checkmark. Items
+  that disappear are deactivated, not deleted.
 - **One refresh at a time.** Startup and the Items page share `CatalogSyncRunner`'s semaphore. Keep
   it a singleton; do not register a second runner or call the source directly from a page.
 - **Gear mods are a code catalog.** `GearModCatalog` holds the 17 definitions; nothing fetches or

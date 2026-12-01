@@ -4,8 +4,8 @@ using Microsoft.Extensions.Options;
 namespace Division_2_Item_Tracker.Services.ProtoTrack;
 
 /// <summary>
-/// Reads the configured ProtoTrack wiki pages and maps them to catalog entries. This is the only
-/// place that knows the source's shape; swapping sources means replacing this class.
+/// Reads the configured ProtoTrack wiki pages and maps their atlases to catalog entries. This is
+/// the only place that knows the source's shape; swapping sources means replacing this class.
 /// </summary>
 public sealed class ProtoTrackCatalogSource(
     IHttpClientFactory httpClientFactory,
@@ -33,17 +33,12 @@ public sealed class ProtoTrackCatalogSource(
         foreach (var source in sources)
         {
             var pageUrl = new Uri(baseAddress, source);
-            string html;
-            try
-            {
-                html = await client.GetStringAsync(pageUrl, cancellationToken);
-            }
-            catch (HttpRequestException exception)
-            {
-                throw new HttpRequestException($"Could not read {pageUrl}: {exception.Message}", exception);
-            }
+            var html = await ReadAsync(client, pageUrl, cancellationToken);
 
-            var pageEntries = ProtoTrackItemParser.Parse(html, pageUrl);
+            var atlas = AtlasLocator.Locate(html, pageUrl);
+            var atlasJson = await ReadAsync(client, atlas.CatalogUrl, cancellationToken);
+
+            var pageEntries = ProtoTrackItemParser.Parse(atlasJson, pageUrl, atlas.AtlasName);
             CatalogPageValidator.EnsureRecognizable(pageEntries, pageUrl);
 
             logger.LogInformation("Read {ItemCount} items from {PageUrl}.", pageEntries.Count, pageUrl);
@@ -59,5 +54,20 @@ public sealed class ProtoTrackCatalogSource(
         }
 
         return entries;
+    }
+
+    private static async Task<string> ReadAsync(
+        HttpClient client,
+        Uri url,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await client.GetStringAsync(url, cancellationToken);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new HttpRequestException($"Could not read {url}: {exception.Message}", exception);
+        }
     }
 }

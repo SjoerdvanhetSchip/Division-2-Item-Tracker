@@ -32,21 +32,22 @@ hours, and on demand through a **Refresh catalog** button. The application runs 
 
 ## Data flow
 
-1. **Read** — `ProtoTrackCatalogSource` fetches three wiki pages over HTTP: `exotic-gear.php`,
-   `named-weapons.php`, and `named-gear.php`.
-2. **Map** — `ProtoTrackItemParser` turns each page into `CatalogEntry` records, classifies the
+1. **Read** — `ProtoTrackCatalogSource` fetches each configured wiki page (`exotic-gear.php`,
+   `named-weapons.php`, `named-gear.php`), finds its `#wa-app[data-catalog]` link with
+   `AtlasLocator`, and fetches that JSON atlas.
+2. **Map** — `ProtoTrackItemParser` turns each atlas into `CatalogEntry` records, classifies the
    slot text within the entry's category, and keeps an unrecognized category as **Other**. This is
-   the only place that knows ProtoTrack's markup. `CatalogPageValidator` rejects a page that yields
-   no gear or weapon item.
+   the only place that knows ProtoTrack's atlas shape. `CatalogPageValidator` rejects an atlas that
+   yields no gear or weapon item.
 3. **Store** — `CatalogSyncService` upserts the entries into SQLite, including the category, gear
-   slot, weapon type, and raw slot text. Catalog columns are overwritten; `CollectedUtc` and
-   `FirstSeenUtc` are never touched by a refresh.
+   slot, weapon type, and raw slot text. When an atlas id is new, it adopts a stored row with the
+   same normalized name, category, and rarity so collection state survives a source rename. Catalog
+   columns are overwritten; `CollectedUtc` and `FirstSeenUtc` are never touched by a refresh.
 4. **Present** — `ItemCatalogService` reads active items and writes collection state. `Pages/Items`
    renders the checklist and `Pages/Home` the totals.
 
-The current source yields **262 items**: 83 exotics, 110 named weapons, and 69 named gear pieces. The
-count follows the source, so it changes when ProtoTrack adds, renames, or removes items; the two
-exotics from the November 2026 update are already included.
+The current source yields **264 items**: 83 exotics, 109 named weapons, and 72 named gear pieces. The
+count follows the source, so it changes when ProtoTrack adds, renames, or removes items.
 
 Gear mods bypass this flow entirely: there is no source, no parser, and no sync. `GearModCatalog`
 is a fixed list in code and `GearModService` reads and writes only the user's targets and copies.
@@ -83,6 +84,9 @@ category cannot be determined is Other rather than being dropped.
 - Items that disappear from the source are marked `IsActive = false` instead of deleted, so a
   temporary removal does not lose collection history. They reappear automatically if the source
   lists them again.
+- When the source changes an item's id, the sync adopts the stored row with the same normalized
+  name, category, and rarity, so its collection state moves with it. An ambiguous or absent match
+  inserts a new row; a row claimed by one entry cannot be adopted by another.
 
 ## Gear mods
 
@@ -139,8 +143,9 @@ of every mod as its detail line.
 | `GearModTargets` | One row per mod the user set a wanted count for: `ModKey` (primary key) and `WantedCount` (1-3). A missing row means 1. |
 | `GearModCopies` | One row per collected copy: `Id`, indexed `ModKey`, `Value`, and `CollectedUtc`. |
 
-`SourceId` is ProtoTrack's reference id (for example `exotic-weapon-a30862a6566aafdb`) and is
-unique. It is the key a refresh matches on.
+`SourceId` is ProtoTrack's atlas slug (for example `st-elmo-s-engine`) and is unique. It is the key
+a refresh matches on. When an id changes, a single stored row with the same normalized name, category,
+and rarity adopts the new id instead of losing its collection state.
 
 `GearSlot` and `WeaponType` are nullable and stored as enum names. At most one is set: a gear item
 can hold a gear slot, a weapon item a weapon type, and an Other item neither. An unrecognized slot
@@ -207,10 +212,12 @@ tab. That link is the whole fallback: the app does not fetch, parse, or store an
 
 - **The app is server-hosted because the source has no CORS headers.** prototrack.gg does not send
   `Access-Control-Allow-Origin`, so a browser-only Blazor WebAssembly app cannot read it. Running
-  the fetch on the server also keeps the source markup out of the client bundle.
-- **The parser depends on ProtoTrack's markup.** The site is a third-party community tool and can
-  change without notice. Each page must yield at least one item, otherwise the refresh fails loudly
-  with the page URL instead of storing an empty catalog.
+  the fetch on the server also keeps the source data out of the client bundle.
+- **The source depends on ProtoTrack's page and atlas shape.** Each page must carry a
+  `#wa-app[data-catalog]` link, and that JSON atlas must list items. The site is a third-party
+  community tool and can change without notice. A missing link, an unreadable atlas, or an atlas
+  with no recognizable items fails the refresh loudly with the page URL instead of storing an empty
+  catalog.
 - **Be polite to the source.** A refresh downloads roughly 1 MB. The daily interval and the 5-minute
   failure backoff keep automatic traffic low; the manual button is the escape hatch.
 - **The database is local and single-user.** There is no authentication; anyone who can reach the
@@ -253,9 +260,9 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, enums and their vocabularies, sync state/result, and the gear-mod definitions, targets, copies, and state. |
 | `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext`, `DatabaseInitializer`, and EF Core migrations. |
 | `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes, and the gear-mod service. |
-| `Division 2 Item Tracker/Services/ProtoTrack/` | Options, HTTP source, HTML parser. |
+| `Division 2 Item Tracker/Services/ProtoTrack/` | Options, atlas locator, HTTP source, JSON parser. |
 | `Division 2 Item Tracker/wwwroot/` | Static assets: CSS, Bootstrap, icons, and the script that flips an open hover panel above its row. |
-| `Division 2 Item Tracker/Tests/` | xUnit tests for the parser, the storage logic, and the gear-mod catalog and service. |
+| `Division 2 Item Tracker/Tests/` | xUnit tests for the atlas locator, JSON parser, storage logic, and the gear-mod catalog and service. |
 
 The project name contains spaces, so the root namespace is `Division_2_Item_Tracker`. The test
 project sits inside the web project folder, and the web project excludes `Tests/**` from its default
@@ -294,9 +301,10 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Design principles
 
 - **One boundary for the source.** All ProtoTrack-specific code sits behind
-  `ProtoTrackCatalogSource` and `ProtoTrackItemParser`.
+  `ProtoTrackCatalogSource`, `AtlasLocator`, and `ProtoTrackItemParser`.
 - **Components render; services gather.** Pages contain no HTTP, parsing, or EF Core queries.
-- **Collection state survives refreshes.** A refresh updates catalog columns only.
+- **Collection state survives refreshes.** A refresh updates catalog columns only, and a changed
+  source id adopts the matching stored row.
 - **Gear mods are code, not a source.** The definitions live in `GearModCatalog` and only the
   user's targets and copies are stored, so the mod tracker adds no second sync path.
 - **The wiki is a link, not a source.** The stats fallback sends the browser to a Fandom search
@@ -307,16 +315,16 @@ These are deliberate gaps, not accidents. Ask before settling one.
 
 ## Verification
 
-- `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.402, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 137 tests covering the slot/type vocabularies,
-  parser classification, the page guard, sync upsert/deactivation/classification, the checklist
-  filters (including the search-triggered reveal of collected items) and group ordering, the
-  hover-detail attribute splitting and wiki URL encoding, the dashboard summary and breakdown,
-  collection timestamps, the migration baseline and backfill, and the gear-mod catalog, unit
-  parse/suffix helpers, completion rule, service writes, and dashboard card.
+- `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.404, 0 warnings.
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 153 tests covering the atlas locator, JSON
+  parser classification, the page guard, sync upsert/deactivation/classification and source-id
+  adoption, the checklist filters (including the search-triggered reveal of collected items) and
+  group ordering, the hover-detail attribute splitting and wiki URL encoding, the dashboard summary
+  and breakdown, collection timestamps, the migration baseline and backfill, and the gear-mod
+  catalog, unit parse/suffix helpers, completion rule, service writes, and dashboard card.
 - `openspec validate --all` from the git repository root validates the baseline specs and any
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates
-  `itemtracker.db`, reads 262 items, and the checklist shows 13 groups; `/mods` shows 17 mods in three
+  `itemtracker.db`, reads 264 items, and the checklist shows 13 groups; `/mods` shows 17 mods in three
   groups, and edits there survive a restart.
