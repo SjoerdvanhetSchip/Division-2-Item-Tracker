@@ -9,11 +9,12 @@ to zero items, so `CatalogPageValidator` aborts the refresh with the reported er
 from the new patch reaches the checklist.
 
 The replacement data is public and server-readable: each page embeds a `#wa-app` element with a
-`data-catalog` URL pointing at a JSON atlas. A live check found 83 exotics, 107 named weapons, and
-68 named gear pieces (258 items). The stored catalog has 262 rows from the old markup, including
-4 items that are new in the atlas (Clockwork, Inconspicuous, Malinois, Specter's Gloves) and 8 that
-the atlas no longer lists (six named sidearms, Eagles Grasp, and Visionario). The atlas also replaced
-the old hash-based reference ids with slugs, so the identity migration must be handled deliberately.
+`data-catalog` URL pointing at a JSON atlas. A live check found 83 exotics, 109 named weapons, and
+72 named gear pieces (264 items). The stored catalog has 262 rows from the old markup, including
+10 items that are new in the atlas (Blackout, Clockwork, Hearty, Inconspicuous, Magnet, Malinois,
+Power Spike, Siphon, Specter's Gloves, and Thrive) and 8 that the atlas no longer lists (six named
+sidearms, Eagles Grasp, and Visionario). The atlas also replaced the old hash-based reference ids
+with slugs, so the identity migration must be handled deliberately.
 
 ## What Changes
 
@@ -40,7 +41,7 @@ the old hash-based reference ids with slugs, so the identity migration must be h
 - No database schema change is required: `SourceId` is updated in place and the existing unique index
   still applies.
 - Documentation and tests SHALL follow: parser fixtures become trimmed atlas JSON, the sync tests
-  gain adoption cases, and `doc.md` and `README.md` describe the JSON source and the 258-item count.
+  gain adoption cases, and `doc.md` and `README.md` describe the JSON source and the 264-item count.
 
 Out of scope: rendering or scraping the atlas in a browser, changing the checklist UI, touching the
 gear-mod tracker, and archiving this change.
@@ -69,7 +70,7 @@ None.
   inserting, without changing `CollectedUtc` or `FirstSeenUtc`.
 - `Tests/ProtoTrackItemParserTests.cs`, `Tests/CatalogSyncServiceTests.cs`, and the fixtures: trimmed
   atlas JSON and adoption scenarios.
-- `doc.md`, `README.md`, and `AGENTS.md`: source shape, item count (258), and the one-time identity
+- `doc.md`, `README.md`, and `AGENTS.md`: source shape, item count (264), and the one-time identity
   migration.
-- Stored data: 254 rows keep their checkmarks under new `SourceId` values; 4 items are added; 8
+- Stored data: 254 rows keep their checkmarks under new `SourceId` values; 10 items are added; 8
   disappear from the active checklist but keep their rows and timestamps.

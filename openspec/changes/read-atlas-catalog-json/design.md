@@ -18,9 +18,10 @@ The JSON atlas shape, confirmed against all three live catalogs:
 - The atlas deep link is `#item=<id>`.
 
 The stored database has 262 rows with hash-based ids such as `exotic-weapon-a30862a6566aafdb`. A
-normalized-name comparison against the new catalogs matches 254 rows with no ambiguity. Four items
-are genuinely new (Clockwork, Inconspicuous, Malinois, Specter's Gloves) and eight old items are
-absent (six named sidearms, Eagles Grasp, Visionario).
+normalized-name comparison against the new catalogs matches 254 rows with no ambiguity. Ten items
+are genuinely new (Blackout, Clockwork, Hearty, Inconspicuous, Magnet, Malinois, Power Spike, Siphon,
+Specter's Gloves, and Thrive) and eight old items are absent (six named sidearms, Eagles Grasp,
+Visionario).
 
 Constraints: fetching stays server-side, tests never touch the network, and there is no schema
 change budgeted for this fix.
@@ -67,7 +68,7 @@ record it produces. A malformed atlas surfaces as an `InvalidDataException` at t
 
 ### Use the atlas slug as `SourceId` and its deep link as `SourceUrl`
 
-The atlas `id` is unique across the three catalogs today (checked: 258 items, no duplicate ids) and
+The atlas `id` is unique across the three catalogs today (checked: 264 items, no duplicate ids) and
 fits the existing 80-character column. `SourceUrl` becomes
 `<page path>#item=<id>`, matching the atlas JavaScript's own `location.hash` contract. The existing
 duplicate-id check remains the guard if a future atlas reintroduces collisions.
@@ -137,7 +138,7 @@ of the page still loads.
 ## Migration Plan
 
 Code-only; no EF Core migration. On the first refresh after deploying, the sync adopts 254 rows,
-inserts the 4 new items, and deactivates the 8 absent ones. Back up `itemtracker.db` before the
+inserts the 10 new items, and deactivates the 8 absent ones. Back up `itemtracker.db` before the
 first run, then verify the checklist still shows the collected counts and that the new items appear.
 Rollback is not meaningful after adoption because the old parser cannot read the new markup; the
 database itself remains intact, so the data can be inspected or re-adopted by a later fix.
