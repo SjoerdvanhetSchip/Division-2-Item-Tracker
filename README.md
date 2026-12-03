@@ -19,7 +19,8 @@ items. An existing database is upgraded in place, keeping your collection state.
 
 The catalog refreshes automatically when it is older than 24 hours, and on demand with the
 **Refresh catalog** button on the Items page. The 17 gear mods are fixed in code and need no refresh;
-open **Mods** to set a wanted count and add copies.
+open **Mods** to set a wanted count and add copies. **Settings** shows the app version, the catalog
+state, the source address, and the per-browser preferences.
 
 ## Build and test
 
@@ -31,7 +32,7 @@ dotnet test "Division 2 Item Tracker.slnx"
 ## Layout
 
 - `Division 2 Item Tracker/` — the web application: the checklist at `/items`, the gear-mod tracker
-  at `/mods`, and the summary at `/`.
+  at `/mods`, the summary at `/`, and settings at `/settings`.
 - `Division 2 Item Tracker/Tests/` — xUnit tests for the atlas locator, parser, storage, and gear-mod logic.
 - `openspec/` — specs and in-flight changes.
 - `.opencode/` — generated OpenSpec workflows for OpenCode.

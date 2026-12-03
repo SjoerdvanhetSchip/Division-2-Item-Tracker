@@ -1,0 +1,52 @@
+@page "/settings"
+@using Division_2_Item_Tracker.Services.ProtoTrack
+@using Microsoft.Extensions.Options
+@inject ItemCatalogService Catalog
+@inject IOptions<CatalogOptions> CatalogSettings
+
+<PageTitle>Settings</PageTitle>
+
+<h1>Settings</h1>
+
+<section class="settings-section" aria-labelledby="application-heading">
+    <h2 id="application-heading" class="settings-heading">Application</h2>
+    <dl class="settings-card">
+        <div class="settings-row">
+            <dt class="settings-label">Version</dt>
+            <dd class="settings-value">@AppVersion</dd>
+        </div>
+        <div class="settings-row">
+            <dt class="settings-label">Catalog items</dt>
+            <dd class="settings-value">@_syncState.ItemCount</dd>
+        </div>
+        <div class="settings-row">
+            <dt class="settings-label">Last successful sync</dt>
+            <dd class="settings-value">@LastSyncText</dd>
+        </div>
+        <div class="settings-row">
+            <dt class="settings-label">Source</dt>
+            <dd class="settings-value">@CatalogSettings.Value.BaseAddress</dd>
+        </div>
+    </dl>
+</section>
+
+<section class="settings-section" aria-labelledby="preferences-heading">
+    <h2 id="preferences-heading" class="settings-heading">Preferences</h2>
+    <p class="settings-empty">No settings to change yet.</p>
+</section>
+
+@code {
+    private CatalogSyncState _syncState = new();
+
+    private static string AppVersion =>
+        typeof(Settings).Assembly.GetName().Version?.ToString(3) ?? "Unknown";
+
+    private string LastSyncText => _syncState.LastSuccessfulSyncUtc is { } lastSuccess
+        ? $"{lastSuccess:yyyy-MM-dd HH:mm} UTC"
+        : "Catalog has not been synced yet";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _syncState = await Catalog.GetSyncStateAsync(CancellationToken.None);
+    }
+}

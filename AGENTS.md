@@ -26,14 +26,18 @@ It targets **.NET 10** (`net10.0`), with nullable reference types and implicit u
 - `Pages/GearMods.razor` is the compact gear-mod tracker: a header line with the wanted count at the
   right, a sort button that shows copies highest first, collapsible groups and mods, and up to three
   side-by-side copy editors with a slider and an editable value box each.
+- `Pages/Settings.razor` shows the app version, catalog state, and source address, and hosts the
+  per-browser preference sections.
 - `Pages/Error.razor` and `Pages/NotFound.razor` are the failure and 404 pages.
 - `Layout/MainLayout.razor` and `Layout/NavMenu.razor` are the shell.
 - `Models/`, `Data/`, and `Services/` hold the item catalog model, the fixed gear-mod catalog, the EF
-  Core context, the ProtoTrack atlas locator, source and parser, and the item/gear-mod services.
-- `Tests/` holds the xUnit tests (153 at the time of writing).
+  Core context, the ProtoTrack atlas locator, source and parser, the item/gear-mod services, and the
+  per-browser preference store.
+- `Tests/` holds the xUnit tests (167 at the time of writing).
 
-There is no authentication and no per-user state. The schema is upgraded with EF Core migrations,
-including a baseline for databases created before them.
+There is no authentication and no per-user server state; the only per-browser state is the
+preference cookies. The schema is upgraded with EF Core migrations, including a baseline for
+databases created before them.
 
 ## How the solution is laid out
 
@@ -82,7 +86,7 @@ folders.
 
 - `dotnet build "Division 2 Item Tracker.slnx"` from the repository root succeeds on this machine
   (.NET SDK 10.0.404, 0 warnings, 0 errors as of the last check).
-- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (153 tests passing at the time of
+- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (167 tests passing at the time of
   writing). Never present a build as test evidence.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates

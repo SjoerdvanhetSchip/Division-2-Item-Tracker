@@ -27,6 +27,10 @@ builder.Services.AddSingleton<CatalogSyncService>();
 builder.Services.AddSingleton<CatalogSyncRunner>();
 builder.Services.AddScoped<ItemCatalogService>();
 builder.Services.AddScoped<GearModService>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IPreferenceCookieStore, BrowserPreferenceCookieStore>();
+builder.Services.AddScoped<IPreferenceSnapshot, PersistentPreferenceSnapshot>();
+builder.Services.AddScoped<Preferences>();
 builder.Services.AddHostedService<CatalogStartupSync>();
 
 var app = builder.Build();

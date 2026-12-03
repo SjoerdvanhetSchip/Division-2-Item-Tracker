@@ -1,0 +1,58 @@
+.settings-section {
+    margin-bottom: 2rem;
+}
+
+.settings-heading {
+    color: #6c757d;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    margin-bottom: 0.75rem;
+    text-transform: uppercase;
+}
+
+.settings-card {
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 0.5rem;
+    margin: 0;
+    padding: 0.25rem 1rem;
+}
+
+.settings-row {
+    border-bottom: 1px solid #dee2e6;
+    display: flex;
+    gap: 1rem;
+    padding: 0.65rem 0;
+}
+
+.settings-row:last-child {
+    border-bottom: none;
+}
+
+.settings-label {
+    color: #6c757d;
+    flex: 0 0 12rem;
+    font-weight: 600;
+}
+
+.settings-value {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.settings-empty {
+    color: #6c757d;
+    margin: 0;
+}
+
+@media (max-width: 600px) {
+    .settings-row {
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .settings-label {
+        flex-basis: auto;
+    }
+}
