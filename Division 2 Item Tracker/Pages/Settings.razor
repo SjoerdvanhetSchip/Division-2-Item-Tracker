@@ -3,6 +3,8 @@
 @using Microsoft.Extensions.Options
 @inject ItemCatalogService Catalog
 @inject IOptions<CatalogOptions> CatalogSettings
+@inject Preferences PreferenceStore
+@inject ThemeApplier Theme
 
 <PageTitle>Settings</PageTitle>
 
@@ -32,11 +34,24 @@
 
 <section class="settings-section" aria-labelledby="preferences-heading">
     <h2 id="preferences-heading" class="settings-heading">Preferences</h2>
-    <p class="settings-empty">No settings to change yet.</p>
+    <div class="settings-card">
+        <div class="settings-row">
+            <label class="settings-label" for="theme-select">Theme</label>
+            <div class="settings-value">
+                <select id="theme-select" class="form-select settings-select" @bind="_theme"
+                        @bind:after="OnThemeChangedAsync">
+                    <option value="system">Follow system</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                </select>
+            </div>
+        </div>
+    </div>
 </section>
 
 @code {
     private CatalogSyncState _syncState = new();
+    private string _theme = ThemePreference.System;
 
     private static string AppVersion =>
         typeof(Settings).Assembly.GetName().Version?.ToString(3) ?? "Unknown";
@@ -47,6 +62,15 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _theme = ThemePreference.Parse(PreferenceStore.Get(ThemePreference.CookieName, ThemePreference.System));
         _syncState = await Catalog.GetSyncStateAsync(CancellationToken.None);
+    }
+
+    private async Task OnThemeChangedAsync()
+    {
+        string theme = ThemePreference.Parse(_theme);
+        _theme = theme;
+        await PreferenceStore.SetAsync(ThemePreference.CookieName, theme);
+        await Theme.ApplyAsync(theme);
     }
 }

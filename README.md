@@ -20,7 +20,8 @@ items. An existing database is upgraded in place, keeping your collection state.
 The catalog refreshes automatically when it is older than 24 hours, and on demand with the
 **Refresh catalog** button on the Items page. The 17 gear mods are fixed in code and need no refresh;
 open **Mods** to set a wanted count and add copies. **Settings** shows the app version, the catalog
-state, the source address, and the per-browser preferences.
+state, the source address, and the per-browser preferences, including the **Light**, **Dark**, and
+**Follow system** theme choice.
 
 ## Build and test
 

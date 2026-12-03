@@ -1,4 +1,7 @@
 ﻿@inherits LayoutComponentBase
+@inject Preferences PreferenceStore
+@inject ThemeApplier Theme
+
 <div class="page">
     <div class="sidebar">
         <NavMenu/>
@@ -14,3 +17,16 @@
         </article>
     </main>
 </div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        string theme = PreferenceStore.Get(ThemePreference.CookieName, ThemePreference.System);
+        await Theme.ApplyAsync(theme);
+    }
+}

@@ -8,7 +8,7 @@
 
 .sync-status {
     align-items: center;
-    color: #555;
+    color: var(--app-text-subtle);
     display: flex;
     gap: 0.5rem;
 }
@@ -27,7 +27,7 @@
 }
 
 .progress-summary {
-    border-bottom: 1px solid #dee2e6;
+    border-bottom: 1px solid var(--app-border);
     padding-bottom: 0.5rem;
 }
 
@@ -41,7 +41,7 @@
 }
 
 .group-progress {
-    color: #6c757d;
+    color: var(--app-text-muted);
     font-size: 0.85rem;
     font-weight: normal;
     margin-left: 0.5rem;
@@ -50,8 +50,8 @@
 .item-list {
     --item-row-columns: 1.5rem 5.5rem minmax(0, 2fr) 7rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) 1.5rem;
     --item-row-areas: "check rarity name type brand talent drop link";
-    --rarity-exotic: #ff6337;
-    --rarity-named: #ffaf10;
+    --rarity-exotic: var(--app-rarity-exotic);
+    --rarity-named: var(--app-rarity-named);
 }
 
 .item-header,
@@ -66,7 +66,7 @@
 
 .item-header {
     border-left: 3px solid transparent;
-    color: #6c757d;
+    color: var(--app-text-muted);
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.03em;
@@ -82,13 +82,13 @@
 }
 
 .item-row {
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid var(--app-border-subtle);
     padding: 0.5rem 0.25rem;
     position: relative;
 }
 
 .item-row:hover {
-    background-color: #f8f9fa;
+    background-color: var(--app-surface-hover);
 }
 
 .item-row.rarity-exotic {
@@ -141,7 +141,7 @@
 }
 
 .item-row .item-rarity {
-    color: #6c757d;
+    color: var(--app-text-muted);
     font-size: 0.85rem;
     white-space: nowrap;
 }
@@ -149,7 +149,7 @@
 .item-row .item-rarity.rarity-badge {
     background-color: var(--rarity-colour);
     border-radius: 0.25rem;
-    color: #212529;
+    color: var(--app-rarity-badge-text);
     font-size: 0.75rem;
     font-weight: 600;
     justify-self: start;
@@ -190,21 +190,21 @@
 }
 
 .item-row .item-drop {
-    color: #6c757d;
+    color: var(--app-text-muted);
     font-size: 0.9rem;
 }
 
 .item-row .item-link {
-    color: #6c757d;
+    color: var(--app-text-muted);
     text-align: right;
     text-decoration: none;
 }
 
 .item-stats {
-    background-color: #ffffff;
-    border: 1px solid #dee2e6;
+    background-color: var(--app-surface-raised);
+    border: 1px solid var(--app-border);
     border-radius: 0.5rem;
-    box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.15);
+    box-shadow: 0 0.25rem 0.75rem var(--app-shadow);
     display: none;
     left: 8.5rem;
     line-height: 1.4;
@@ -224,7 +224,7 @@
 }
 
 .item-stats-heading {
-    color: #6c757d;
+    color: var(--app-text-muted);
     display: block;
     font-size: 0.7rem;
     font-weight: 600;
@@ -255,7 +255,7 @@
 }
 
 .item-stats-talent {
-    border-top: 1px solid #dee2e6;
+    border-top: 1px solid var(--app-border);
     display: block;
     margin-top: 0.5rem;
     padding-top: 0.5rem;
@@ -268,16 +268,16 @@
 }
 
 .item-stats-talent-description {
-    color: #555;
+    color: var(--app-text-subtle);
     display: block;
     font-size: 0.85rem;
 }
 
 .item-talent-detail {
-    background-color: #ffffff;
-    border: 1px solid #dee2e6;
+    background-color: var(--app-surface-raised);
+    border: 1px solid var(--app-border);
     border-radius: 0.5rem;
-    box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.15);
+    box-shadow: 0 0.25rem 0.75rem var(--app-shadow);
     display: none;
     left: 0;
     line-height: 1.4;
@@ -297,7 +297,7 @@
 }
 
 .item-talent-detail-description {
-    color: #555;
+    color: var(--app-text-subtle);
     display: block;
     font-size: 0.85rem;
     margin-top: 0.15rem;
@@ -312,7 +312,7 @@
 }
 
 .item-row.is-collected .item-name {
-    color: #198754;
+    color: var(--app-success);
 }
 
 .item-row.is-collected .item-name::after {
@@ -330,7 +330,7 @@
     .item-row .item-brand,
     .item-row .item-talent,
     .item-row .item-drop {
-        color: #6c757d;
+        color: var(--app-text-muted);
         font-size: 0.85rem;
     }
 
@@ -369,7 +369,7 @@
     .item-row .item-brand::before,
     .item-row .item-talent::before,
     .item-row .item-drop::before {
-        color: #6c757d;
+        color: var(--app-text-muted);
         content: attr(data-label) " ";
         font-weight: 600;
     }
@@ -405,5 +405,5 @@
 }
 
 .item-row .is-empty {
-    color: #adb5bd;
+    color: var(--app-text-faint);
 }

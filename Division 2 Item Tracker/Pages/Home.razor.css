@@ -6,8 +6,8 @@
 }
 
 .summary-card {
-    background-color: #f8f9fa;
-    border: 1px solid #dee2e6;
+    background-color: var(--app-surface);
+    border: 1px solid var(--app-border);
     border-radius: 0.5rem;
     display: flex;
     flex-direction: column;
@@ -18,12 +18,12 @@
 
 .summary-card:hover,
 .summary-card:focus-within {
-    border-color: #adb5bd;
-    box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.12);
+    border-color: var(--app-border-strong);
+    box-shadow: 0 0.25rem 0.75rem var(--app-shadow);
 }
 
 .summary-label {
-    color: #6c757d;
+    color: var(--app-text-muted);
     font-size: 0.85rem;
     text-transform: uppercase;
 }
@@ -33,15 +33,15 @@
 }
 
 .summary-detail {
-    color: #6c757d;
+    color: var(--app-text-muted);
     font-size: 0.8rem;
 }
 
 .summary-breakdown {
-    background-color: #ffffff;
-    border: 1px solid #dee2e6;
+    background-color: var(--app-surface-raised);
+    border: 1px solid var(--app-border);
     border-radius: 0.5rem;
-    box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.15);
+    box-shadow: 0 0.25rem 0.75rem var(--app-shadow);
     display: none;
     inset: 0;
     line-height: 1.35;
@@ -67,7 +67,7 @@
 }
 
 .summary-breakdown-heading {
-    color: #6c757d;
+    color: var(--app-text-muted);
     font-size: 0.7rem;
     font-weight: 600;
     letter-spacing: 0.03em;
@@ -82,5 +82,5 @@
 }
 
 .summary-breakdown-percentage {
-    color: #6c757d;
+    color: var(--app-text-muted);
 }

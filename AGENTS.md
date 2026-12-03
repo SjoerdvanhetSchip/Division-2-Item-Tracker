@@ -27,13 +27,13 @@ It targets **.NET 10** (`net10.0`), with nullable reference types and implicit u
   right, a sort button that shows copies highest first, collapsible groups and mods, and up to three
   side-by-side copy editors with a slider and an editable value box each.
 - `Pages/Settings.razor` shows the app version, catalog state, and source address, and hosts the
-  per-browser preference sections.
+  per-browser preference sections, including the theme choice.
 - `Pages/Error.razor` and `Pages/NotFound.razor` are the failure and 404 pages.
 - `Layout/MainLayout.razor` and `Layout/NavMenu.razor` are the shell.
 - `Models/`, `Data/`, and `Services/` hold the item catalog model, the fixed gear-mod catalog, the EF
   Core context, the ProtoTrack atlas locator, source and parser, the item/gear-mod services, and the
-  per-browser preference store.
-- `Tests/` holds the xUnit tests (167 at the time of writing).
+  per-browser preference store and theme applier.
+- `Tests/` holds the xUnit tests (177 at the time of writing).
 
 There is no authentication and no per-user server state; the only per-browser state is the
 preference cookies. The schema is upgraded with EF Core migrations, including a baseline for

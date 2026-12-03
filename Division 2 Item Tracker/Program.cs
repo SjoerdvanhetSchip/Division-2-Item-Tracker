@@ -31,6 +31,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IPreferenceCookieStore, BrowserPreferenceCookieStore>();
 builder.Services.AddScoped<IPreferenceSnapshot, PersistentPreferenceSnapshot>();
 builder.Services.AddScoped<Preferences>();
+builder.Services.AddScoped<ThemeApplier>();
 builder.Services.AddHostedService<CatalogStartupSync>();
 
 var app = builder.Build();

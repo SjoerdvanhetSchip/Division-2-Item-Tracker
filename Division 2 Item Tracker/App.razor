@@ -1,10 +1,21 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@inject Preferences PreferenceStore
+
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="@ThemeName">
 
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <base href="/"/>
+    <script>
+        (function () {
+            var theme = "@ThemeName";
+            if (theme !== "light" && theme !== "dark") {
+                document.documentElement.dataset.bsTheme =
+                    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            }
+        })();
+    </script>
     <title>Division 2 Item Tracker</title>
     <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css"/>
     <link rel="stylesheet" href="css/app.css"/>
@@ -26,3 +37,19 @@
 </body>
 
 </html>
+
+@code {
+    // A stored light or dark choice is rendered on the server so the first frame is already
+    // correct. System is left to the inline script, because the server cannot see the operating
+    // system preference.
+    private string? ThemeName
+    {
+        get
+        {
+            string stored = PreferenceStore.Get(ThemePreference.CookieName, ThemePreference.System);
+            string theme = ThemePreference.Parse(stored);
+
+            return theme == ThemePreference.System ? null : theme;
+        }
+    }
+}

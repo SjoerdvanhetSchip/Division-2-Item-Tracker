@@ -170,17 +170,18 @@ deleted database.
 | `/` | `Pages/Home.razor` | Collected/total per rarity and category, plus Other when it has items; hovering or focusing a card reveals its per-slot/type breakdown; a **Gear mods** card shows complete mods and average power; last sync, links to the checklist and to the mods page. |
 | `/items` | `Pages/Items.razor` | The checklist: search across name, talent, brand, slot, and drop location; rarity, category, and cascading slot/type filters; hide-collected toggle; grouped rows ordered by category and canonical slot/type. Each row is a responsive column layout (checkbox, rarity, name, type, brand or variant, talent, drop location, ProtoTrack link): one line with a column header above 1100px, two lines with the header below that, and stacked fields with inline labels below 700px. Long values truncate with an ellipsis and keep the full text in a tooltip. Also shows sync status and the refresh button. |
 | `/mods` | `Pages/GearMods.razor` | The gear-mod tracker: one section per group with collapsible headings, a compact header line per mod (wanted count at the right, collected/wanted counts, power percentage, complete marker), and up to three side-by-side copy editors, each with a slider and an editable value box, plus add and remove actions. Mods collapse too, and a **Sort copies by roll** button shows every mod's copies highest first. Every edit saves immediately. |
-| `/settings` | `Pages/Settings.razor` | Application information (version, catalog item count, last successful sync, and source address) and the per-browser preference sections. |
+| `/settings` | `Pages/Settings.razor` | Application information (version, catalog item count, last successful sync, and source address) and the per-browser preferences, including the **Light**, **Dark**, and **Follow system** theme choice. |
 | `/error` | `Pages/Error.razor` | Exception handler target. |
 | `/not-found` | `Pages/NotFound.razor` | Router fallback. |
 
 Each row links to its ProtoTrack detail page.
 
-Checklist rows are colour-coded by rarity: a 3px left edge and a filled badge carry `#FF6337` for
-Exotic and `#FFAF10` for Named, both with dark `#212529` text on the fill. The rarity is still spelled
-out in the row, so colour is never the only cue, and a collected row keeps its green name, check mark,
-and rarity accent. The two colours are custom properties at the top of `Pages/Items.razor.css`, and the
-rarity class on a row only sets the accent and the badge — it does not touch the column layout.
+Checklist rows are colour-coded by rarity: a 3px left edge and a filled badge carry the
+`--app-rarity-exotic` token (`#FF6337`) for Exotic and `--app-rarity-named` (`#FFAF10`) for Named,
+both with `--app-rarity-badge-text` on the fill. The rarity is still spelled out in the row, so
+colour is never the only cue, and a collected row keeps its green name, check mark, and rarity
+accent. The tokens live in `wwwroot/css/app.css`, and the rarity class on a row only sets the accent
+and the badge — it does not touch the column layout.
 
 **Hide collected** yields to a specific search. When the search holds at least four trimmed
 characters and the current filters match nothing with the filter on but at least one item with it off,
@@ -212,8 +213,28 @@ circuit cannot append response cookies once the response has started. A stored p
 to every page in that browser, and a missing or unreadable cookie falls back to the preference's
 default. Preferences never touch catalog, collection, or gear-mod data.
 
-The Preferences section has no controls until a preference is added; the page renders an empty
-state.
+### Appearance
+
+The theme is one preference with three values: **Light**, **Dark**, and **Follow system**. The
+settings page offers them as a select; a change applies immediately and is stored in the `d2it.theme`
+cookie. When no choice is stored, or the stored value is unknown, the app follows the operating
+system's color-scheme preference.
+
+A stored light or dark choice is rendered onto the `<html>` element during the server render, so the
+first frame already has the right theme. For **Follow system**, an inline script in `App.razor` sets
+the theme before the stylesheets paint, and `wwwroot/js/preferences.js` keeps it in step while the
+operating system preference changes. Switching updates `data-bs-theme` on the document element,
+which drives Bootstrap's palette, and never reloads the page.
+
+Every color is a semantic token defined in `wwwroot/css/app.css`. The tokens that Bootstrap already
+exposes map to its variables (`--bs-body-bg`, `--bs-border-color`, `--bs-tertiary-bg`, and so on), so
+both palettes follow `data-bs-theme`; only colors Bootstrap does not cover - surfaces, muted text,
+the sidebar, the rarity accents, and the collected state - are defined explicitly for each palette.
+Bootstrap keeps its light-theme colors for outline buttons and the range track in dark mode, so those
+are re-mapped to tokens as well: outline labels stay above the contrast floor and the gear-mod slider
+track stays visible on the dark cards.
+Component styles use `var(--app-*)` tokens and contain no literal colors, so a new page inherits both
+themes without its own switch.
 
 ## Configuration
 
@@ -277,9 +298,9 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `Division 2 Item Tracker/Layout/` | Layout and navigation. |
 | `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, enums and their vocabularies, sync state/result, and the gear-mod definitions, targets, copies, and state. |
 | `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext`, `DatabaseInitializer`, and EF Core migrations. |
-| `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes, the gear-mod service, and the per-browser preference store (`Preferences`, `PreferenceCookies`). |
+| `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes, the gear-mod service, and the per-browser preference store and theme applier (`Preferences`, `PreferenceCookies`, `ThemePreference`, `ThemeApplier`). |
 | `Division 2 Item Tracker/Services/ProtoTrack/` | Options, atlas locator, HTTP source, JSON parser. |
-| `Division 2 Item Tracker/wwwroot/` | Static assets: CSS, Bootstrap, icons, and the scripts for hover placement and preference cookies. |
+| `Division 2 Item Tracker/wwwroot/` | Static assets: the theme tokens in `css/app.css`, Bootstrap, icons, and the scripts for hover placement and preference cookies. |
 | `Division 2 Item Tracker/Tests/` | xUnit tests for the atlas locator, JSON parser, storage logic, and the gear-mod catalog and service. |
 
 The project name contains spaces, so the root namespace is `Division_2_Item_Tracker`. The test
@@ -334,13 +355,14 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.404, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 167 tests covering the atlas locator, JSON
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 177 tests covering the atlas locator, JSON
   parser classification, the page guard, sync upsert/deactivation/classification and source-id
   adoption, the checklist filters (including the search-triggered reveal of collected items) and
   group ordering, the hover-detail attribute splitting and wiki URL encoding, the dashboard summary
   and breakdown, collection timestamps, the migration baseline and backfill, the gear-mod catalog,
-  unit parse/suffix helpers, completion rule, service writes, and dashboard card, and the preference
-  cookie and store behavior (defaults, the request-to-circuit transfer, and saved values).
+  unit parse/suffix helpers, completion rule, service writes, and dashboard card, the preference
+  cookie and store behavior (defaults, the request-to-circuit transfer, and saved values), and the
+  theme choice parsing and system resolution.
 - `openspec validate --all` from the git repository root validates the baseline specs and any
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
