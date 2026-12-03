@@ -15,11 +15,12 @@ The application SHALL render its Blazor components with Interactive Server rende
 - **THEN** the components run interactively on the server
 
 ### Requirement: Navigation
-The navigation menu SHALL link to the home page, the checklist, and the gear-mod page.
+The navigation menu SHALL link to the home page, the checklist, the gear-mod page, and the settings
+page.
 
 #### Scenario: Navigate between pages
 - **WHEN** the user opens the navigation menu
-- **THEN** it offers links to the home page, the checklist, and the gear-mod page
+- **THEN** it offers links to the home page, the checklist, the gear-mod page, and the settings page
 
 ### Requirement: Unknown route
 The router SHALL render the not-found page for routes that match no component.
