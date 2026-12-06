@@ -1,13 +1,45 @@
 @page "/error"
 @layout MainLayout
 @inject IStringLocalizer<Error> Localizer
+@inject IHttpContextAccessor HttpContextAccessor
+@inject DatabaseLocation Database
+@inject IOptions<UpdateOptions> UpdateSettings
+@using Microsoft.AspNetCore.Diagnostics
+@using Microsoft.Extensions.Options
 
 <PageTitle>@Localizer["Title"]</PageTitle>
 
 <h1>@Localizer["Heading"]</h1>
 <p>@ErrorMessage()</p>
 
+@if (_report is not null)
+{
+    <p>
+        @Localizer["ReportHint"]
+        <a href="@_report.IssueUrl.AbsoluteUri" target="_blank" rel="noreferrer">@Localizer["ReportLink"]</a>
+    </p>
+    @if (_report.FilePath is not null)
+    {
+        <p class="form-text">@Localizer["ReportFile", _report.FilePath]</p>
+    }
+}
+
 @code {
+    private CrashReport? _report;
+
+    protected override void OnInitialized()
+    {
+        Exception? error = HttpContextAccessor.HttpContext?.Features.Get<IExceptionHandlerFeature>()?.Error;
+        if (error is not null)
+        {
+            _report = CrashReporter.Capture(
+                error,
+                "Request",
+                Path.GetDirectoryName(Database.DataSourcePath),
+                UpdateSettings.Value.Repository);
+        }
+    }
+
     private MarkupString ErrorMessage()
     {
         string checklist = Localizer["ChecklistLink"].Value;

@@ -24,4 +24,13 @@
   <data name="ChecklistLink" xml:space="preserve">
     <value>checklist</value>
   </data>
+  <data name="ReportHint" xml:space="preserve">
+    <value>A crash report was saved.</value>
+  </data>
+  <data name="ReportLink" xml:space="preserve">
+    <value>Report this on GitHub</value>
+  </data>
+  <data name="ReportFile" xml:space="preserve">
+    <value>Report file: {0}</value>
+  </data>
 </root>

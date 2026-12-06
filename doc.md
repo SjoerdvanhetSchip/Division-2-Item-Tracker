@@ -196,7 +196,7 @@ database.
 | `/items` | `Pages/Items.razor` | The checklist: search across name, talent, brand, slot, and drop location; rarity, category, and cascading slot/type filters; hide-collected toggle; grouped rows ordered by category and canonical slot/type. Each row is a responsive column layout (checkbox, rarity, name, type, brand or variant, talent, drop location, ProtoTrack link): one line with a column header above 1100px, two lines with the header below that, and stacked fields with inline labels below 700px. Long values truncate with an ellipsis and keep the full text in a tooltip. Also shows sync status and the refresh button. |
 | `/mods` | `Pages/GearMods.razor` | The gear-mod tracker: one section per group with collapsible headings, a compact header line per mod (wanted count at the right, collected/wanted counts, power percentage, complete marker), and up to three side-by-side copy editors, each with a slider and an editable value box, plus add and remove actions. Mods collapse too, and a **Sort copies by roll** button shows every mod's copies highest first. Every edit saves immediately. |
 | `/settings` | `Pages/Settings.razor` | Application information (version with the update status, catalog item count, last successful sync, and source address) and the per-browser preferences, including the **Light**, **Dark**, and **Follow system** theme choice. |
-| `/error` | `Pages/Error.razor` | Exception handler target. |
+| `/error` | `Pages/Error.razor` | Exception handler target: writes a crash report and offers a pre-filled GitHub issue link. |
 | `/not-found` | `Pages/NotFound.razor` | Router fallback. |
 
 Each row links to its ProtoTrack detail page.
@@ -303,7 +303,7 @@ unsupported, or unreadable cookie falls back to English. Adding a translation is
 | `Catalog:BaseAddress` | `https://prototrack.gg/` | Source origin. |
 | `Catalog:RefreshIntervalHours` | `24` | Age at which startup refreshes the catalog. |
 | `Catalog:Sources` | the three wiki pages | Pages to read. Empty falls back to the built-in list. |
-| `Updates:Repository` | `SjoerdvanhetSchip/Division-2-Item-Tracker` | GitHub repository checked for the latest release. |
+| `Updates:Repository` | `SjoerdvanhetSchip/Division-2-Item-Tracker` | GitHub repository checked for the latest release and used for crash report links. |
 | `Updates:Enabled` | `true` | Whether the update check runs. Disabled makes no request. |
 | `Updates:ApiBaseAddress` | `https://api.github.com/` | GitHub API origin. |
 
@@ -369,7 +369,7 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, enums and their vocabularies, sync state/result, and the gear-mod definitions, targets, copies, and state. |
 | `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext`, `DatabaseInitializer`, and EF Core migrations. |
 | `Division 2 Item Tracker/Resources/` | English resource files: `SharedResource.resx`, `Display.resx`, and the per-page files under `Pages/`. |
-| `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes, the gear-mod service, localization support (`SupportedCulture`, `CulturePreference`, `DisplayText`), the per-browser preference store and theme applier (`Preferences`, `PreferenceCookies`, `ThemePreference`, `ThemeApplier`), the GitHub update check (`UpdateChecker`, `UpdateOptions`, `ApplicationVersion`), and the hosting helpers (`ContentRootLocator`, `HostAddresses`, `BrowserLaunch`). |
+| `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes, the gear-mod service, localization support (`SupportedCulture`, `CulturePreference`, `DisplayText`), the per-browser preference store and theme applier (`Preferences`, `PreferenceCookies`, `ThemePreference`, `ThemeApplier`), the GitHub update check (`UpdateChecker`, `UpdateOptions`, `ApplicationVersion`), the crash reporting helpers (`CrashReporter`, `GitHubIssueLink`), and the hosting helpers (`ContentRootLocator`, `HostAddresses`, `BrowserLaunch`). |
 | `Division 2 Item Tracker/Services/ProtoTrack/` | Options, atlas locator, HTTP source, JSON parser. |
 | `Division 2 Item Tracker/wwwroot/` | Static assets: the theme tokens in `css/app.css`, Bootstrap, the application icon (`favicon.svg`, `favicon.png`, `apple-touch-icon.png`), and the scripts for hover placement and preference cookies. |
 | `Division 2 Item Tracker/Tests/` | xUnit tests for the atlas locator, JSON parser, storage logic, the gear-mod catalog and service, preferences, and localization. |
@@ -431,7 +431,7 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.404, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 280 tests covering the atlas locator, JSON
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 291 tests covering the atlas locator, JSON
   parser classification, the page guard, sync upsert/deactivation/classification and source-id
   adoption, the checklist filters (including the search-triggered reveal of collected items) and
   group ordering, the hover-detail attribute splitting and wiki URL encoding, the dashboard summary
@@ -442,8 +442,8 @@ These are deliberate gaps, not accidents. Ask before settling one.
   values), the view preference key sets, the theme choice parsing and system resolution, the
   supported-culture fallback, resource resolution, the culture cookie format, culture-aware date and
   number formatting, the database location, legacy adoption, content-root choice, address handling,
-  browser-launch decision, and the GitHub update check (release comparison, caching, and quiet
-  failure).
+  browser-launch decision, the GitHub update check (release comparison, caching, and quiet
+  failure), and the crash report (content, unique files, fallback folder, and issue-link encoding).
 - `openspec validate --all` from the git repository root validates the baseline specs and any
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch

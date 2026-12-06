@@ -102,6 +102,13 @@ If something does not work
 - The app mentions that the address is already in use:
   another copy is already running. Close the other black window first.
 
+- The app shows an error page or closes right away:
+  a crash report was saved as a "crash-....log" file in your data folder
+  (see "Your data" above). The error page has a "Report this on GitHub"
+  link that opens an issue with the details already filled in. You can
+  also attach the newest crash file to an issue at
+  https://github.com/SjoerdvanhetSchip/Division-2-Item-Tracker/issues
+
 - The checklist is empty:
   there may be no internet, or the source is temporarily down. Press
   "Refresh catalog" on the Items page once you are online.
