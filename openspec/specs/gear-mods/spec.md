@@ -315,13 +315,12 @@ save the slider and the box SHALL show the same roll.
 - **WHEN** an armor copy is stored at 17452
 - **THEN** its value box shows 17452 and the unit "armor"
 
-### Requirement: Collapsible groups and mods
+### Requirement: Mods collapse and expand
 
 Each group heading and each mod header SHALL carry a toggle button that collapses and expands it and
-reports whether it is expanded. Every group and mod SHALL start expanded, and the state SHALL NOT
-survive a reload. Collapsing a group SHALL hide its mod rows and keep its heading. Collapsing a mod
-SHALL hide its copy editors, its empty message, and its **Add collected copy** action, and SHALL keep
-its header line.
+reports whether it is expanded. Collapsing a group SHALL hide its mod rows and keep its heading.
+Collapsing a mod SHALL hide its copy editors, its empty message, and its **Add collected copy**
+action, and SHALL keep its header line.
 
 #### Scenario: Collapse a group
 
@@ -343,20 +342,37 @@ its header line.
 - **WHEN** the user collapses one mod, collapses its group, and expands the group again
 - **THEN** that mod is still collapsed and its siblings are expanded
 
-#### Scenario: Initial state
-
-- **WHEN** the user opens `/mods`
-- **THEN** every group and every mod is expanded
-
-#### Scenario: Reload resets
-
-- **WHEN** the user collapses a mod and reloads the page
-- **THEN** the mod is expanded again
-
 #### Scenario: Keyboard toggle
 
 - **WHEN** the user focuses a toggle with the keyboard and activates it
 - **THEN** the section collapses or expands and the toggle reports its new state
+
+### Requirement: Remembered collapse state
+
+Every group and mod SHALL start expanded when no state is stored. The collapsed state of each group
+and each mod SHALL be remembered per browser and restored on the next visit, so a reload keeps what
+the user collapsed. A remembered key that no longer exists in the catalog SHALL have no visible
+effect.
+
+#### Scenario: Initial state
+
+- **WHEN** the user opens `/mods` with no remembered state
+- **THEN** every group and every mod is expanded
+
+#### Scenario: Reload restores
+
+- **WHEN** the user collapses a mod and reloads the page
+- **THEN** the mod is still collapsed
+
+#### Scenario: Collapsed group is remembered
+
+- **WHEN** the user collapses a group and reloads the page
+- **THEN** the group is still collapsed and its mods are hidden
+
+#### Scenario: Retired mod key
+
+- **WHEN** a remembered collapsed key no longer exists in the catalog
+- **THEN** it has no visible effect and the remaining remembered state still applies
 
 ### Requirement: Copy sort order
 

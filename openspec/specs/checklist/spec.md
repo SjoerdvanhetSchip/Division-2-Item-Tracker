@@ -125,10 +125,26 @@ SHALL reset the filter to all types when the selected type no longer occurs in t
 
 ### Requirement: Hide collected
 When **Hide collected** is enabled, the page SHALL show only items without a collection timestamp.
+The page SHALL remember the user's choice per browser and restore it on the next load, defaulting to
+off when nothing is stored. The automatic reveal for a long search SHALL change the checkbox only for
+that search and SHALL NOT change the remembered choice.
 
 #### Scenario: Hide collected is on
 - **WHEN** the user enables **Hide collected**
 - **THEN** the page hides every item whose `CollectedUtc` is set
+
+#### Scenario: Choice survives a reload
+- **WHEN** the user enables **Hide collected** and reloads the checklist
+- **THEN** the checkbox is still enabled and collected items stay hidden
+
+#### Scenario: Manual change is remembered
+- **WHEN** the user unchecks **Hide collected** themselves
+- **THEN** a reload starts with the checkbox unchecked
+
+#### Scenario: Search reveal leaves the remembered choice
+- **WHEN** a long search automatically unchecks **Hide collected** and the user then clears the
+  search
+- **THEN** the checkbox returns to the remembered choice and a reload keeps that choice
 
 ### Requirement: Search reveals collected items
 When the trimmed search term has at least four characters, **Hide collected** is enabled, and the current filters match no items with the filter on but at least one with it off, the checklist SHALL disable **Hide collected** and show those matches. When the search then drops below four characters, it SHALL re-enable **Hide collected** if the checklist disabled it for that search. Only search input SHALL trigger either change, and a manual checkbox change SHALL end the automatic behavior.
