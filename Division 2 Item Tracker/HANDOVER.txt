@@ -1,0 +1,107 @@
+Division 2 Item Tracker
+=======================
+
+A small Windows program that keeps a checklist of the exotic and named items
+you have collected in The Division 2, and tracks the rolls of your gear mods.
+
+What you need
+-------------
+Windows 10 or 11 (64-bit). Nothing else: you do NOT need to install .NET or
+any other program.
+
+
+Step 1 - Unzip
+--------------
+1. Right-click the downloaded .zip file and choose "Extract All...".
+2. Choose a normal folder, for example Documents or Desktop.
+   Do not use "Program Files": Windows would ask for administrator
+   permission there, and this app does not need it.
+3. You now have a folder containing "Division 2 Item Tracker.exe".
+
+
+Step 2 - Start
+--------------
+1. Open the folder and double-click "Division 2 Item Tracker.exe".
+2. A black window opens. Leave it open while you use the app - it is the
+   program running.
+3. Your browser opens the app at  http://localhost:5034  by itself.
+   If it does not, open your browser and type that address.
+
+
+The Windows warning
+-------------------
+The first time, Windows may show a blue box: "Windows protected your PC".
+
+That happens because the program is new and not signed by a large company.
+It is not a virus warning.
+
+   Click "More info", then "Run anyway".
+
+If Windows asks for administrator permission, you unzipped the app in a
+protected folder. Click No, move the folder to Documents, and start again.
+This app never needs administrator rights.
+
+
+Using it
+--------
+- Home shows how much you have collected.
+- Items is the checklist: tick what you already own.
+- Mods tracks how many copies of a gear mod you want and the roll of each.
+- Settings has the theme, the language, and the version. When a newer
+  version exists, it says so there.
+
+
+Stopping it
+-----------
+Close the black window (or press Ctrl+C in it). The browser page stops
+working after that.
+
+
+Your data
+---------
+Your checklist is stored in this file:
+
+   %LOCALAPPDATA%\Division2ItemTracker\itemtracker.db
+
+Paste that line into the address bar of File Explorer to open the folder.
+
+- Backup: copy that file somewhere safe.
+- Reset: delete that file and you start with an empty checklist.
+- Updating or moving the app folder does NOT touch this file.
+
+
+The first start
+---------------
+The first start downloads the item list from the internet, so it needs a
+connection. Without one the app still opens, but the checklist stays empty
+until you press "Refresh catalog" with a connection.
+
+
+Updating
+--------
+Settings shows "Update available: X.X.X" when a newer version exists.
+
+1. Download the new .zip from
+   https://github.com/SjoerdvanhetSchip/Division-2-Item-Tracker/releases
+2. Unzip it anywhere (you can delete the old folder afterwards).
+3. Run the new "Division 2 Item Tracker.exe".
+
+Your checklist is kept, because it lives outside the app folder.
+
+
+If something does not work
+--------------------------
+- Nothing happens when you double-click the exe:
+  your antivirus may have blocked it. The program is unsigned, so some
+  scanners are suspicious. Allow it in your antivirus, or ask the person
+  who sent it to you.
+
+- The browser says "This site can't be reached":
+  the black window is closed. Start the app again and leave the window open.
+
+- The app mentions that the address is already in use:
+  another copy is already running. Close the other black window first.
+
+- The checklist is empty:
+  there may be no internet, or the source is temporarily down. Press
+  "Refresh catalog" on the Items page once you are online.
