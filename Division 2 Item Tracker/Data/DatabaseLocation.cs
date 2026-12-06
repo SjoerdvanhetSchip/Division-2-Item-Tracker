@@ -3,7 +3,26 @@ using Microsoft.Data.Sqlite;
 namespace Division_2_Item_Tracker.Data;
 
 /// <summary>Where the SQLite database lives: its connection string, its file path, and whether the per-user default applies.</summary>
-public sealed record DatabaseLocation(string ConnectionString, string DataSourcePath, bool UsesPerUserDefault);
+public sealed record DatabaseLocation(string ConnectionString, string DataSourcePath, bool UsesPerUserDefault)
+{
+    /// <summary>
+    /// Creates the per-user data folder when it is missing, since SQLite creates a database file but
+    /// never its folder. An explicitly configured location is left alone: the user chose that path.
+    /// </summary>
+    public void EnsureDirectoryExists()
+    {
+        if (!UsesPerUserDefault)
+        {
+            return;
+        }
+
+        string? directory = Path.GetDirectoryName(DataSourcePath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+    }
+}
 
 /// <summary>
 /// Resolves the database location. An explicit connection string wins, a relative data source is

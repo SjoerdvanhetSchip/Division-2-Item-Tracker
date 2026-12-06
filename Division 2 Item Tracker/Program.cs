@@ -19,6 +19,7 @@ DatabaseLocation database = DatabaseLocator.Resolve(
     builder.Configuration.GetConnectionString("ItemTracker"),
     builder.Environment.ContentRootPath,
     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+database.EnsureDirectoryExists();
 await LegacyDatabaseAdoption.AdoptAsync(database, builder.Environment.ContentRootPath);
 
 builder.Services.AddRazorComponents()

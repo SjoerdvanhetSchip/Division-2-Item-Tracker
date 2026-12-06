@@ -73,4 +73,81 @@ public sealed class DatabaseLocationTests
         Assert.DoesNotContain(ContentRoot, location.DataSourcePath);
         Assert.False(location.UsesPerUserDefault);
     }
+
+    [Fact]
+    public void EnsureDirectoryExists_PerUserDefault_CreatesTheMissingFolder()
+    {
+        string root = NewTempRoot();
+        try
+        {
+            DatabaseLocation location = DatabaseLocator.Resolve(
+                null, Path.Combine(root, "content"), Path.Combine(root, "local"));
+            string directory = Path.GetDirectoryName(location.DataSourcePath)!;
+            Assert.False(Directory.Exists(directory));
+
+            location.EnsureDirectoryExists();
+
+            Assert.True(Directory.Exists(directory));
+            using Microsoft.Data.Sqlite.SqliteConnection connection = new(location.ConnectionString);
+            connection.Open();
+        }
+        finally
+        {
+            DeleteTempRoot(root);
+        }
+    }
+
+    [Fact]
+    public void EnsureDirectoryExists_ExistingFolder_KeepsItsFiles()
+    {
+        string root = NewTempRoot();
+        try
+        {
+            DatabaseLocation location = DatabaseLocator.Resolve(
+                null, Path.Combine(root, "content"), Path.Combine(root, "local"));
+            string directory = Path.GetDirectoryName(location.DataSourcePath)!;
+            Directory.CreateDirectory(directory);
+            string marker = Path.Combine(directory, "keep-me.txt");
+            File.WriteAllText(marker, "existing");
+
+            location.EnsureDirectoryExists();
+
+            Assert.True(File.Exists(marker));
+        }
+        finally
+        {
+            DeleteTempRoot(root);
+        }
+    }
+
+    [Fact]
+    public void EnsureDirectoryExists_ExplicitLocation_DoesNotCreateAnything()
+    {
+        string root = NewTempRoot();
+        try
+        {
+            string target = Path.Combine(root, "chosen", "other.db");
+            DatabaseLocation location = DatabaseLocator.Resolve($"Data Source={target}", root, null);
+
+            location.EnsureDirectoryExists();
+
+            Assert.False(Directory.Exists(Path.Combine(root, "chosen")));
+        }
+        finally
+        {
+            DeleteTempRoot(root);
+        }
+    }
+
+    private static string NewTempRoot() =>
+        Path.Combine(Path.GetTempPath(), $"itemtracker-location-{Guid.NewGuid():N}");
+
+    private static void DeleteTempRoot(string root)
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        if (Directory.Exists(root))
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 }
