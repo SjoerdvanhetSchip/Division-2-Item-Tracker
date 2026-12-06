@@ -1,5 +1,6 @@
 @page "/mods"
 @inject GearModService Mods
+@inject Preferences PreferenceStore
 @inject IStringLocalizer<GearMods> Localizer
 @using System.Globalization
 
@@ -45,7 +46,7 @@ else
             <h2>
                 <button type="button" class="mod-toggle"
                         aria-expanded="@(isGroupExpanded ? "true" : "false")"
-                        @onclick="() => ToggleGroup(group.Key)">
+                        @onclick="() => ToggleGroupAsync(group.Key)">
                     <span class="mod-toggle-mark" aria-hidden="true">@(isGroupExpanded ? "▾" : "▸")</span>
                     @DisplayText.GearModGroup(group.Key)
                 </button>
@@ -62,7 +63,7 @@ else
                         <div class="mod-summary">
                             <button type="button" class="mod-toggle mod-name"
                                     aria-expanded="@(isModExpanded ? "true" : "false")"
-                                    @onclick="() => ToggleMod(mod.Key)">
+                                    @onclick="() => ToggleModAsync(mod.Key)">
                                 <span class="mod-toggle-mark" aria-hidden="true">@(isModExpanded ? "▾" : "▸")</span>
                                 @displayName
                             </button>
@@ -161,16 +162,34 @@ else
     protected override async Task OnInitializedAsync()
     {
         _mods = await Mods.GetModsAsync(CancellationToken.None);
+
+        foreach (string key in ViewPreferences.ParseKeys(
+                     PreferenceStore.Get(ViewPreferences.CollapsedGroupsCookieName, string.Empty)))
+        {
+            if (Enum.TryParse(key, out GearModGroup group))
+            {
+                _collapsedGroups.Add(group);
+            }
+        }
+
+        _collapsedMods.UnionWith(ViewPreferences.ParseKeys(
+            PreferenceStore.Get(ViewPreferences.CollapsedModsCookieName, string.Empty)));
     }
 
-    private void ToggleGroup(GearModGroup group)
+    private async Task ToggleGroupAsync(GearModGroup group)
     {
         ToggleCollapsed(_collapsedGroups, group);
+        await PreferenceStore.SetAsync(
+            ViewPreferences.CollapsedGroupsCookieName,
+            ViewPreferences.FormatKeys(_collapsedGroups.Select(collapsed => collapsed.ToString())));
     }
 
-    private void ToggleMod(string modKey)
+    private async Task ToggleModAsync(string modKey)
     {
         ToggleCollapsed(_collapsedMods, modKey);
+        await PreferenceStore.SetAsync(
+            ViewPreferences.CollapsedModsCookieName,
+            ViewPreferences.FormatKeys(_collapsedMods));
     }
 
     private void SortCopiesByRoll()

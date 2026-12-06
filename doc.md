@@ -128,7 +128,8 @@ collected copy** action sits at the end of the same row. A typed value is saved 
 focus or Enter is pressed, clamped and rounded exactly like a slider drag, and an unreadable entry
 restores the stored roll. Every edit saves immediately; a failed save shows an error naming the mod and
 reloads the stored state. Group headings and mod headers collapse and expand through a toggle button;
-everything starts expanded and the state resets on reload. A **Sort copies by roll** button orders every
+everything starts expanded when nothing is stored, and the collapsed groups and mods are remembered
+per browser across reloads. A **Sort copies by roll** button orders every
 mod's copy editors by roll, highest on the left, without changing the stored order, rolls, or counts;
 the page starts unsorted and a reload restores the collected order. The copy editors stack into one
 column below 700px.
@@ -189,7 +190,9 @@ and the badge — it does not touch the column layout.
 characters and the current filters match nothing with the filter on but at least one item with it off,
 the checklist unchecks the filter and shows the matches. When the search drops below four characters,
 including when it is cleared, the checklist checks the filter again. It restores only its own
-automatic change, so a filter the user unchecked stays off.
+automatic change, so a filter the user unchecked stays off. The checkbox choice is remembered per
+browser and restored on the next visit; the automatic search reveal changes only the current page
+and never the remembered choice.
 
 Hovering over or focusing a checklist row reveals a stats panel with the stored attributes, one
 entry each, plus the talent name and description while the layout is wider than 700px. Below that
@@ -213,7 +216,10 @@ them during the initial render and hands them to the interactive circuit through
 `PersistentComponentState`; a change is written through `wwwroot/js/preferences.js`, because the
 circuit cannot append response cookies once the response has started. A stored preference applies
 to every page in that browser, and a missing or unreadable cookie falls back to the preference's
-default. Preferences never touch catalog, collection, or gear-mod data.
+default. Preferences never touch catalog, collection, or gear-mod data. Besides the theme and
+language, the checklist's **Hide collected** choice and the mods page's collapsed groups and mods are
+remembered this way, in `d2it.items.hideCollected`, `d2it.mods.collapsedGroups`, and
+`d2it.mods.collapsedMods`.
 
 ### Appearance
 
@@ -383,15 +389,16 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.404, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 196 tests covering the atlas locator, JSON
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 214 tests covering the atlas locator, JSON
   parser classification, the page guard, sync upsert/deactivation/classification and source-id
   adoption, the checklist filters (including the search-triggered reveal of collected items) and
   group ordering, the hover-detail attribute splitting and wiki URL encoding, the dashboard summary
   and breakdown, collection timestamps, the migration baseline and backfill, the gear-mod catalog,
   unit parse/suffix helpers, completion rule, service writes, and dashboard card, the preference
-  cookie and store behavior (defaults, the request-to-circuit transfer, and saved values), the theme
-  choice parsing and system resolution, the supported-culture fallback, resource resolution, the
-  culture cookie format, and culture-aware date and number formatting.
+  cookie and store behavior (defaults, the request-to-circuit transfer, and saved values), the view
+  preference key sets, the theme choice parsing and system resolution, the supported-culture
+  fallback, resource resolution, the culture cookie format, and culture-aware date and number
+  formatting.
 - `openspec validate --all` from the git repository root validates the baseline specs and any
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch

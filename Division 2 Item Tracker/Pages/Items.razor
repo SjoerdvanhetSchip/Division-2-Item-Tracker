@@ -2,6 +2,7 @@
 @inject ItemCatalogService Catalog
 @inject CatalogSyncRunner SyncRunner
 @inject TimeProvider Clock
+@inject Preferences PreferenceStore
 @inject IJSRuntime JS
 @inject IStringLocalizer<Items> Localizer
 @implements IAsyncDisposable
@@ -260,6 +261,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        _hideCollected = ViewPreferences.ParseFlag(
+            PreferenceStore.Get(ViewPreferences.HideCollectedCookieName, "false"));
         _syncState = await Catalog.GetSyncStateAsync(_cancellation.Token);
         await EnsureFreshAsync();
         await ReloadItemsAsync();
@@ -339,10 +342,13 @@ else
         }
     }
 
-    private void OnHideCollectedChanged(ChangeEventArgs args)
+    private async Task OnHideCollectedChanged(ChangeEventArgs args)
     {
         _hideCollected = args.Value is true;
         _hideCollectedClearedForSearch = false;
+        await PreferenceStore.SetAsync(
+            ViewPreferences.HideCollectedCookieName,
+            ViewPreferences.FormatFlag(_hideCollected));
     }
 
     private async Task ToggleCollectedAsync(Item item, ChangeEventArgs args)
