@@ -323,7 +323,7 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `Division 2 Item Tracker/Resources/` | English resource files: `SharedResource.resx`, `Display.resx`, and the per-page files under `Pages/`. |
 | `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes, the gear-mod service, localization support (`SupportedCulture`, `CulturePreference`, `DisplayText`), and the per-browser preference store and theme applier (`Preferences`, `PreferenceCookies`, `ThemePreference`, `ThemeApplier`). |
 | `Division 2 Item Tracker/Services/ProtoTrack/` | Options, atlas locator, HTTP source, JSON parser. |
-| `Division 2 Item Tracker/wwwroot/` | Static assets: the theme tokens in `css/app.css`, Bootstrap, icons, and the scripts for hover placement and preference cookies. |
+| `Division 2 Item Tracker/wwwroot/` | Static assets: the theme tokens in `css/app.css`, Bootstrap, the application icon (`favicon.svg`, `favicon.png`, `apple-touch-icon.png`), and the scripts for hover placement and preference cookies. |
 | `Division 2 Item Tracker/Tests/` | xUnit tests for the atlas locator, JSON parser, storage logic, the gear-mod catalog and service, preferences, and localization. |
 
 The project name contains spaces, so the root namespace is `Division_2_Item_Tracker`. The assembly

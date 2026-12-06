@@ -62,7 +62,7 @@ databases created before them.
 | `Division 2 Item Tracker/Services/` | Sync, refresh runner, startup sync, catalog reads/writes, the gear-mod service, and localization support (`SupportedCulture`, `CulturePreference`, `DisplayText`). |
 | `Division 2 Item Tracker/Services/ProtoTrack/` | Catalog options, atlas locator, HTTP source, JSON parser. |
 | `Division 2 Item Tracker/Tests/` | The xUnit test project, inside the web project folder. |
-| `Division 2 Item Tracker/wwwroot/` | Static assets: CSS, Bootstrap, icons, and the hover placement script. |
+| `Division 2 Item Tracker/wwwroot/` | Static assets: CSS, Bootstrap, the application icon (`favicon.svg`, `favicon.png`, `apple-touch-icon.png`), and the hover placement script. |
 | `.idea/`, `bin/`, `obj/` (project and tests) | Local IDE settings and build output — not source. `.idea/` is gitignored. |
 
 The project name contains spaces, so the root namespace is `Division_2_Item_Tracker`;

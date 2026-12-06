@@ -24,8 +24,9 @@ present but unreferenced. Both are the framework template's stock images. The cs
 ### Checklist mark on a shield, no text
 
 A rounded shield carries the Division-2 association, and two ticked rows inside it carry the
-checklist function. No letters, because two-letter marks are unreadable at tab size and no language
-is preferred.
+checklist function. The black field, white circular badge, and orange accent (`#fd6a0c`) are drawn
+from the Division wiki's SHD mark, so the icon reads as both Division and checklist. No letters,
+because two-letter marks are unreadable at tab size and no language is preferred.
 
 ### Author one SVG source, then rasterise the fallbacks
 
