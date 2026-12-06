@@ -9,6 +9,8 @@
         <!-- The folder name has spaces, so the resource files use this root namespace instead of the
              assembly name. Properties/AssemblyInfo.cs tells IStringLocalizer<T> about it. -->
         <RootNamespace>Division_2_Item_Tracker</RootNamespace>
+        <!-- The application icon embedded in the executable, so Explorer and the taskbar show it. -->
+        <ApplicationIcon>app.ico</ApplicationIcon>
     </PropertyGroup>
 
     <ItemGroup>

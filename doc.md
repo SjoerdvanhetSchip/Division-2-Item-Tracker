@@ -359,6 +359,7 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `Division 2 Item Tracker.slnx` | The solution (XML format). |
 | `Division 2 Item Tracker/` | The web application. |
 | `Division 2 Item Tracker/Program.cs` | Host bootstrap and service registration. |
+| `Division 2 Item Tracker/app.ico` | The multi-resolution Windows icon embedded in the executable. |
 | `.github/workflows/release.yml` | The tag-triggered release workflow: version check, build, tests, win-x64 package, GitHub release. |
 | `Division 2 Item Tracker/Properties/PublishProfiles/win-x64.pubxml` | The self-contained, single-file Windows publish profile. |
 | `Division 2 Item Tracker/App.razor`, `Routes.razor` | HTML document and router. |
