@@ -117,6 +117,14 @@ developer does not get two tabs; a service or CI run has no interactive session 
 The decision (should open, which URL) is a pure helper with tests; the actual process launch is
 guarded and logs a warning instead of failing startup if the shell rejects it.
 
+### Language hand-over hint
+
+The settings page shows a short line under the language selector: a full set of texts, for example as
+an Excel file, can be delivered so another language can be added. It is a static localized string,
+not an upload or a workflow: the app accepts no files, and a translation is still added as a resource
+file plus a `SupportedCulture` entry. The hint lives in the settings resources like every other chrome
+string, so it is translated with the rest of the page.
+
 ### Publish profile
 
 `Properties/PublishProfiles/win-x64.pubxml` selects Release, `win-x64`, self-contained, single file,

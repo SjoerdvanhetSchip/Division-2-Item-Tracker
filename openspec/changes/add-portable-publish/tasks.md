@@ -51,15 +51,22 @@
 - [ ] 3.4 Move the published folder to a second location and verify it still starts and keeps the
       same collection state.
 
-## 4. Integration check
+## 4. Language hand-over hint
 
-- [ ] 4.1 Run `dotnet build "Division 2 Item Tracker.slnx"` (0 warnings) and
+- [ ] 4.1 Add the localized hint under the language selector on the settings page explaining that a
+      full set of texts, for example as an Excel file, can be delivered so another language can be
+      added, with its resource entry; verify the settings page renders the hint and that no file
+      upload or intake is introduced.
+
+## 5. Integration check
+
+- [ ] 5.1 Run `dotnet build "Division 2 Item Tracker.slnx"` (0 warnings) and
       `dotnet test "Division 2 Item Tracker.slnx"` (all tests passing), then walk the Home, Items,
       Mods, and Settings pages from source and confirm collection state, gear-mod copies, the theme,
       and the language choice are unchanged.
-- [ ] 4.2 With a legacy database in the app folder and no per-user database, start once and confirm
+- [ ] 5.2 With a legacy database in the app folder and no per-user database, start once and confirm
       the collection state appears and the legacy file is still present as a backup.
-- [ ] 4.3 Run `openspec validate --all` and confirm this change and every spec pass.
+- [ ] 5.3 Run `openspec validate --all` and confirm this change and every spec pass.
 
 ## Workflow follow-up
 

@@ -26,6 +26,8 @@ location.
 - Keep SQLite and EF Core server-side and per user. Browser storage is rejected in this change: the
   catalog is fetched server-side (no CORS headers) and collection state is the database's job. If a
   hosted website needs shared or per-account state later, that is its own change.
+- Add a localized hint under the language selector on the settings page: a reader can deliver a full
+  set of texts (for example as an Excel file) so another language can be added.
 - Update `README.md` with the publish and hand-over steps, and `doc.md` / `AGENTS.md` with the data
   path, configuration keys, and packaged startup behavior.
 
@@ -52,5 +54,6 @@ None. The published package is still the same application host.
   launch settings added.
 - `Division 2 Item Tracker/Division 2 Item Tracker.csproj` and a new `Properties/PublishProfiles/`
   profile.
+- `Division 2 Item Tracker/Pages/Settings.razor` and the settings resources for the language hint.
 - Tests for path resolution, legacy adoption, and the browser-launch decision.
-- `README.md`, `doc.md`, `AGENTS.md`, and the `app-host` spec.
+- `README.md`, `doc.md`, `AGENTS.md`, the `app-host` spec, and the `localization` spec.
