@@ -14,10 +14,13 @@ public static class GearModUnitVocabulary
     /// <summary>Returns the number of decimals a unit displays and stores.</summary>
     public static int Decimals(GearModUnit value) => value == GearModUnit.Armor ? 0 : 1;
 
-    /// <summary>Returns the roll with its unit, for example <c>6.0%</c> or <c>17,452 armor</c>.</summary>
+    /// <summary>
+    /// Returns the roll with its unit for display, for example <c>6.0%</c> or <c>17,452 armor</c>
+    /// in English. Stored values stay invariant; only this display string follows the active culture.
+    /// </summary>
     public static string Format(double value, GearModUnit unit) => unit == GearModUnit.Armor
-        ? $"{value.ToString("N0", CultureInfo.InvariantCulture)} armor"
-        : $"{value.ToString("F1", CultureInfo.InvariantCulture)}%";
+        ? $"{value.ToString("N0", CultureInfo.CurrentCulture)} armor"
+        : $"{value.ToString("F1", CultureInfo.CurrentCulture)}%";
 
     /// <summary>Rounds a roll to the precision the unit stores.</summary>
     public static double Round(double value, GearModUnit unit) =>

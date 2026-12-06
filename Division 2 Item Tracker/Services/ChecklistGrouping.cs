@@ -28,7 +28,7 @@ public static class ChecklistGrouping
             .ThenBy(group => group.Key.SlotText, StringComparer.OrdinalIgnoreCase)
             .ThenBy(group => group.Key.SlotText, StringComparer.Ordinal)
             .Select(group => new ChecklistGroup(
-                $"{ItemCategoryVocabulary.Label(group.Key.Category)} · {group.Key.DisplayText}",
+                $"{DisplayText.Category(group.Key.Category)} · {group.Key.TypeLabel}",
                 group.Items))
             .ToList();
     }
@@ -61,11 +61,11 @@ public static class ChecklistGrouping
             _ => int.MaxValue
         };
 
-        public string DisplayText => Category switch
+        public string TypeLabel => Category switch
         {
-            ItemCategory.Gear when GearSlot is { } gearSlot => GearSlotVocabulary.Label(gearSlot),
-            ItemCategory.Weapon when WeaponType is { } weaponType => WeaponTypeVocabulary.Label(weaponType),
-            _ => SlotText.Length == 0 ? "Other" : SlotText
+            ItemCategory.Gear when GearSlot is { } gearSlot => DisplayText.GearSlot(gearSlot),
+            ItemCategory.Weapon when WeaponType is { } weaponType => DisplayText.WeaponType(weaponType),
+            _ => SlotText.Length == 0 ? DisplayText.Category(ItemCategory.Other) : SlotText
         };
     }
 }

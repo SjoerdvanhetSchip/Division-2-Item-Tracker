@@ -40,15 +40,19 @@ public static class DashboardSummary
 
         var cards = new List<SummaryCard>
         {
-            BuildCard("Exotics", exotics, BuildGroups(exotics, includeGear: true, includeWeapons: true)),
-            BuildCard("Named", named, BuildGroups(named, includeGear: true, includeWeapons: true)),
-            BuildCard("Weapons", weapons, BuildGroups(weapons, includeGear: false, includeWeapons: true)),
-            BuildCard("Gear", gear, BuildGroups(gear, includeGear: true, includeWeapons: false))
+            BuildCard(DisplayText.Card("Exotics", "Exotics"), exotics,
+                BuildGroups(exotics, includeGear: true, includeWeapons: true)),
+            BuildCard(DisplayText.Card("Named", "Named"), named,
+                BuildGroups(named, includeGear: true, includeWeapons: true)),
+            BuildCard(DisplayText.Card("Weapons", "Weapons"), weapons,
+                BuildGroups(weapons, includeGear: false, includeWeapons: true)),
+            BuildCard(DisplayText.Card("Gear", "Gear"), gear,
+                BuildGroups(gear, includeGear: true, includeWeapons: false))
         };
 
         if (others.Count > 0)
         {
-            cards.Add(BuildCard("Other", others, []));
+            cards.Add(BuildCard(DisplayText.Card("Other", "Other"), others, []));
         }
 
         return cards;
@@ -68,7 +72,13 @@ public static class DashboardSummary
             ? 0
             : (int)Math.Round(100 * all.Average(mod => mod.Completion));
 
-        return new SummaryCard("Gear mods", complete, all.Count, percentage, [], "average power");
+        return new SummaryCard(
+            DisplayText.Card("GearMods", "Gear mods"),
+            complete,
+            all.Count,
+            percentage,
+            [],
+            DisplayText.Detail("AveragePower", "average power"));
     }
 
     private static SummaryCard BuildCard(
@@ -78,7 +88,8 @@ public static class DashboardSummary
     {
         var collected = items.Count(item => item.CollectedUtc.HasValue);
         var percentage = items.Count == 0 ? 0 : (int)Math.Round(100.0 * collected / items.Count);
-        return new SummaryCard(label, collected, items.Count, percentage, groups);
+        return new SummaryCard(
+            label, collected, items.Count, percentage, groups, DisplayText.Detail("Collected", "collected"));
     }
 
     private static IReadOnlyList<SummaryTypeGroup> BuildGroups(
@@ -94,7 +105,7 @@ public static class DashboardSummary
             if (gearTypes.Count > 0)
             {
                 groups.Add(new SummaryTypeGroup(
-                    ItemCategoryVocabulary.Label(ItemCategory.Gear),
+                    DisplayText.Category(ItemCategory.Gear),
                     gearTypes));
             }
         }
@@ -105,7 +116,7 @@ public static class DashboardSummary
             if (weaponTypes.Count > 0)
             {
                 groups.Add(new SummaryTypeGroup(
-                    ItemCategoryVocabulary.Label(ItemCategory.Weapon),
+                    DisplayText.Category(ItemCategory.Weapon),
                     weaponTypes));
             }
         }
@@ -122,7 +133,7 @@ public static class DashboardSummary
 
         return GearSlotVocabulary.All
             .Where(entry => bySlot.ContainsKey(entry.Value))
-            .Select(entry => BuildType(entry.Label, bySlot[entry.Value]))
+            .Select(entry => BuildType(DisplayText.GearSlot(entry.Value), bySlot[entry.Value]))
             .ToList();
     }
 
@@ -135,7 +146,7 @@ public static class DashboardSummary
 
         return WeaponTypeVocabulary.All
             .Where(entry => byType.ContainsKey(entry.Value))
-            .Select(entry => BuildType(entry.Label, byType[entry.Value]))
+            .Select(entry => BuildType(DisplayText.WeaponType(entry.Value), byType[entry.Value]))
             .ToList();
     }
 

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Gear mods</value>
+  </data>
+  <data name="Lead" xml:space="preserve">
+    <value>Track how many copies of each gear mod you want and how close every collected roll is to its maximum.</value>
+  </data>
+  <data name="Problem" xml:space="preserve">
+    <value>Gear mod problem.</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Loading the gear mods…</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>The gear-mod catalog is empty.</value>
+  </data>
+  <data name="SortByRoll" xml:space="preserve">
+    <value>Sort copies by roll</value>
+  </data>
+  <data name="SortByRollTitle" xml:space="preserve">
+    <value>Show the highest roll on the left</value>
+  </data>
+  <data name="Complete" xml:space="preserve">
+    <value>Complete</value>
+  </data>
+  <data name="Want" xml:space="preserve">
+    <value>Want</value>
+  </data>
+  <data name="WantedCountLabel" xml:space="preserve">
+    <value>{0} wanted count</value>
+  </data>
+  <data name="CopyRoll" xml:space="preserve">
+    <value>{0} copy {1} roll</value>
+  </data>
+  <data name="CopyRollValue" xml:space="preserve">
+    <value>{0} copy {1} roll value</value>
+  </data>
+  <data name="RemoveCopy" xml:space="preserve">
+    <value>Remove {0} copy {1}</value>
+  </data>
+  <data name="AddCopy" xml:space="preserve">
+    <value>Add collected copy</value>
+  </data>
+  <data name="AddCopyTitle" xml:space="preserve">
+    <value>Adds a copy at the minimum roll</value>
+  </data>
+  <data name="NoCopies" xml:space="preserve">
+    <value>No copies collected yet.</value>
+  </data>
+  <data name="CouldNotSave" xml:space="preserve">
+    <value>Could not save “{0}”: {1}</value>
+  </data>
+</root>

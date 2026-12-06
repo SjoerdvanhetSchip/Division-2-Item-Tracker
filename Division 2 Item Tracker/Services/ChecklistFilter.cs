@@ -63,11 +63,11 @@ public static class ChecklistFilter
                 .OfType<GearSlot>()
                 .ToHashSet();
 
-            foreach (var (value, label) in GearSlotVocabulary.All)
+            foreach (var (value, _) in GearSlotVocabulary.All)
             {
                 if (occurring.Contains(value))
                 {
-                    options.Add(new ItemTypeOption(ItemCategory.Gear, label, value, null));
+                    options.Add(new ItemTypeOption(ItemCategory.Gear, DisplayText.GearSlot(value), value, null));
                 }
             }
         }
@@ -80,11 +80,11 @@ public static class ChecklistFilter
                 .OfType<WeaponType>()
                 .ToHashSet();
 
-            foreach (var (value, label) in WeaponTypeVocabulary.All)
+            foreach (var (value, _) in WeaponTypeVocabulary.All)
             {
                 if (occurring.Contains(value))
                 {
-                    options.Add(new ItemTypeOption(ItemCategory.Weapon, label, null, value));
+                    options.Add(new ItemTypeOption(ItemCategory.Weapon, DisplayText.WeaponType(value), null, value));
                 }
             }
         }

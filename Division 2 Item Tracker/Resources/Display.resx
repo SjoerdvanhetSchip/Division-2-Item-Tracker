@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Rarity_Exotic" xml:space="preserve">
+    <value>Exotic</value>
+  </data>
+  <data name="Rarity_Named" xml:space="preserve">
+    <value>Named</value>
+  </data>
+  <data name="Category_Gear" xml:space="preserve">
+    <value>Gear</value>
+  </data>
+  <data name="Category_Weapon" xml:space="preserve">
+    <value>Weapons</value>
+  </data>
+  <data name="Category_Other" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="GearSlot_Mask" xml:space="preserve">
+    <value>Mask</value>
+  </data>
+  <data name="GearSlot_Backpack" xml:space="preserve">
+    <value>Backpack</value>
+  </data>
+  <data name="GearSlot_Chest" xml:space="preserve">
+    <value>Chest</value>
+  </data>
+  <data name="GearSlot_Gloves" xml:space="preserve">
+    <value>Gloves</value>
+  </data>
+  <data name="GearSlot_Holster" xml:space="preserve">
+    <value>Holster</value>
+  </data>
+  <data name="GearSlot_Kneepads" xml:space="preserve">
+    <value>Kneepads</value>
+  </data>
+  <data name="WeaponType_LightMachineGun" xml:space="preserve">
+    <value>LMG</value>
+  </data>
+  <data name="WeaponType_AssaultRifle" xml:space="preserve">
+    <value>Assault Rifle</value>
+  </data>
+  <data name="WeaponType_SubmachineGun" xml:space="preserve">
+    <value>SMG</value>
+  </data>
+  <data name="WeaponType_Shotgun" xml:space="preserve">
+    <value>Shotgun</value>
+  </data>
+  <data name="WeaponType_MarksmanRifle" xml:space="preserve">
+    <value>Marksman Rifle</value>
+  </data>
+  <data name="WeaponType_Rifle" xml:space="preserve">
+    <value>Rifle</value>
+  </data>
+  <data name="WeaponType_Pistol" xml:space="preserve">
+    <value>Pistol</value>
+  </data>
+  <data name="GearModGroup_Offensive" xml:space="preserve">
+    <value>Offensive</value>
+  </data>
+  <data name="GearModGroup_Defensive" xml:space="preserve">
+    <value>Defensive</value>
+  </data>
+  <data name="GearModGroup_Utility" xml:space="preserve">
+    <value>Utility</value>
+  </data>
+  <data name="GearMod_critical-hit-chance" xml:space="preserve">
+    <value>Critical Hit Chance</value>
+  </data>
+  <data name="GearMod_critical-hit-damage" xml:space="preserve">
+    <value>Critical Hit Damage</value>
+  </data>
+  <data name="GearMod_headshot-damage" xml:space="preserve">
+    <value>Headshot Damage</value>
+  </data>
+  <data name="GearMod_armor-on-kill" xml:space="preserve">
+    <value>Armor On Kill</value>
+  </data>
+  <data name="GearMod_bleed-resistance" xml:space="preserve">
+    <value>Bleed Resistance</value>
+  </data>
+  <data name="GearMod_blind-deaf-resistance" xml:space="preserve">
+    <value>Blind/Deaf Resistance</value>
+  </data>
+  <data name="GearMod_burn-resistance" xml:space="preserve">
+    <value>Burn Resistance</value>
+  </data>
+  <data name="GearMod_disorient-resistance" xml:space="preserve">
+    <value>Disorient Resistance</value>
+  </data>
+  <data name="GearMod_disrupt-resistance" xml:space="preserve">
+    <value>Disrupt Resistance</value>
+  </data>
+  <data name="GearMod_ensnare-resistance" xml:space="preserve">
+    <value>Ensnare Resistance</value>
+  </data>
+  <data name="GearMod_incoming-repairs" xml:space="preserve">
+    <value>Incoming Repairs</value>
+  </data>
+  <data name="GearMod_protection-from-elites" xml:space="preserve">
+    <value>Protection from Elites</value>
+  </data>
+  <data name="GearMod_pulse-resistance" xml:space="preserve">
+    <value>Pulse Resistance</value>
+  </data>
+  <data name="GearMod_shock-resistance" xml:space="preserve">
+    <value>Shock Resistance</value>
+  </data>
+  <data name="GearMod_repair-skills" xml:space="preserve">
+    <value>Repair Skills</value>
+  </data>
+  <data name="GearMod_skill-duration" xml:space="preserve">
+    <value>Skill Duration</value>
+  </data>
+  <data name="GearMod_skill-haste" xml:space="preserve">
+    <value>Skill Haste</value>
+  </data>
+  <data name="GearModUnit_Percent" xml:space="preserve">
+    <value>%</value>
+  </data>
+  <data name="GearModUnit_Armor" xml:space="preserve">
+    <value>armor</value>
+  </data>
+  <data name="Card_Exotics" xml:space="preserve">
+    <value>Exotics</value>
+  </data>
+  <data name="Card_Named" xml:space="preserve">
+    <value>Named</value>
+  </data>
+  <data name="Card_Weapons" xml:space="preserve">
+    <value>Weapons</value>
+  </data>
+  <data name="Card_Gear" xml:space="preserve">
+    <value>Gear</value>
+  </data>
+  <data name="Card_Other" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="Card_GearMods" xml:space="preserve">
+    <value>Gear mods</value>
+  </data>
+  <data name="Detail_Collected" xml:space="preserve">
+    <value>collected</value>
+  </data>
+  <data name="Detail_AveragePower" xml:space="preserve">
+    <value>average power</value>
+  </data>
+  <data name="ItemCount_One" xml:space="preserve">
+    <value>{0:N0} item</value>
+  </data>
+  <data name="ItemCount_Other" xml:space="preserve">
+    <value>{0:N0} items</value>
+  </data>
+</root>

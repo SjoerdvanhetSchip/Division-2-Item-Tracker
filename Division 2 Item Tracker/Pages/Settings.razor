@@ -5,44 +5,58 @@
 @inject IOptions<CatalogOptions> CatalogSettings
 @inject Preferences PreferenceStore
 @inject ThemeApplier Theme
+@inject IStringLocalizer<Settings> Localizer
+@inject NavigationManager Navigation
 
-<PageTitle>Settings</PageTitle>
+<PageTitle>@Localizer["Title"]</PageTitle>
 
-<h1>Settings</h1>
+<h1>@Localizer["Title"]</h1>
 
 <section class="settings-section" aria-labelledby="application-heading">
-    <h2 id="application-heading" class="settings-heading">Application</h2>
+    <h2 id="application-heading" class="settings-heading">@Localizer["Application"]</h2>
     <dl class="settings-card">
         <div class="settings-row">
-            <dt class="settings-label">Version</dt>
+            <dt class="settings-label">@Localizer["Version"]</dt>
             <dd class="settings-value">@AppVersion</dd>
         </div>
         <div class="settings-row">
-            <dt class="settings-label">Catalog items</dt>
+            <dt class="settings-label">@Localizer["CatalogItems"]</dt>
             <dd class="settings-value">@_syncState.ItemCount</dd>
         </div>
         <div class="settings-row">
-            <dt class="settings-label">Last successful sync</dt>
+            <dt class="settings-label">@Localizer["LastSuccessfulSync"]</dt>
             <dd class="settings-value">@LastSyncText</dd>
         </div>
         <div class="settings-row">
-            <dt class="settings-label">Source</dt>
+            <dt class="settings-label">@Localizer["Source"]</dt>
             <dd class="settings-value">@CatalogSettings.Value.BaseAddress</dd>
         </div>
     </dl>
 </section>
 
 <section class="settings-section" aria-labelledby="preferences-heading">
-    <h2 id="preferences-heading" class="settings-heading">Preferences</h2>
+    <h2 id="preferences-heading" class="settings-heading">@Localizer["Preferences"]</h2>
     <div class="settings-card">
         <div class="settings-row">
-            <label class="settings-label" for="theme-select">Theme</label>
+            <label class="settings-label" for="theme-select">@Localizer["Theme"]</label>
             <div class="settings-value">
                 <select id="theme-select" class="form-select settings-select" @bind="_theme"
                         @bind:after="OnThemeChangedAsync">
-                    <option value="system">Follow system</option>
-                    <option value="light">Light</option>
-                    <option value="dark">Dark</option>
+                    <option value="system">@Localizer["ThemeSystem"]</option>
+                    <option value="light">@Localizer["ThemeLight"]</option>
+                    <option value="dark">@Localizer["ThemeDark"]</option>
+                </select>
+            </div>
+        </div>
+        <div class="settings-row">
+            <label class="settings-label" for="language-select">@Localizer["Language"]</label>
+            <div class="settings-value">
+                <select id="language-select" class="form-select settings-select" @bind="_culture"
+                        @bind:after="OnCultureChangedAsync">
+                    @foreach (var culture in SupportedCulture.All)
+                    {
+                        <option value="@culture.Name">@culture.DisplayName</option>
+                    }
                 </select>
             </div>
         </div>
@@ -52,17 +66,19 @@
 @code {
     private CatalogSyncState _syncState = new();
     private string _theme = ThemePreference.System;
+    private string _culture = SupportedCulture.Default.Name;
 
-    private static string AppVersion =>
-        typeof(Settings).Assembly.GetName().Version?.ToString(3) ?? "Unknown";
+    private string AppVersion =>
+        typeof(Settings).Assembly.GetName().Version?.ToString(3) ?? Localizer["UnknownVersion"].Value;
 
     private string LastSyncText => _syncState.LastSuccessfulSyncUtc is { } lastSuccess
-        ? $"{lastSuccess:yyyy-MM-dd HH:mm} UTC"
-        : "Catalog has not been synced yet";
+        ? Localizer["LastSyncAt", DisplayText.Timestamp(lastSuccess)].Value
+        : Localizer["NeverSynced"].Value;
 
     protected override async Task OnInitializedAsync()
     {
         _theme = ThemePreference.Parse(PreferenceStore.Get(ThemePreference.CookieName, ThemePreference.System));
+        _culture = SupportedCulture.Resolve(CultureInfo.CurrentUICulture.Name).Name;
         _syncState = await Catalog.GetSyncStateAsync(CancellationToken.None);
     }
 
@@ -72,5 +88,15 @@
         _theme = theme;
         await PreferenceStore.SetAsync(ThemePreference.CookieName, theme);
         await Theme.ApplyAsync(theme);
+    }
+
+    // A reload re-runs request localization and static rendering, so the document language, the
+    // circuit, and every resource lookup agree on the new culture.
+    private async Task OnCultureChangedAsync()
+    {
+        SupportedCulture culture = SupportedCulture.Resolve(_culture);
+        _culture = culture.Name;
+        await PreferenceStore.SetAsync(CulturePreference.CookieName, CulturePreference.CookieValue(culture));
+        Navigation.Refresh(forceReload: true);
     }
 }

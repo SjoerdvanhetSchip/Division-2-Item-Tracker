@@ -1,6 +1,7 @@
 ﻿@inherits LayoutComponentBase
 @inject Preferences PreferenceStore
 @inject ThemeApplier Theme
+@inject IStringLocalizer<SharedResource> Localizer
 
 <div class="page">
     <div class="sidebar">
@@ -9,7 +10,7 @@
 
     <main>
         <div class="top-row px-4">
-            <a href="https://prototrack.gg/exotic-gear.php" target="_blank" rel="noopener noreferrer">Item data: ProtoTrack</a>
+            <a href="https://prototrack.gg/exotic-gear.php" target="_blank" rel="noopener noreferrer">@Localizer["ItemData"]</a>
         </div>
 
         <article class="content px-4">

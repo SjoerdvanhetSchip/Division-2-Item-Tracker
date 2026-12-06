@@ -4,6 +4,9 @@
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
+        <!-- The folder name has spaces, so the resource files use this root namespace instead of the
+             assembly name. Properties/AssemblyInfo.cs tells IStringLocalizer<T> about it. -->
+        <RootNamespace>Division_2_Item_Tracker</RootNamespace>
     </PropertyGroup>
 
     <ItemGroup>

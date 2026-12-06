@@ -27,13 +27,14 @@ It targets **.NET 10** (`net10.0`), with nullable reference types and implicit u
   right, a sort button that shows copies highest first, collapsible groups and mods, and up to three
   side-by-side copy editors with a slider and an editable value box each.
 - `Pages/Settings.razor` shows the app version, catalog state, and source address, and hosts the
-  per-browser preference sections, including the theme choice.
+  per-browser preference sections, including the theme and language choices.
 - `Pages/Error.razor` and `Pages/NotFound.razor` are the failure and 404 pages.
 - `Layout/MainLayout.razor` and `Layout/NavMenu.razor` are the shell.
 - `Models/`, `Data/`, and `Services/` hold the item catalog model, the fixed gear-mod catalog, the EF
-  Core context, the ProtoTrack atlas locator, source and parser, the item/gear-mod services, and the
-  per-browser preference store and theme applier.
-- `Tests/` holds the xUnit tests (177 at the time of writing).
+  Core context, the ProtoTrack atlas locator, source and parser, the item/gear-mod services, the
+  localization support, and the per-browser preference store, theme applier, and language choice.
+- `Resources/` holds the English resource files for the shell, the pages, and display-only labels.
+- `Tests/` holds the xUnit tests (196 at the time of writing).
 
 There is no authentication and no per-user server state; the only per-browser state is the
 preference cookies. The schema is upgraded with EF Core migrations, including a baseline for
@@ -52,19 +53,24 @@ databases created before them.
 | `Division 2 Item Tracker/` | The web application. |
 | `Division 2 Item Tracker/Program.cs` | Host bootstrap: database factory, services, hosted startup sync. |
 | `Division 2 Item Tracker/App.razor`, `Routes.razor` | HTML document and router. |
+| `Division 2 Item Tracker/SharedResource.cs` | Marker type for the shell resource file. |
 | `Division 2 Item Tracker/Pages/` | Routable pages (components with `@page`). |
 | `Division 2 Item Tracker/Layout/` | Layout components and their scoped CSS. |
 | `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, `ItemRarity`, `ItemCategory`, sync state/result, and the gear-mod definitions, targets, copies, and state. |
 | `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext` and the migrations. |
-| `Division 2 Item Tracker/Services/` | Sync, refresh runner, startup sync, catalog reads/writes, and the gear-mod service. |
+| `Division 2 Item Tracker/Resources/` | English resource files: shell text, per-page text, and display-only labels. |
+| `Division 2 Item Tracker/Services/` | Sync, refresh runner, startup sync, catalog reads/writes, the gear-mod service, and localization support (`SupportedCulture`, `CulturePreference`, `DisplayText`). |
 | `Division 2 Item Tracker/Services/ProtoTrack/` | Catalog options, atlas locator, HTTP source, JSON parser. |
 | `Division 2 Item Tracker/Tests/` | The xUnit test project, inside the web project folder. |
 | `Division 2 Item Tracker/wwwroot/` | Static assets: CSS, Bootstrap, icons, and the hover placement script. |
 | `.idea/`, `bin/`, `obj/` (project and tests) | Local IDE settings and build output — not source. `.idea/` is gitignored. |
 
-The project name contains spaces, so the root namespace is `Division_2_Item_Tracker`. The web project
-excludes `Tests/**` from its default compile and content items; keep that exclusion when adding test
-folders.
+The project name contains spaces, so the root namespace is `Division_2_Item_Tracker`;
+`Properties/AssemblyInfo.cs` adds the `RootNamespace` assembly attribute so `IStringLocalizer<T>`
+finds the resource base names. Do not rename the assembly to that underscore form: it also renames
+the scoped CSS bundle and can leave incremental builds with mismatched CSS scope IDs. The web
+project excludes `Tests/**` from its default compile and content items; keep that exclusion when
+adding test folders.
 
 ## How to make changes
 
@@ -86,7 +92,7 @@ folders.
 
 - `dotnet build "Division 2 Item Tracker.slnx"` from the repository root succeeds on this machine
   (.NET SDK 10.0.404, 0 warnings, 0 errors as of the last check).
-- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (167 tests passing at the time of
+- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (196 tests passing at the time of
   writing). Never present a build as test evidence.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates
@@ -134,6 +140,11 @@ consistent with [`doc.md`](doc.md).
   syncs them, and `ModKey` has no foreign key. `GearModService` is the boundary that validates keys,
   clamps rolls, and rejects a fourth copy. Targets and copies with a retired key stay in the database
   and are simply hidden.
+- **Text is localized; vocabulary is not.** Every visible chrome string comes from `Resources/`
+  through `IStringLocalizer<T>`, with display-only labels resolved by `DisplayText`. Keep gear-slot,
+  weapon-type, gear-mod-key, and stored-value spellings invariant; localize only the displayed label.
+  The `RootNamespace` assembly attribute in `Properties/AssemblyInfo.cs` keeps resource base names
+  aligned with the localizer without renaming the assembly.
 - **SQLite is upgraded with EF Core migrations.** `DatabaseInitializer` baselines a database created
   before migrations existed, then applies pending migrations. Add a migration for every schema
   change; never delete the database to change the schema, because that loses collection state. The

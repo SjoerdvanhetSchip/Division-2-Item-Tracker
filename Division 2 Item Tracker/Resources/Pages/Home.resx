@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Lead" xml:space="preserve">
+    <value>Keep track of the exotic and named items you have gathered in The Division 2.</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Loading the catalog…</value>
+  </data>
+  <data name="CatalogEmpty" xml:space="preserve">
+    <value>The catalog is empty. Open the {0} and use {1} to read it from prototrack.gg.</value>
+  </data>
+  <data name="ChecklistLink" xml:space="preserve">
+    <value>checklist</value>
+  </data>
+  <data name="RefreshCatalog" xml:space="preserve">
+    <value>Refresh catalog</value>
+  </data>
+  <data name="CatalogSynced" xml:space="preserve">
+    <value>Catalog synced {0} UTC · {1}</value>
+  </data>
+  <data name="CatalogNeverSynced" xml:space="preserve">
+    <value>Catalog has not been synced yet.</value>
+  </data>
+  <data name="OpenChecklist" xml:space="preserve">
+    <value>Open the checklist</value>
+  </data>
+  <data name="OpenGearMods" xml:space="preserve">
+    <value>Open gear mods</value>
+  </data>
+</root>

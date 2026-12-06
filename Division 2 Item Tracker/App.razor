@@ -1,7 +1,8 @@
 ﻿@inject Preferences PreferenceStore
+@inject IStringLocalizer<SharedResource> Localizer
 
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="@ThemeName">
+<html lang="@DocumentLanguage" data-bs-theme="@ThemeName">
 
 <head>
     <meta charset="utf-8"/>
@@ -16,7 +17,7 @@
             }
         })();
     </script>
-    <title>Division 2 Item Tracker</title>
+    <title>@Localizer["AppName"]</title>
     <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css"/>
     <link rel="stylesheet" href="css/app.css"/>
     <link rel="stylesheet" href="Division 2 Item Tracker.styles.css"/>
@@ -28,8 +29,8 @@
 <Routes @rendermode="InteractiveServer"/>
 
 <div id="blazor-error-ui">
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
+    @Localizer["UnhandledError"]
+    <a href="." class="reload">@Localizer["Reload"]</a>
     <span class="dismiss">🗙</span>
 </div>
 
@@ -39,6 +40,11 @@
 </html>
 
 @code {
+    // The request-localization middleware sets the culture before this document renders. Keep a
+    // safe fallback for the tests and tools that render the component without a request.
+    private static string DocumentLanguage =>
+        CultureInfo.CurrentUICulture.Name is { Length: > 0 } name ? name : "en";
+
     // A stored light or dark choice is rendered on the server so the first frame is already
     // correct. System is left to the inline script, because the server cannot see the operating
     // system preference.

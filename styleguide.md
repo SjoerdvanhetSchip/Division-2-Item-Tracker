@@ -52,6 +52,27 @@ nullable reference types and implicit usings; keep both on.
 - Prefer a component over repeated markup once the same block appears a second time.
 - Keep `@inject` to what the component actually uses; do not inject a service just to pass it down.
 
+## Localization
+
+- Every visible chrome string comes from a resource file; do not leave user-facing literals in a
+  `.razor` file. Use `IStringLocalizer<T>` for a page's text and `IStringLocalizer<SharedResource>`
+  for shell text.
+- Keep the files where the localizer looks for them: `Resources/Pages/<Page>.resx` for a page,
+  `Resources/SharedResource.resx` for the shell, and `Resources/Display.resx` for display-only
+  domain labels resolved through `DisplayText`.
+- Keep stored and parsed vocabulary invariant. Gear slots, weapon types, gear-mod keys, and stored
+  values keep their existing spelling; change only the label the user sees.
+- Format dates and numbers for display with `CultureInfo.CurrentCulture`. Parse and store values
+  invariantly, so a comma-decimal culture cannot change a stored roll.
+- Keep the English resource values identical to the wording the app already showed.
+- Adding a language is one `SupportedCulture` entry plus the resource files for that culture; do not
+  add per-language branches to components.
+- The project keeps its default assembly name (`Division 2 Item Tracker`), and
+  `Properties/AssemblyInfo.cs` declares `[assembly: RootNamespace("Division_2_Item_Tracker")]` so
+  `IStringLocalizer<T>` looks for the resources under the underscore root namespace. Do not remove
+  that attribute or set `AssemblyName` to the underscore form; renaming the assembly also renames the
+  scoped CSS bundle and leaves incremental builds with mismatched CSS scope IDs.
+
 ## Nullability
 
 - Do not use `!` to silence the compiler. Model "may be absent" explicitly (`Item?`) and handle it

@@ -3,18 +3,19 @@
 @inject CatalogSyncRunner SyncRunner
 @inject TimeProvider Clock
 @inject IJSRuntime JS
+@inject IStringLocalizer<Items> Localizer
 @implements IAsyncDisposable
 
-<PageTitle>Item checklist</PageTitle>
+<PageTitle>@Localizer["Title"]</PageTitle>
 
-<h1>Item checklist</h1>
+<h1>@Localizer["Title"]</h1>
 
 <div class="sync-bar">
     <div class="sync-status">
         @if (_isSyncing)
         {
             <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-            <span>Reading the catalog from prototrack.gg…</span>
+            <span>@Localizer["ReadingCatalog"]</span>
         }
         else
         {
@@ -22,7 +23,7 @@
         }
     </div>
     <button class="btn btn-outline-primary btn-sm" @onclick="RefreshCatalogAsync" disabled="@_isSyncing">
-        Refresh catalog
+        @Localizer["RefreshCatalog"]
     </button>
 </div>
 
@@ -34,52 +35,52 @@
 @if (!string.IsNullOrWhiteSpace(_error))
 {
     <div class="alert alert-danger py-2" role="alert">
-        <strong>Catalog problem.</strong> @_error
+        <strong>@Localizer["CatalogProblem"]</strong> @_error
     </div>
 }
 
 @if (_items is null)
 {
-    <p><em>Loading the catalog…</em></p>
+    <p><em>@Localizer["Loading"]</em></p>
 }
 else if (_items.Count == 0)
 {
     <div class="alert alert-warning" role="alert">
-        The catalog is empty. Use <strong>Refresh catalog</strong> to read it from prototrack.gg.
+        @CatalogEmptyMessage()
     </div>
 }
 else
 {
     <div class="filters">
-        <input class="form-control" type="search" placeholder="Search name, talent, brand, slot, or drop location"
-               aria-label="Search items" value="@_search" @oninput="OnSearchInput"/>
+        <input class="form-control" type="search" placeholder="@Localizer["SearchPlaceholder"]"
+               aria-label="@Localizer["SearchLabel"]" value="@_search" @oninput="OnSearchInput"/>
 
-        <select class="form-select" aria-label="Rarity" @bind="_rarity">
-            <option value="">All rarities</option>
+        <select class="form-select" aria-label="@Localizer["Rarity"]" @bind="_rarity">
+            <option value="">@Localizer["AllRarities"]</option>
             @foreach (var rarity in Enum.GetValues<ItemRarity>())
             {
-                <option value="@rarity">@rarity</option>
+                <option value="@rarity">@DisplayText.Rarity(rarity)</option>
             }
         </select>
 
-        <select class="form-select" aria-label="Category" @bind="_category"
+        <select class="form-select" aria-label="@Localizer["Category"]" @bind="_category"
                 @bind:after="NormalizeTypeAfterCategoryChange">
-            <option value="">Gear and weapons</option>
+            <option value="">@Localizer["GearAndWeapons"]</option>
             @foreach (var category in Enum.GetValues<ItemCategory>())
             {
-                <option value="@category">@ItemCategoryVocabulary.Label(category)</option>
+                <option value="@category">@DisplayText.Category(category)</option>
             }
         </select>
 
         @if (_category != ItemCategory.Other)
         {
-            <select class="form-select" aria-label="Slot or type" @bind="_typeKey">
-                <option value="">All types</option>
+            <select class="form-select" aria-label="@Localizer["SlotOrType"]" @bind="_typeKey">
+                <option value="">@Localizer["AllTypes"]</option>
                 @if (HasMultipleTypeCategories)
                 {
                     @foreach (var group in TypeOptionGroups)
                     {
-                        <optgroup label="@ItemCategoryVocabulary.Label(group.Key)">
+                        <optgroup label="@DisplayText.Category(group.Key)">
                             @foreach (var option in group)
                             {
                                 <option value="@option.Key">@option.Label</option>
@@ -100,12 +101,12 @@ else
         <div class="form-check hide-collected">
             <input class="form-check-input" type="checkbox" id="hide-collected"
                    checked="@_hideCollected" @onchange="OnHideCollectedChanged"/>
-            <label class="form-check-label" for="hide-collected">Hide collected</label>
+            <label class="form-check-label" for="hide-collected">@Localizer["HideCollected"]</label>
         </div>
     </div>
 
     <p class="progress-summary">
-        <strong>@CollectedCount</strong> of @_items.Count collected
+        <strong>@CollectedCount</strong> @Localizer["CollectedOf", _items.Count]
         @if (_items.Count > 0)
         {
             <span class="text-muted">(@Math.Round(100.0 * CollectedCount / _items.Count)%)</span>
@@ -114,19 +115,19 @@ else
 
     @if (!VisibleGroups.Any())
     {
-        <p class="text-muted">No items match these filters.</p>
+        <p class="text-muted">@Localizer["NoItemsMatch"]</p>
     }
     else
     {
         <div class="item-list">
             <div class="item-header">
                 <span class="item-check"></span>
-                <span class="item-rarity">Rarity</span>
-                <span class="item-name">Name</span>
-                <span class="item-type">Type</span>
-                <span class="item-brand">Brand / variant</span>
-                <span class="item-talent">Talent</span>
-                <span class="item-drop">Drop location</span>
+                <span class="item-rarity">@Localizer["Rarity"]</span>
+                <span class="item-name">@Localizer["Name"]</span>
+                <span class="item-type">@Localizer["Type"]</span>
+                <span class="item-brand">@Localizer["BrandVariant"]</span>
+                <span class="item-talent">@Localizer["Talent"]</span>
+                <span class="item-drop">@Localizer["DropLocation"]</span>
                 <span class="item-link"></span>
             </div>
 
@@ -145,11 +146,11 @@ else
                             <input class="item-check form-check-input" type="checkbox" id="@($"item-{item.Id}")"
                                    checked="@item.CollectedUtc.HasValue"
                                    @onchange="args => ToggleCollectedAsync(item, args)"/>
-                            <span class="item-rarity rarity-badge">@item.Rarity</span>
+                            <span class="item-rarity rarity-badge">@DisplayText.Rarity(item.Rarity)</span>
                             <label class="item-name" for="@($"item-{item.Id}")" title="@item.Name">@item.Name</label>
-                            <span class="@FieldClass("item-type", item.Slot)" data-label="Type" title="@FieldTitle(item.Slot)">@FieldText(item.Slot)</span>
-                            <span class="@FieldClass("item-brand", item.BrandOrVariant)" data-label="Brand / variant" title="@FieldTitle(item.BrandOrVariant)">@FieldText(item.BrandOrVariant)</span>
-                            <span class="@FieldClass("item-talent", item.TalentName)" data-label="Talent"
+                            <span class="@FieldClass("item-type", item.Slot)" data-label="@Localizer["Type"]" title="@FieldTitle(item.Slot)">@FieldText(item.Slot)</span>
+                            <span class="@FieldClass("item-brand", item.BrandOrVariant)" data-label="@Localizer["BrandVariant"]" title="@FieldTitle(item.BrandOrVariant)">@FieldText(item.BrandOrVariant)</span>
+                            <span class="@FieldClass("item-talent", item.TalentName)" data-label="@Localizer["Talent"]"
                                   tabindex="@(string.IsNullOrWhiteSpace(item.TalentName) ? null : "0")">
                                 <span class="item-talent-text">@FieldText(item.TalentName)</span>
                                 @if (!string.IsNullOrWhiteSpace(item.TalentName))
@@ -163,13 +164,13 @@ else
                                     </span>
                                 }
                             </span>
-                            <span class="@FieldClass("item-drop", item.Acquisition)" data-label="Drop location" title="@FieldTitle(item.Acquisition)">@FieldText(item.Acquisition)</span>
+                            <span class="@FieldClass("item-drop", item.Acquisition)" data-label="@Localizer["DropLocation"]" title="@FieldTitle(item.Acquisition)">@FieldText(item.Acquisition)</span>
                             <a class="item-link" href="@item.SourceUrl" target="_blank" rel="noopener noreferrer"
-                               title="Open @item.Name on ProtoTrack">↗</a>
+                               title="@Localizer["OpenOnProtoTrack", item.Name]">↗</a>
                             <span class="item-stats">
                                 @if (ItemDetails.HasAttributes(item.Attributes))
                                 {
-                                    <span class="item-stats-heading">Attributes</span>
+                                    <span class="item-stats-heading">@Localizer["Attributes"]</span>
                                     <span class="item-stats-attributes">
                                         @foreach (var entry in ItemDetails.SplitAttributes(item.Attributes))
                                         {
@@ -179,15 +180,15 @@ else
                                 }
                                 else
                                 {
-                                    <span class="item-stats-missing">Stats are not listed yet.</span>
+                                    <span class="item-stats-missing">@Localizer["StatsMissing"]</span>
                                     <a class="item-stats-wiki" href="@ItemDetails.BuildWikiSearchUrl(item.Name)"
-                                       target="_blank" rel="noopener noreferrer">Search the wiki for @item.Name</a>
+                                       target="_blank" rel="noopener noreferrer">@Localizer["SearchWikiFor", item.Name]</a>
                                 }
 
                                 @if (!string.IsNullOrWhiteSpace(item.TalentName))
                                 {
                                     <span class="item-stats-talent">
-                                        <span class="item-stats-heading">Talent</span>
+                                        <span class="item-stats-heading">@Localizer["Talent"]</span>
                                         <strong class="item-stats-talent-name">@item.TalentName</strong>
                                         @if (!string.IsNullOrWhiteSpace(item.TalentDescription))
                                         {
@@ -246,8 +247,16 @@ else
     private int CollectedCount => _items?.Count(item => item.CollectedUtc.HasValue) ?? 0;
 
     private string SyncStatusText => _syncState.LastSuccessfulSyncUtc is { } lastSuccess
-        ? $"Catalog synced {FormatAge(lastSuccess)} · {_syncState.ItemCount} items"
-        : "Catalog has not been synced yet";
+        ? Localizer["CatalogSynced", FormatAge(lastSuccess),
+            DisplayText.ItemCount(_syncState.ItemCount)].Value
+        : Localizer["CatalogNeverSynced"].Value;
+
+    private MarkupString CatalogEmptyMessage()
+    {
+        string refresh = Localizer["RefreshCatalog"].Value;
+
+        return new MarkupString(Localizer["CatalogEmpty", $"<strong>{refresh}</strong>"].Value);
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -284,8 +293,8 @@ else
         {
             var result = await SyncRunner.RefreshAsync(_cancellation.Token);
             await ReloadItemsAsync();
-            _message = $"Catalog refreshed: {result.Added} added, {result.Updated} updated, " +
-                       $"{result.Deactivated} no longer listed. {result.ItemCount} items in total.";
+            _message = Localizer["CatalogRefreshed", result.Added, result.Updated, result.Deactivated,
+                DisplayText.ItemCount(result.ItemCount)].Value;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -346,7 +355,7 @@ else
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            _error = $"Could not save “{item.Name}”: {exception.Message}";
+            _error = Localizer["CouldNotSave", item.Name, exception.Message].Value;
         }
     }
 
@@ -370,20 +379,20 @@ else
         var age = Clock.GetUtcNow().UtcDateTime - utc;
         if (age < TimeSpan.FromMinutes(1))
         {
-            return "just now";
+            return Localizer["JustNow"].Value;
         }
 
         if (age < TimeSpan.FromHours(1))
         {
-            return $"{(int)age.TotalMinutes} minutes ago";
+            return Localizer["MinutesAgo", (int)age.TotalMinutes].Value;
         }
 
         if (age < TimeSpan.FromDays(1))
         {
-            return $"{(int)age.TotalHours} hours ago";
+            return Localizer["HoursAgo", (int)age.TotalHours].Value;
         }
 
-        return $"{(int)age.TotalDays} days ago";
+        return Localizer["DaysAgo", (int)age.TotalDays].Value;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

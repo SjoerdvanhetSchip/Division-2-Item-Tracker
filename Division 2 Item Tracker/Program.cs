@@ -2,6 +2,7 @@ using Division_2_Item_Tracker;
 using Division_2_Item_Tracker.Data;
 using Division_2_Item_Tracker.Services;
 using Division_2_Item_Tracker.Services.ProtoTrack;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -10,6 +11,22 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    var cultures = SupportedCulture.All.Select(culture => culture.Culture).ToList();
+
+    options.DefaultRequestCulture = new RequestCulture(SupportedCulture.Default.Culture);
+    options.SupportedCultures = cultures;
+    options.SupportedUICultures = cultures;
+    options.FallBackToParentCultures = true;
+    options.FallBackToParentUICultures = true;
+    options.RequestCultureProviders =
+    [
+        new CookieRequestCultureProvider { CookieName = CulturePreference.CookieName }
+    ];
+});
 
 builder.Services.AddDbContextFactory<ItemTrackerDbContext>(options =>
     options.UseSqlite(BuildConnectionString(builder)));
@@ -43,6 +60,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRequestLocalization();
 app.UseStaticFiles();
 app.UseAntiforgery();
 

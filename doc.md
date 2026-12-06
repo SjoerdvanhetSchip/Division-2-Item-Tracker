@@ -26,8 +26,10 @@ hours, and on demand through a **Refresh catalog** button. The application runs 
 - **Repository**: [SjoerdvanhetSchip/Division-2-Item-Tracker](https://github.com/SjoerdvanhetSchip/Division-2-Item-Tracker)
   on GitHub, branch `main`, remote `origin` (SSH).
 - **Bootstrap**: `Program.cs` registers the database factory, the ProtoTrack source, the sync
-  services, the hosted startup sync, and the item and gear-mod services, then maps the interactive
-  server render mode.
+  services, the hosted startup sync, the item and gear-mod services, and request localization, then
+  maps the interactive server render mode.
+- **Localization**: English resource files resolved through `IStringLocalizer<T>`, with the culture
+  chosen by a per-browser preference.
 - **Nullable reference types and implicit usings** are enabled in both projects.
 
 ## Data flow
@@ -236,6 +238,25 @@ track stays visible on the dark cards.
 Component styles use `var(--app-*)` tokens and contain no literal colors, so a new page inherits both
 themes without its own switch.
 
+### Language
+
+Every user-facing chrome string comes from an English resource file and is resolved through
+`IStringLocalizer<T>`. Page text lives under `Resources/Pages/` (`Home.resx`, `Items.resx`, and so
+on), shell text in `Resources/SharedResource.resx`, and display-only domain labels in
+`Resources/Display.resx`. The vocabularies in `Models/` stay invariant: parsing, storage, gear-slot
+keys, weapon types, and gear-mod keys keep their existing spellings, and only the label the user
+sees changes. Dates and numbers that are displayed follow the active culture, while values that are
+parsed or stored stay invariant.
+
+The settings page lists the cultures declared in `SupportedCulture`, which is English only today.
+The choice is stored in the `d2it.culture` cookie in the format
+`CookieRequestCultureProvider` reads, and `Program.cs` registers `AddLocalization` with
+`ResourcesPath = "Resources"` and `UseRequestLocalization` with that cookie as its provider. The
+active UI culture sets the document's `lang` attribute and applies to the interactive circuit.
+Changing the language forces a full reload, so the static render and the circuit agree. An unknown,
+unsupported, or unreadable cookie falls back to English. Adding a translation is one
+`SupportedCulture` entry plus a resource file for that culture; no component changes are needed.
+
 ## Configuration
 
 `appsettings.json`:
@@ -294,18 +315,23 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `Division 2 Item Tracker/` | The web application. |
 | `Division 2 Item Tracker/Program.cs` | Host bootstrap and service registration. |
 | `Division 2 Item Tracker/App.razor`, `Routes.razor` | HTML document and router. |
+| `Division 2 Item Tracker/SharedResource.cs` | Marker type for the shell text in `Resources/SharedResource.resx`. |
 | `Division 2 Item Tracker/Pages/` | Routable components. |
 | `Division 2 Item Tracker/Layout/` | Layout and navigation. |
 | `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, enums and their vocabularies, sync state/result, and the gear-mod definitions, targets, copies, and state. |
 | `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext`, `DatabaseInitializer`, and EF Core migrations. |
-| `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes, the gear-mod service, and the per-browser preference store and theme applier (`Preferences`, `PreferenceCookies`, `ThemePreference`, `ThemeApplier`). |
+| `Division 2 Item Tracker/Resources/` | English resource files: `SharedResource.resx`, `Display.resx`, and the per-page files under `Pages/`. |
+| `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes, the gear-mod service, localization support (`SupportedCulture`, `CulturePreference`, `DisplayText`), and the per-browser preference store and theme applier (`Preferences`, `PreferenceCookies`, `ThemePreference`, `ThemeApplier`). |
 | `Division 2 Item Tracker/Services/ProtoTrack/` | Options, atlas locator, HTTP source, JSON parser. |
 | `Division 2 Item Tracker/wwwroot/` | Static assets: the theme tokens in `css/app.css`, Bootstrap, icons, and the scripts for hover placement and preference cookies. |
-| `Division 2 Item Tracker/Tests/` | xUnit tests for the atlas locator, JSON parser, storage logic, and the gear-mod catalog and service. |
+| `Division 2 Item Tracker/Tests/` | xUnit tests for the atlas locator, JSON parser, storage logic, the gear-mod catalog and service, preferences, and localization. |
 
-The project name contains spaces, so the root namespace is `Division_2_Item_Tracker`. The test
-project sits inside the web project folder, and the web project excludes `Tests/**` from its default
-items. The git repository root is the solution folder, one level above the web project.
+The project name contains spaces, so the root namespace is `Division_2_Item_Tracker`. The assembly
+keeps its default name, and `Properties/AssemblyInfo.cs` adds the `RootNamespace` assembly attribute
+so `IStringLocalizer<T>` resolves the resources under that underscore namespace; without it the
+localizer would look for names with spaces and miss the files. The test project sits inside the web
+project folder, and the web project excludes `Tests/**` from its default items. The git repository
+root is the solution folder, one level above the web project.
 
 ## Repository
 
@@ -346,6 +372,8 @@ These are deliberate gaps, not accidents. Ask before settling one.
   source id adopts the matching stored row.
 - **Gear mods are code, not a source.** The definitions live in `GearModCatalog` and only the
   user's targets and copies are stored, so the mod tracker adds no second sync path.
+- **User-facing text is data.** Chrome strings come from resource files, and stored vocabulary keeps
+  its invariant spelling; only its display label follows the active culture.
 - **The wiki is a link, not a source.** The stats fallback sends the browser to a Fandom search
   page; the app never fetches or scrapes it. Only ProtoTrack is a runtime source.
 - **Failure is loud.** An unreachable source or an empty page produces a visible error, never a
@@ -355,14 +383,15 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.404, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 177 tests covering the atlas locator, JSON
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 196 tests covering the atlas locator, JSON
   parser classification, the page guard, sync upsert/deactivation/classification and source-id
   adoption, the checklist filters (including the search-triggered reveal of collected items) and
   group ordering, the hover-detail attribute splitting and wiki URL encoding, the dashboard summary
   and breakdown, collection timestamps, the migration baseline and backfill, the gear-mod catalog,
   unit parse/suffix helpers, completion rule, service writes, and dashboard card, the preference
-  cookie and store behavior (defaults, the request-to-circuit transfer, and saved values), and the
-  theme choice parsing and system resolution.
+  cookie and store behavior (defaults, the request-to-circuit transfer, and saved values), the theme
+  choice parsing and system resolution, the supported-culture fallback, resource resolution, the
+  culture cookie format, and culture-aware date and number formatting.
 - `openspec validate --all` from the git repository root validates the baseline specs and any
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch

@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Item checklist</value>
+  </data>
+  <data name="ReadingCatalog" xml:space="preserve">
+    <value>Reading the catalog from prototrack.gg…</value>
+  </data>
+  <data name="RefreshCatalog" xml:space="preserve">
+    <value>Refresh catalog</value>
+  </data>
+  <data name="CatalogProblem" xml:space="preserve">
+    <value>Catalog problem.</value>
+  </data>
+  <data name="CatalogSynced" xml:space="preserve">
+    <value>Catalog synced {0} · {1}</value>
+  </data>
+  <data name="CatalogNeverSynced" xml:space="preserve">
+    <value>Catalog has not been synced yet</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Loading the catalog…</value>
+  </data>
+  <data name="CatalogEmpty" xml:space="preserve">
+    <value>The catalog is empty. Use {0} to read it from prototrack.gg.</value>
+  </data>
+  <data name="SearchPlaceholder" xml:space="preserve">
+    <value>Search name, talent, brand, slot, or drop location</value>
+  </data>
+  <data name="SearchLabel" xml:space="preserve">
+    <value>Search items</value>
+  </data>
+  <data name="Rarity" xml:space="preserve">
+    <value>Rarity</value>
+  </data>
+  <data name="AllRarities" xml:space="preserve">
+    <value>All rarities</value>
+  </data>
+  <data name="Category" xml:space="preserve">
+    <value>Category</value>
+  </data>
+  <data name="GearAndWeapons" xml:space="preserve">
+    <value>Gear and weapons</value>
+  </data>
+  <data name="SlotOrType" xml:space="preserve">
+    <value>Slot or type</value>
+  </data>
+  <data name="AllTypes" xml:space="preserve">
+    <value>All types</value>
+  </data>
+  <data name="HideCollected" xml:space="preserve">
+    <value>Hide collected</value>
+  </data>
+  <data name="CollectedOf" xml:space="preserve">
+    <value>of {0} collected</value>
+  </data>
+  <data name="NoItemsMatch" xml:space="preserve">
+    <value>No items match these filters.</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="BrandVariant" xml:space="preserve">
+    <value>Brand / variant</value>
+  </data>
+  <data name="Talent" xml:space="preserve">
+    <value>Talent</value>
+  </data>
+  <data name="DropLocation" xml:space="preserve">
+    <value>Drop location</value>
+  </data>
+  <data name="Attributes" xml:space="preserve">
+    <value>Attributes</value>
+  </data>
+  <data name="StatsMissing" xml:space="preserve">
+    <value>Stats are not listed yet.</value>
+  </data>
+  <data name="SearchWikiFor" xml:space="preserve">
+    <value>Search the wiki for {0}</value>
+  </data>
+  <data name="OpenOnProtoTrack" xml:space="preserve">
+    <value>Open {0} on ProtoTrack</value>
+  </data>
+  <data name="CatalogRefreshed" xml:space="preserve">
+    <value>Catalog refreshed: {0} added, {1} updated, {2} no longer listed. {3} in total.</value>
+  </data>
+  <data name="CouldNotSave" xml:space="preserve">
+    <value>Could not save “{0}”: {1}</value>
+  </data>
+  <data name="JustNow" xml:space="preserve">
+    <value>just now</value>
+  </data>
+  <data name="MinutesAgo" xml:space="preserve">
+    <value>{0} minutes ago</value>
+  </data>
+  <data name="HoursAgo" xml:space="preserve">
+    <value>{0} hours ago</value>
+  </data>
+  <data name="DaysAgo" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+</root>

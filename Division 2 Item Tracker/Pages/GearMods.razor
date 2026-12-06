@@ -1,39 +1,40 @@
 @page "/mods"
 @inject GearModService Mods
+@inject IStringLocalizer<GearMods> Localizer
 @using System.Globalization
 
-<PageTitle>Gear mods</PageTitle>
+<PageTitle>@Localizer["Title"]</PageTitle>
 
-<h1>Gear mods</h1>
+<h1>@Localizer["Title"]</h1>
 
 <p class="lead">
-    Track how many copies of each gear mod you want and how close every collected roll is to its maximum.
+    @Localizer["Lead"]
 </p>
 
 @if (!string.IsNullOrWhiteSpace(_error))
 {
     <div class="alert alert-danger py-2" role="alert">
-        <strong>Gear mod problem.</strong> @_error
+        <strong>@Localizer["Problem"]</strong> @_error
     </div>
 }
 
 @if (_mods is null)
 {
-    <p><em>Loading the gear mods…</em></p>
+    <p><em>@Localizer["Loading"]</em></p>
 }
 else if (_mods.Count == 0)
 {
     <div class="alert alert-warning" role="alert">
-        The gear-mod catalog is empty.
+        @Localizer["Empty"]
     </div>
 }
 else
 {
     <div class="mod-toolbar">
         <button type="button" class="btn btn-outline-secondary btn-sm"
-                title="Show the highest roll on the left"
+                title="@Localizer["SortByRollTitle"]"
                 @onclick="SortCopiesByRoll">
-            Sort copies by roll
+            @Localizer["SortByRoll"]
         </button>
     </div>
 
@@ -46,7 +47,7 @@ else
                         aria-expanded="@(isGroupExpanded ? "true" : "false")"
                         @onclick="() => ToggleGroup(group.Key)">
                     <span class="mod-toggle-mark" aria-hidden="true">@(isGroupExpanded ? "▾" : "▸")</span>
-                    @GearModGroupVocabulary.Label(group.Key)
+                    @DisplayText.GearModGroup(group.Key)
                 </button>
             </h2>
 
@@ -56,23 +57,24 @@ else
                 {
                     var isModExpanded = !_collapsedMods.Contains(mod.Key);
                     var copies = _sortedByRoll ? mod.CopiesHighestFirst : mod.Copies;
+                    var displayName = DisplayText.GearModName(mod.Key, mod.Name);
                     <div class="mod-row @(mod.IsComplete ? "is-complete" : null)" @key="mod.Key">
                         <div class="mod-summary">
                             <button type="button" class="mod-toggle mod-name"
                                     aria-expanded="@(isModExpanded ? "true" : "false")"
                                     @onclick="() => ToggleMod(mod.Key)">
                                 <span class="mod-toggle-mark" aria-hidden="true">@(isModExpanded ? "▾" : "▸")</span>
-                                @mod.Name
+                                @displayName
                             </button>
                             <span class="mod-progress">@mod.Copies.Count / @mod.WantedCount</span>
                             <span class="mod-power">@mod.Percentage%</span>
                             @if (mod.IsComplete)
                             {
-                                <span class="badge text-bg-success">Complete</span>
+                                <span class="badge text-bg-success">@Localizer["Complete"]</span>
                             }
                             <label class="mod-want">
-                                <span>Want</span>
-                                <select class="form-select form-select-sm" aria-label="@($"{mod.Name} wanted count")"
+                                <span>@Localizer["Want"]</span>
+                                <select class="form-select form-select-sm" aria-label="@Localizer["WantedCountLabel", displayName]"
                                         value="@mod.WantedCount"
                                         @onchange="args => SetWantedCountAsync(mod, args)">
                                     @for (var count = 1; count <= 3; count++)
@@ -88,7 +90,7 @@ else
                             <div class="mod-copies-row">
                                 @if (copies.Count == 0)
                                 {
-                                    <p class="mod-empty">No copies collected yet.</p>
+                                    <p class="mod-empty">@Localizer["NoCopies"]</p>
                                 }
                                 else
                                 {
@@ -102,7 +104,7 @@ else
                                                        max="@Invariant(mod.Definition.Maximum)"
                                                        step="@Invariant(GearModUnitVocabulary.Step(mod.Unit))"
                                                        value="@Invariant(copy.Value)"
-                                                       aria-label="@($"{mod.Name} copy {index + 1} roll")"
+                                                       aria-label="@Localizer["CopyRoll", displayName, index + 1]"
                                                        @onchange="args => SetCopyValueAsync(mod, copy, args)"/>
                                                 <span class="mod-copy-value">
                                                     <input class="form-control form-control-sm mod-copy-input"
@@ -111,12 +113,12 @@ else
                                                            max="@Invariant(mod.Definition.Maximum)"
                                                            step="@Invariant(GearModUnitVocabulary.Step(mod.Unit))"
                                                            value="@Invariant(copy.Value)"
-                                                           aria-label="@($"{mod.Name} copy {index + 1} roll value")"
+                                                           aria-label="@Localizer["CopyRollValue", displayName, index + 1]"
                                                            @onchange="args => SetCopyValueAsync(mod, copy, args)"/>
-                                                    <span class="mod-copy-unit">@GearModUnitVocabulary.Suffix(mod.Unit)</span>
+                                                    <span class="mod-copy-unit">@DisplayText.UnitSuffix(mod.Unit)</span>
                                                 </span>
                                                 <button class="btn btn-outline-danger btn-sm mod-copy-remove"
-                                                        aria-label="@($"Remove {mod.Name} copy {index + 1}")"
+                                                        aria-label="@Localizer["RemoveCopy", displayName, index + 1]"
                                                         @onclick="() => RemoveCopyAsync(mod, copy)">
                                                     ×
                                                 </button>
@@ -128,9 +130,9 @@ else
                                 @if (copies.Count < 3)
                                 {
                                     <button class="btn btn-outline-primary btn-sm mod-add"
-                                            title="Adds a copy at the minimum roll"
+                                            title="@Localizer["AddCopyTitle"]"
                                             @onclick="() => AddCopyAsync(mod)">
-                                        Add collected copy
+                                        @Localizer["AddCopy"]
                                     </button>
                                 }
                             </div>
@@ -225,7 +227,7 @@ else
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            _error = $"Could not save “{mod.Name}”: {exception.Message}";
+            _error = Localizer["CouldNotSave", DisplayText.GearModName(mod.Key, mod.Name), exception.Message].Value;
         }
 
         await ReloadAsync();

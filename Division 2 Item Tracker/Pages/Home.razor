@@ -2,26 +2,27 @@
 @inject ItemCatalogService Catalog
 @inject GearModService Mods
 @inject TimeProvider Clock
+@inject IStringLocalizer<Home> Localizer
+@inject IStringLocalizer<SharedResource> SharedLocalizer
 
-<PageTitle>Division 2 Item Tracker</PageTitle>
+<PageTitle>@SharedLocalizer["AppName"]</PageTitle>
 
-<h1>Division 2 Item Tracker</h1>
+<h1>@SharedLocalizer["AppName"]</h1>
 
 <p class="lead">
-    Keep track of the exotic and named items you have gathered in The Division 2.
+    @Localizer["Lead"]
 </p>
 
 @if (_items is null || _gearModCard is null)
 {
-    <p><em>Loading the catalog…</em></p>
+    <p><em>@Localizer["Loading"]</em></p>
 }
 else
 {
     @if (_items.Count == 0)
     {
         <div class="alert alert-warning" role="alert">
-            The catalog is empty. Open the <a href="items">checklist</a> and use <strong>Refresh catalog</strong>
-            to read it from prototrack.gg.
+            @CatalogEmptyMessage()
         </div>
     }
 
@@ -63,8 +64,8 @@ else
     </p>
 
     <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-primary" href="items">Open the checklist</a>
-        <a class="btn btn-outline-primary" href="mods">Open gear mods</a>
+        <a class="btn btn-primary" href="items">@Localizer["OpenChecklist"]</a>
+        <a class="btn btn-outline-primary" href="mods">@Localizer["OpenGearMods"]</a>
     </div>
 }
 
@@ -75,8 +76,19 @@ else
     private CatalogSyncState _syncState = new();
 
     private string SyncStatusText => _syncState.LastSuccessfulSyncUtc is { } lastSuccess
-        ? $"Catalog synced {lastSuccess:yyyy-MM-dd HH:mm} UTC · {_syncState.ItemCount} items"
-        : "Catalog has not been synced yet.";
+        ? Localizer["CatalogSynced", DisplayText.Timestamp(lastSuccess),
+            DisplayText.ItemCount(_syncState.ItemCount)].Value
+        : Localizer["CatalogNeverSynced"].Value;
+
+    private MarkupString CatalogEmptyMessage()
+    {
+        string checklist = Localizer["ChecklistLink"].Value;
+        string refresh = Localizer["RefreshCatalog"].Value;
+
+        return new MarkupString(Localizer["CatalogEmpty",
+            $"<a href=\"items\">{checklist}</a>",
+            $"<strong>{refresh}</strong>"].Value);
+    }
 
     private IReadOnlyList<SummaryCard> DisplayCards
     {
