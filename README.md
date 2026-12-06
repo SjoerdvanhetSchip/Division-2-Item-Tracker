@@ -13,12 +13,14 @@ mods: how many copies of each mod you want and the roll of every copy, scored ag
 dotnet run --project "Division 2 Item Tracker"
 ```
 
-Open the printed URL (by default `http://localhost:5034`). The first start creates `itemtracker.db`
-in the project folder, applies the EF Core migrations, and reads 264 items: 83 exotics and 181 named
-items. An existing database is upgraded in place, keeping your collection state. The upgrade to the
-normalized schema preserves every item, collection timestamp, first-seen timestamp, and gear-mod
-copy, but it cannot be rolled back: keep a copy of `itemtracker.db` before starting a new version if
-you may want to return to an older one.
+Open the printed URL (by default `http://localhost:5034`). The first start creates the database in
+your per-user data folder (`%LOCALAPPDATA%\Division2ItemTracker\itemtracker.db`), applies the EF Core
+migrations, and reads 264 items: 83 exotics and 181 named items. An existing `itemtracker.db` in the
+application folder is copied there once, and the old file is kept as a backup. Set a
+`ConnectionStrings:ItemTracker` value to use another location. An existing database is upgraded in
+place, keeping your collection state. The upgrade to the normalized schema preserves every item,
+collection timestamp, first-seen timestamp, and gear-mod copy, but it cannot be rolled back: keep a
+copy of the database before starting a new version if you may want to return to an older one.
 
 The catalog refreshes automatically when it is older than 24 hours, and on demand with the
 **Refresh catalog** button on the Items page. The 17 gear mods are fixed in code and need no refresh;
@@ -34,6 +36,22 @@ entry.
 dotnet build "Division 2 Item Tracker.slnx"
 dotnet test "Division 2 Item Tracker.slnx"
 ```
+
+## Publish
+
+```powershell
+dotnet publish "Division 2 Item Tracker" -c Release -p:PublishProfile=win-x64
+```
+
+The output is in `Division 2 Item Tracker/bin/Release/net10.0/publish/win-x64/`: the executable plus
+`wwwroot` and `appsettings.json`. Zip that folder to hand it over. The recipient unzips it and runs
+`Division 2 Item Tracker.exe`; no .NET installation is needed, and the app opens
+`http://localhost:5034` in the browser.
+
+The data lives at `%LOCALAPPDATA%\Division2ItemTracker\itemtracker.db`, not beside the executable, so
+replacing the app folder keeps it. Back it up by copying that file, or delete it to reset. Keep a copy
+before upgrading if you may want to return to an older version, because the schema upgrade cannot be
+rolled back.
 
 ## Layout
 

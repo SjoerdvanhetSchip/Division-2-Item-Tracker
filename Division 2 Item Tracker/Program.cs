@@ -1,14 +1,25 @@
+using System.Diagnostics;
 using System.Globalization;
 using Division_2_Item_Tracker;
 using Division_2_Item_Tracker.Data;
 using Division_2_Item_Tracker.Services;
 using Division_2_Item_Tracker.Services.ProtoTrack;
 using Microsoft.AspNetCore.Localization;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+WebApplicationOptions hostOptions = new()
+{
+    Args = args,
+    ContentRootPath = ContentRootLocator.Resolve(AppContext.BaseDirectory, Directory.GetCurrentDirectory())
+};
+WebApplicationBuilder builder = WebApplication.CreateBuilder(hostOptions);
+
+DatabaseLocation database = DatabaseLocator.Resolve(
+    builder.Configuration.GetConnectionString("ItemTracker"),
+    builder.Environment.ContentRootPath,
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+await LegacyDatabaseAdoption.AdoptAsync(database, builder.Environment.ContentRootPath);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -30,7 +41,7 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 });
 
 builder.Services.AddDbContextFactory<ItemTrackerDbContext>(options =>
-    options.UseSqlite(BuildConnectionString(builder)));
+    options.UseSqlite(database.ConnectionString));
 
 builder.Services.Configure<CatalogOptions>(builder.Configuration.GetSection(CatalogOptions.SectionName));
 builder.Services.AddHttpClient(ProtoTrackCatalogSource.HttpClientName, (serviceProvider, client) =>
@@ -54,13 +65,24 @@ builder.Services.AddHostedService<CatalogStartupSync>();
 
 WebApplication app = builder.Build();
 
+string? configuredUrls = builder.Configuration["Urls"];
+bool usesHttps = HostAddresses.UsesHttps(configuredUrls);
+bool openBrowser = builder.Configuration.GetValue("Launch:OpenBrowser", true);
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/error", createScopeForErrors: true);
-    app.UseHsts();
+    if (usesHttps)
+    {
+        app.UseHsts();
+    }
 }
 
-app.UseHttpsRedirection();
+if (usesHttps)
+{
+    app.UseHttpsRedirection();
+}
+
 app.UseRequestLocalization();
 app.UseStaticFiles();
 app.UseAntiforgery();
@@ -75,20 +97,20 @@ using (IServiceScope scope = app.Services.CreateScope())
     await DatabaseInitializer.InitializeAsync(db);
 }
 
-await app.RunAsync();
+await app.StartAsync();
 
-// Anchor a relative SQLite path to the content root, so the database always lands next to the app
-// instead of in whatever directory happened to start the process.
-static string BuildConnectionString(WebApplicationBuilder builder)
+Uri? launchUrl = BrowserLaunch.Decide(
+    configuredUrls, app.Environment.IsDevelopment(), openBrowser, Environment.UserInteractive);
+if (launchUrl is not null)
 {
-    string configured = builder.Configuration.GetConnectionString("ItemTracker")
-                     ?? "Data Source=itemtracker.db";
-    SqliteConnectionStringBuilder sqlite = new SqliteConnectionStringBuilder(configured);
-
-    if (!Path.IsPathRooted(sqlite.DataSource))
+    try
     {
-        sqlite.DataSource = Path.Combine(builder.Environment.ContentRootPath, sqlite.DataSource);
+        Process.Start(new ProcessStartInfo(launchUrl.AbsoluteUri) { UseShellExecute = true });
     }
-
-    return sqlite.ToString();
+    catch (Exception exception)
+    {
+        app.Logger.LogWarning(exception, "Could not open the browser at {Url}.", launchUrl);
+    }
 }
+
+await app.WaitForShutdownAsync();

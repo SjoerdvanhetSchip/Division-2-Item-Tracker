@@ -34,7 +34,7 @@ It targets **.NET 10** (`net10.0`), with nullable reference types and implicit u
   Core context, the ProtoTrack atlas locator, source and parser, the item/gear-mod services, the
   localization support, and the per-browser preference store, theme applier, and language choice.
 - `Resources/` holds the English resource files for the shell, the pages, and display-only labels.
-- `Tests/` holds the xUnit tests (230 at the time of writing).
+- `Tests/` holds the xUnit tests (262 at the time of writing).
 
 There is no authentication and no per-user server state; the only per-browser state is the
 preference cookies. The schema is upgraded with EF Core migrations, including a baseline for
@@ -92,11 +92,13 @@ adding test folders.
 
 - `dotnet build "Division 2 Item Tracker.slnx"` from the repository root succeeds on this machine
   (.NET SDK 10.0.404, 0 warnings, 0 errors as of the last check).
-- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (230 tests passing at the time of
+- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (262 tests passing at the time of
   writing). Never present a build as test evidence.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
-  settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates
-  `itemtracker.db` in the project folder and syncs 264 items; `/mods` shows the 17 gear mods.
+  settings use `http://localhost:5034` and `https://localhost:7047`). The database lives at
+  `%LOCALAPPDATA%\Division2ItemTracker\itemtracker.db` (a `ConnectionStrings:ItemTracker` value
+  overrides it, and an existing database in the app folder is adopted once); the first start syncs
+  264 items, and `/mods` shows the 17 gear mods.
 - `dotnet build`, `dotnet test`, and the read-only `openspec` commands (`validate`, `list`, `show`,
   `status`, `instructions`, `context`, `schemas`, `view`, `doctor`, `store list`) are allow-listed in
   [../opencode.json](../opencode.json); `openspec` write commands (`new`, `sync`, `archive`, `update`)

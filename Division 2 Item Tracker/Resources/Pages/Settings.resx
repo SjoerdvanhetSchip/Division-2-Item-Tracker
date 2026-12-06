@@ -48,6 +48,9 @@
   <data name="Language" xml:space="preserve">
     <value>Language</value>
   </data>
+  <data name="LanguageHint" xml:space="preserve">
+    <value>Missing your language? Send a full set of texts - for example as an Excel file - and it can be added.</value>
+  </data>
   <data name="LastSyncAt" xml:space="preserve">
     <value>{0} UTC</value>
   </data>

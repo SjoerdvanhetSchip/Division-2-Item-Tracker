@@ -13,7 +13,8 @@ has no mod page to mirror.
 
 The item catalog is refreshed automatically when the app starts and the stored data is older than 24
 hours, and on demand through a **Refresh catalog** button. The application runs on your machine with
-`dotnet run`; it is not a static site.
+`dotnet run`, or as the self-contained Windows package described in the README; it is not a static
+site.
 
 ## Overview
 
@@ -174,12 +175,18 @@ rather than rows; the database cannot validate the key, so `GearModService` is t
 on an unknown key. Targets and copies whose key is no longer defined are ignored by the read and kept
 in the database, so a catalog change does not lose data.
 
-The database file is created on first run in the project working directory and is ignored by git.
-`DatabaseInitializer` baselines a database created before migrations existed, then applies the
-versioned EF Core migrations in `Data/Migrations/`. The normalization migration that introduced the
-GUID schema copies every stored value with explicit SQL and its `Down` deliberately fails: going back
-to an older application version means restoring a pre-upgrade backup, not downgrading in place. A
-schema change is a new migration, not a deleted database.
+The database file lives in the current user's local application-data folder,
+`%LOCALAPPDATA%\Division2ItemTracker\itemtracker.db`, and is ignored by git. `ConnectionStrings:ItemTracker`
+overrides that location (a relative `Data Source` resolves against the content root), and when the
+per-user folder is unavailable the app falls back to the content root. On the first start with no
+per-user database, an existing `itemtracker.db` in the application folder is copied there with
+SQLite's backup API, so collection state survives the move; the old file is left in place as a backup.
+Deleting the per-user file resets collection state. `DatabaseInitializer` baselines a database created
+before migrations existed, then applies the versioned EF Core migrations in `Data/Migrations/`. The
+normalization migration that introduced the GUID schema copies every stored value with explicit SQL
+and its `Down` deliberately fails: going back to an older application version means restoring a
+pre-upgrade backup, not downgrading in place. A schema change is a new migration, not a deleted
+database.
 
 ## Pages
 
@@ -284,10 +291,18 @@ unsupported, or unreadable cookie falls back to English. Adding a translation is
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `ConnectionStrings:ItemTracker` | `Data Source=itemtracker.db` | SQLite connection string. |
+| `ConnectionStrings:ItemTracker` | unset (per-user default) | SQLite connection string. An absolute `Data Source` is used as is; a relative one resolves against the content root. |
+| `Urls` | `http://localhost:5034` | Listening address. HTTPS redirection and HSTS apply only when an address uses HTTPS. |
+| `Launch:OpenBrowser` | `true` | Open the local address in the default browser once the server starts, outside Development and in an interactive session. |
 | `Catalog:BaseAddress` | `https://prototrack.gg/` | Source origin. |
 | `Catalog:RefreshIntervalHours` | `24` | Age at which startup refreshes the catalog. |
 | `Catalog:Sources` | the three wiki pages | Pages to read. Empty falls back to the built-in list. |
+
+The listening addresses come from `Urls`; the launch profile can override them during development
+(`dotnet run` uses `http://localhost:5034` or `https://localhost:7047;http://localhost:5034`). A
+published app listens on `http://localhost:5034` by default, and once the server is ready it opens
+that address in the default browser unless `Launch:OpenBrowser` is false, the environment is
+Development, or the session is not interactive. A port that cannot be bound fails startup loudly.
 
 ## Source and runtime constraints
 
@@ -335,6 +350,7 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `Division 2 Item Tracker.slnx` | The solution (XML format). |
 | `Division 2 Item Tracker/` | The web application. |
 | `Division 2 Item Tracker/Program.cs` | Host bootstrap and service registration. |
+| `Division 2 Item Tracker/Properties/PublishProfiles/win-x64.pubxml` | The self-contained, single-file Windows publish profile. |
 | `Division 2 Item Tracker/App.razor`, `Routes.razor` | HTML document and router. |
 | `Division 2 Item Tracker/SharedResource.cs` | Marker type for the shell text in `Resources/SharedResource.resx`. |
 | `Division 2 Item Tracker/Pages/` | Routable components. |
@@ -342,7 +358,7 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, enums and their vocabularies, sync state/result, and the gear-mod definitions, targets, copies, and state. |
 | `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext`, `DatabaseInitializer`, and EF Core migrations. |
 | `Division 2 Item Tracker/Resources/` | English resource files: `SharedResource.resx`, `Display.resx`, and the per-page files under `Pages/`. |
-| `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes, the gear-mod service, localization support (`SupportedCulture`, `CulturePreference`, `DisplayText`), and the per-browser preference store and theme applier (`Preferences`, `PreferenceCookies`, `ThemePreference`, `ThemeApplier`). |
+| `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes, the gear-mod service, localization support (`SupportedCulture`, `CulturePreference`, `DisplayText`), the per-browser preference store and theme applier (`Preferences`, `PreferenceCookies`, `ThemePreference`, `ThemeApplier`), and the hosting helpers (`ContentRootLocator`, `HostAddresses`, `BrowserLaunch`). |
 | `Division 2 Item Tracker/Services/ProtoTrack/` | Options, atlas locator, HTTP source, JSON parser. |
 | `Division 2 Item Tracker/wwwroot/` | Static assets: the theme tokens in `css/app.css`, Bootstrap, the application icon (`favicon.svg`, `favicon.png`, `apple-touch-icon.png`), and the scripts for hover placement and preference cookies. |
 | `Division 2 Item Tracker/Tests/` | xUnit tests for the atlas locator, JSON parser, storage logic, the gear-mod catalog and service, preferences, and localization. |
@@ -404,7 +420,7 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.404, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 230 tests covering the atlas locator, JSON
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 262 tests covering the atlas locator, JSON
   parser classification, the page guard, sync upsert/deactivation/classification and source-id
   adoption, the checklist filters (including the search-triggered reveal of collected items) and
   group ordering, the hover-detail attribute splitting and wiki URL encoding, the dashboard summary
