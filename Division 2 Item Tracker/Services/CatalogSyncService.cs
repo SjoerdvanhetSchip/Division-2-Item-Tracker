@@ -18,20 +18,20 @@ public sealed class CatalogSyncService(
 {
     public async Task<SyncResult> SyncAsync(IReadOnlyList<CatalogEntry> entries, CancellationToken cancellationToken)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var now = timeProvider.GetUtcNow().UtcDateTime;
-        var storedItems = await db.Items.ToListAsync(cancellationToken);
-        var byId = storedItems.ToDictionary(item => item.SourceId, StringComparer.Ordinal);
-        var byName = BuildNameIndex(storedItems);
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        DateTime now = timeProvider.GetUtcNow().UtcDateTime;
+        List<Item> storedItems = await db.Items.ToListAsync(cancellationToken);
+        Dictionary<string, Item> byId = storedItems.ToDictionary(item => item.SourceId, StringComparer.Ordinal);
+        Dictionary<NameKey, List<Item>> byName = BuildNameIndex(storedItems);
 
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var added = 0;
-        var updated = 0;
+        HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+        int added = 0;
+        int updated = 0;
 
-        foreach (var entry in entries)
+        foreach (CatalogEntry entry in entries)
         {
             seen.Add(entry.SourceId);
-            if (byId.TryGetValue(entry.SourceId, out var item))
+            if (byId.TryGetValue(entry.SourceId, out Item? item))
             {
                 RemoveFromNameIndex(byName, item);
                 if (Apply(item, entry, now))
@@ -43,7 +43,7 @@ public sealed class CatalogSyncService(
                 continue;
             }
 
-            var candidate = FindAdoptionCandidate(byName, entry);
+            Item? candidate = FindAdoptionCandidate(byName, entry);
             if (candidate is not null)
             {
                 RemoveFromNameIndex(byName, candidate);
@@ -78,14 +78,14 @@ public sealed class CatalogSyncService(
             added++;
         }
 
-        var deactivated = 0;
-        foreach (var item in storedItems.Where(item => item.IsActive && !seen.Contains(item.SourceId)))
+        int deactivated = 0;
+        foreach (Item? item in storedItems.Where(item => item.IsActive && !seen.Contains(item.SourceId)))
         {
             item.IsActive = false;
             deactivated++;
         }
 
-        var state = await db.SyncStates.FindAsync(new object[] { CatalogSyncState.SingletonId }, cancellationToken);
+        CatalogSyncState? state = await db.SyncStates.FindAsync(new object[] { CatalogSyncState.SingletonId }, cancellationToken);
         if (state is null)
         {
             state = new CatalogSyncState();
@@ -108,8 +108,8 @@ public sealed class CatalogSyncService(
     /// <summary>Stores the reason a refresh failed so the UI can show it after a restart.</summary>
     public async Task RecordFailureAsync(string message, CancellationToken cancellationToken)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var state = await db.SyncStates.FindAsync(new object[] { CatalogSyncState.SingletonId }, cancellationToken);
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        CatalogSyncState? state = await db.SyncStates.FindAsync(new object[] { CatalogSyncState.SingletonId }, cancellationToken);
         if (state is null)
         {
             state = new CatalogSyncState();
@@ -123,7 +123,7 @@ public sealed class CatalogSyncService(
 
     private static bool Apply(Item item, CatalogEntry entry, DateTime now)
     {
-        var changed = item.Name != entry.Name
+        bool changed = item.Name != entry.Name
                       || item.Rarity != entry.Rarity
                       || item.Category != entry.Category
                       || item.Slot != entry.Slot
@@ -155,8 +155,8 @@ public sealed class CatalogSyncService(
 
     private static Dictionary<NameKey, List<Item>> BuildNameIndex(IEnumerable<Item> items)
     {
-        var index = new Dictionary<NameKey, List<Item>>();
-        foreach (var item in items)
+        Dictionary<NameKey, List<Item>> index = new Dictionary<NameKey, List<Item>>();
+        foreach (Item item in items)
         {
             AddToNameIndex(index, item);
         }
@@ -166,13 +166,13 @@ public sealed class CatalogSyncService(
 
     private static void AddToNameIndex(Dictionary<NameKey, List<Item>> index, Item item)
     {
-        var key = NameKeyFor(item);
+        NameKey key = NameKeyFor(item);
         if (key.Name.Length == 0)
         {
             return;
         }
 
-        if (!index.TryGetValue(key, out var matches))
+        if (!index.TryGetValue(key, out List<Item>? matches))
         {
             matches = [];
             index[key] = matches;
@@ -183,8 +183,8 @@ public sealed class CatalogSyncService(
 
     private static void RemoveFromNameIndex(Dictionary<NameKey, List<Item>> index, Item item)
     {
-        var key = NameKeyFor(item);
-        if (!index.TryGetValue(key, out var matches))
+        NameKey key = NameKeyFor(item);
+        if (!index.TryGetValue(key, out List<Item>? matches))
         {
             return;
         }
@@ -200,8 +200,8 @@ public sealed class CatalogSyncService(
         Dictionary<NameKey, List<Item>> index,
         CatalogEntry entry)
     {
-        var key = new NameKey(NormalizeName(entry.Name), entry.Category, entry.Rarity);
-        return key.Name.Length > 0 && index.TryGetValue(key, out var matches) && matches.Count == 1
+        NameKey key = new NameKey(NormalizeName(entry.Name), entry.Category, entry.Rarity);
+        return key.Name.Length > 0 && index.TryGetValue(key, out List<Item>? matches) && matches.Count == 1
             ? matches[0]
             : null;
     }
@@ -220,9 +220,9 @@ public sealed class CatalogSyncService(
             return string.Empty;
         }
 
-        var decomposed = name.Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder(decomposed.Length);
-        foreach (var character in decomposed)
+        string decomposed = name.Normalize(NormalizationForm.FormD);
+        StringBuilder builder = new StringBuilder(decomposed.Length);
+        foreach (char character in decomposed)
         {
             if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
             {

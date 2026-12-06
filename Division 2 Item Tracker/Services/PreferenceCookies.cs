@@ -20,7 +20,7 @@ public static class PreferenceCookies
     /// <summary>Returns every readable preference cookie on the request, keyed by cookie name.</summary>
     public static IReadOnlyDictionary<string, string> ReadAll(IRequestCookieCollection cookies)
     {
-        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (string name in cookies.Keys)
         {
             if (!name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))

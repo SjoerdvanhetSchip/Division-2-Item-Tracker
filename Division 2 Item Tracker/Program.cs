@@ -1,3 +1,4 @@
+using System.Globalization;
 using Division_2_Item_Tracker;
 using Division_2_Item_Tracker.Data;
 using Division_2_Item_Tracker.Services;
@@ -7,7 +8,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -15,7 +16,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
 builder.Services.Configure<RequestLocalizationOptions>(options =>
 {
-    var cultures = SupportedCulture.All.Select(culture => culture.Culture).ToList();
+    List<CultureInfo> cultures = SupportedCulture.All.Select(culture => culture.Culture).ToList();
 
     options.DefaultRequestCulture = new RequestCulture(SupportedCulture.Default.Culture);
     options.SupportedCultures = cultures;
@@ -34,7 +35,7 @@ builder.Services.AddDbContextFactory<ItemTrackerDbContext>(options =>
 builder.Services.Configure<CatalogOptions>(builder.Configuration.GetSection(CatalogOptions.SectionName));
 builder.Services.AddHttpClient(ProtoTrackCatalogSource.HttpClientName, (serviceProvider, client) =>
 {
-    var options = serviceProvider.GetRequiredService<IOptions<CatalogOptions>>().Value;
+    CatalogOptions options = serviceProvider.GetRequiredService<IOptions<CatalogOptions>>().Value;
     client.BaseAddress = new Uri(options.BaseAddress);
 });
 builder.Services.AddSingleton<ProtoTrackCatalogSource>();
@@ -51,7 +52,7 @@ builder.Services.AddScoped<Preferences>();
 builder.Services.AddScoped<ThemeApplier>();
 builder.Services.AddHostedService<CatalogStartupSync>();
 
-var app = builder.Build();
+WebApplication app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -67,10 +68,10 @@ app.UseAntiforgery();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
-using (var scope = app.Services.CreateScope())
+using (IServiceScope scope = app.Services.CreateScope())
 {
-    var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<ItemTrackerDbContext>>();
-    await using var db = await dbFactory.CreateDbContextAsync();
+    IDbContextFactory<ItemTrackerDbContext> dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<ItemTrackerDbContext>>();
+    await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync();
     await DatabaseInitializer.InitializeAsync(db);
 }
 
@@ -80,9 +81,9 @@ await app.RunAsync();
 // instead of in whatever directory happened to start the process.
 static string BuildConnectionString(WebApplicationBuilder builder)
 {
-    var configured = builder.Configuration.GetConnectionString("ItemTracker")
+    string configured = builder.Configuration.GetConnectionString("ItemTracker")
                      ?? "Data Source=itemtracker.db";
-    var sqlite = new SqliteConnectionStringBuilder(configured);
+    SqliteConnectionStringBuilder sqlite = new SqliteConnectionStringBuilder(configured);
 
     if (!Path.IsPathRooted(sqlite.DataSource))
     {

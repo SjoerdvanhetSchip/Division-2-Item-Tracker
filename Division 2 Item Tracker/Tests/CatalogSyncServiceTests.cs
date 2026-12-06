@@ -1,3 +1,4 @@
+using Division_2_Item_Tracker.Data;
 using Division_2_Item_Tracker.Models;
 using Division_2_Item_Tracker.Services;
 using Division_2_Item_Tracker.Services.ProtoTrack;
@@ -17,18 +18,18 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task SyncAsync_NewItems_AddsEveryItemAndRecordsTheSync()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
 
-        var result = await service.SyncAsync(
+        SyncResult result = await service.SyncAsync(
             [BuildEntry("exotic-weapon-a", "St. Elmo's Engine"), BuildEntry("named-gear-b", "Ammo Dump")],
             CancellationToken.None);
 
         Assert.Equal(2, result.Added);
         Assert.Equal(2, result.ItemCount);
 
-        await using var db = _database.Factory.CreateDbContext();
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
         Assert.Equal(2, await db.Items.CountAsync());
-        var state = await db.SyncStates.SingleAsync();
+        CatalogSyncState state = await db.SyncStates.SingleAsync();
         Assert.Equal(2, state.ItemCount);
         Assert.Equal(_clock.Now.UtcDateTime, state.LastSuccessfulSyncUtc);
         Assert.Null(state.LastError);
@@ -37,13 +38,13 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task SyncAsync_CollectedItem_KeepsTheCollectionTimestamp()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
         await service.SyncAsync([BuildEntry("exotic-weapon-a", "Old name")], CancellationToken.None);
 
-        var collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
-        await using (var db = _database.Factory.CreateDbContext())
+        DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
-            var item = await db.Items.SingleAsync();
+            Item item = await db.Items.SingleAsync();
             item.CollectedUtc = collectedAt;
             await db.SaveChangesAsync();
         }
@@ -51,8 +52,8 @@ public sealed class CatalogSyncServiceTests : IDisposable
         _clock.Now = _clock.Now.AddDays(1);
         await service.SyncAsync([BuildEntry("exotic-weapon-a", "New name")], CancellationToken.None);
 
-        await using var verify = _database.Factory.CreateDbContext();
-        var stored = await verify.Items.SingleAsync();
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await verify.Items.SingleAsync();
         Assert.Equal("New name", stored.Name);
         Assert.Equal(collectedAt, stored.CollectedUtc);
     }
@@ -60,17 +61,17 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task SyncAsync_ItemMissingFromSource_DeactivatesWithoutDeleting()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
         await service.SyncAsync(
             [BuildEntry("exotic-weapon-a", "St. Elmo's Engine"), BuildEntry("named-gear-b", "Ammo Dump")],
             CancellationToken.None);
 
-        var result = await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
+        SyncResult result = await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
 
         Assert.Equal(1, result.Deactivated);
 
-        await using var db = _database.Factory.CreateDbContext();
-        var inactive = await db.Items.SingleAsync(item => item.SourceId == "named-gear-b");
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        Item inactive = await db.Items.SingleAsync(item => item.SourceId == "named-gear-b");
         Assert.False(inactive.IsActive);
         Assert.Equal(2, await db.Items.CountAsync());
     }
@@ -78,27 +79,27 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task SyncAsync_ItemReturnsToSource_ReactivatesIt()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
         await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
         await service.SyncAsync([], CancellationToken.None);
 
         await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
 
-        await using var db = _database.Factory.CreateDbContext();
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
         Assert.True((await db.Items.SingleAsync()).IsActive);
     }
 
     [Fact]
     public async Task SyncAsync_GearEntry_StoresGearSlotAndNoWeaponType()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
 
         await service.SyncAsync(
             [BuildEntry("named-gear-b", "Ammo Dump", ItemCategory.Gear, "Chest", GearSlot.Chest)],
             CancellationToken.None);
 
-        await using var db = _database.Factory.CreateDbContext();
-        var stored = await db.Items.SingleAsync();
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        Item stored = await db.Items.SingleAsync();
         Assert.Equal(ItemCategory.Gear, stored.Category);
         Assert.Equal(GearSlot.Chest, stored.GearSlot);
         Assert.Null(stored.WeaponType);
@@ -107,14 +108,14 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task SyncAsync_WeaponEntry_StoresWeaponTypeAndNoGearSlot()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
 
         await service.SyncAsync(
             [BuildEntry("exotic-weapon-a", "Test LMG", slot: "LMG", weaponType: WeaponType.LightMachineGun)],
             CancellationToken.None);
 
-        await using var db = _database.Factory.CreateDbContext();
-        var stored = await db.Items.SingleAsync();
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        Item stored = await db.Items.SingleAsync();
         Assert.Equal(ItemCategory.Weapon, stored.Category);
         Assert.Equal(WeaponType.LightMachineGun, stored.WeaponType);
         Assert.Null(stored.GearSlot);
@@ -123,14 +124,14 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task SyncAsync_UnknownSlotText_StoresRawTextWithEmptyTypes()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
 
         await service.SyncAsync(
             [BuildEntry("exotic-weapon-a", "Test Crossbow", slot: "Crossbow")],
             CancellationToken.None);
 
-        await using var db = _database.Factory.CreateDbContext();
-        var stored = await db.Items.SingleAsync();
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        Item stored = await db.Items.SingleAsync();
         Assert.Equal("Crossbow", stored.Slot);
         Assert.Null(stored.GearSlot);
         Assert.Null(stored.WeaponType);
@@ -139,14 +140,14 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task SyncAsync_OtherEntry_StoresNoType()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
 
         await service.SyncAsync(
             [BuildEntry("mystery-item-a", "Mystery", ItemCategory.Other, "Crossbow")],
             CancellationToken.None);
 
-        await using var db = _database.Factory.CreateDbContext();
-        var stored = await db.Items.SingleAsync();
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        Item stored = await db.Items.SingleAsync();
         Assert.Equal(ItemCategory.Other, stored.Category);
         Assert.Null(stored.GearSlot);
         Assert.Null(stored.WeaponType);
@@ -155,19 +156,19 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task SyncAsync_TypeChanges_UpdatesTheItemAndCountsIt()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
         await service.SyncAsync(
             [BuildEntry("exotic-weapon-a", "Test Rifle", slot: "Rifle", weaponType: WeaponType.Rifle)],
             CancellationToken.None);
 
-        var result = await service.SyncAsync(
+        SyncResult result = await service.SyncAsync(
             [BuildEntry("exotic-weapon-a", "Test Rifle", slot: "Marksman Rifle", weaponType: WeaponType.MarksmanRifle)],
             CancellationToken.None);
 
         Assert.Equal(1, result.Updated);
 
-        await using var db = _database.Factory.CreateDbContext();
-        var stored = await db.Items.SingleAsync();
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        Item stored = await db.Items.SingleAsync();
         Assert.Equal("Marksman Rifle", stored.Slot);
         Assert.Equal(WeaponType.MarksmanRifle, stored.WeaponType);
     }
@@ -175,33 +176,33 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task SyncAsync_EmptyTypeBecomesRecognized_ReclassifiesTheItem()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
         await service.SyncAsync(
             [BuildEntry("exotic-weapon-a", "Test Rifle", slot: "Marksman Rifle")],
             CancellationToken.None);
 
-        var result = await service.SyncAsync(
+        SyncResult result = await service.SyncAsync(
             [BuildEntry("exotic-weapon-a", "Test Rifle", slot: "Marksman Rifle", weaponType: WeaponType.MarksmanRifle)],
             CancellationToken.None);
 
         Assert.Equal(1, result.Updated);
 
-        await using var db = _database.Factory.CreateDbContext();
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
         Assert.Equal(WeaponType.MarksmanRifle, (await db.Items.SingleAsync()).WeaponType);
     }
 
     [Fact]
     public async Task SyncAsync_CollectedItemTypeChanges_KeepsTheCollectionTimestamp()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
         await service.SyncAsync(
             [BuildEntry("exotic-weapon-a", "Test Rifle", slot: "Rifle", weaponType: WeaponType.Rifle)],
             CancellationToken.None);
 
-        var collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
-        await using (var db = _database.Factory.CreateDbContext())
+        DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
-            var item = await db.Items.SingleAsync();
+            Item item = await db.Items.SingleAsync();
             item.CollectedUtc = collectedAt;
             await db.SaveChangesAsync();
         }
@@ -210,8 +211,8 @@ public sealed class CatalogSyncServiceTests : IDisposable
             [BuildEntry("exotic-weapon-a", "Test Rifle", slot: "Marksman Rifle", weaponType: WeaponType.MarksmanRifle)],
             CancellationToken.None);
 
-        await using var verify = _database.Factory.CreateDbContext();
-        var stored = await verify.Items.SingleAsync();
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await verify.Items.SingleAsync();
         Assert.Equal(WeaponType.MarksmanRifle, stored.WeaponType);
         Assert.Equal(collectedAt, stored.CollectedUtc);
     }
@@ -219,20 +220,20 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task SyncAsync_NewSourceIdWithSingleNameMatch_AdoptsRowAndKeepsCollection()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
         await service.SyncAsync([BuildEntry("exotic-weapon-old", "St. Elmo's Engine")], CancellationToken.None);
 
-        var firstSeen = _clock.Now.UtcDateTime;
-        var collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
-        await using (var db = _database.Factory.CreateDbContext())
+        DateTime firstSeen = _clock.Now.UtcDateTime;
+        DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
-            var item = await db.Items.SingleAsync();
+            Item item = await db.Items.SingleAsync();
             item.CollectedUtc = collectedAt;
             await db.SaveChangesAsync();
         }
 
         _clock.Now = _clock.Now.AddDays(1);
-        var result = await service.SyncAsync(
+        SyncResult result = await service.SyncAsync(
             [BuildEntry("st-elmo-s-engine", "St. Elmo's Engine")],
             CancellationToken.None);
 
@@ -240,8 +241,8 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(1, result.Updated);
         Assert.Equal(0, result.Deactivated);
 
-        await using var verify = _database.Factory.CreateDbContext();
-        var stored = await verify.Items.SingleAsync();
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await verify.Items.SingleAsync();
         Assert.Equal("st-elmo-s-engine", stored.SourceId);
         Assert.Equal(collectedAt, stored.CollectedUtc);
         Assert.Equal(firstSeen, stored.FirstSeenUtc);
@@ -251,42 +252,42 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task SyncAsync_NameDiffersByPunctuationAndCase_AdoptsRow()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
         await service.SyncAsync(
             [BuildEntry("named-gear-old", "Anarchist's Cookbook", ItemCategory.Gear, "Backpack", GearSlot.Backpack, rarity: ItemRarity.Named)],
             CancellationToken.None);
 
-        var result = await service.SyncAsync(
+        SyncResult result = await service.SyncAsync(
             [BuildEntry("anarchist-s-cookbook", "anarchists cookbook", ItemCategory.Gear, "Backpack", GearSlot.Backpack, rarity: ItemRarity.Named)],
             CancellationToken.None);
 
         Assert.Equal(0, result.Added);
         Assert.Equal(1, result.Updated);
 
-        await using var db = _database.Factory.CreateDbContext();
-        var stored = await db.Items.SingleAsync();
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        Item stored = await db.Items.SingleAsync();
         Assert.Equal("anarchist-s-cookbook", stored.SourceId);
     }
 
     [Fact]
     public async Task SyncAsync_InactiveRowWithMatchingName_IsAdoptedAndReactivated()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
         await service.SyncAsync(
             [BuildEntry("named-gear-old", "Ammo Dump", ItemCategory.Gear, "Holster", GearSlot.Holster, rarity: ItemRarity.Named)],
             CancellationToken.None);
 
-        var collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
-        await using (var db = _database.Factory.CreateDbContext())
+        DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
-            var item = await db.Items.SingleAsync();
+            Item item = await db.Items.SingleAsync();
             item.CollectedUtc = collectedAt;
             await db.SaveChangesAsync();
         }
 
         await service.SyncAsync([], CancellationToken.None);
 
-        var result = await service.SyncAsync(
+        SyncResult result = await service.SyncAsync(
             [BuildEntry("ammo-dump", "Ammo Dump", ItemCategory.Gear, "Holster", GearSlot.Holster, rarity: ItemRarity.Named)],
             CancellationToken.None);
 
@@ -294,8 +295,8 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(1, result.Updated);
         Assert.Equal(0, result.Deactivated);
 
-        await using var verify = _database.Factory.CreateDbContext();
-        var stored = await verify.Items.SingleAsync();
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await verify.Items.SingleAsync();
         Assert.Equal("ammo-dump", stored.SourceId);
         Assert.True(stored.IsActive);
         Assert.Equal(collectedAt, stored.CollectedUtc);
@@ -304,9 +305,9 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task SyncAsync_AmbiguousNameMatch_InsertsNewRowAndKeepsExistingCollectionState()
     {
-        var collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
-        var seededAt = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
-        await using (var db = _database.Factory.CreateDbContext())
+        DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        DateTime seededAt = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
             db.Items.AddRange(
                 new Item
@@ -337,7 +338,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
             await db.SaveChangesAsync();
         }
 
-        var result = await CreateService().SyncAsync(
+        SyncResult result = await CreateService().SyncAsync(
             [BuildEntry("ammo-dump", "Ammo Dump", ItemCategory.Gear, "Holster", GearSlot.Holster, rarity: ItemRarity.Named)],
             CancellationToken.None);
 
@@ -345,12 +346,12 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(0, result.Updated);
         Assert.Equal(2, result.Deactivated);
 
-        await using var verify = _database.Factory.CreateDbContext();
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
         Assert.Equal(3, await verify.Items.CountAsync());
-        var inserted = await verify.Items.SingleAsync(item => item.SourceId == "ammo-dump");
+        Item inserted = await verify.Items.SingleAsync(item => item.SourceId == "ammo-dump");
         Assert.True(inserted.IsActive);
         Assert.Null(inserted.CollectedUtc);
-        var seeded = await verify.Items.SingleAsync(item => item.SourceId == "named-gear-dup-a");
+        Item seeded = await verify.Items.SingleAsync(item => item.SourceId == "named-gear-dup-a");
         Assert.False(seeded.IsActive);
         Assert.Equal(collectedAt, seeded.CollectedUtc);
     }
@@ -358,28 +359,28 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task SyncAsync_NoNameMatch_InsertsNewRow()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
         await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
 
-        var result = await service.SyncAsync([BuildEntry("backfire", "Backfire")], CancellationToken.None);
+        SyncResult result = await service.SyncAsync([BuildEntry("backfire", "Backfire")], CancellationToken.None);
 
         Assert.Equal(1, result.Added);
         Assert.Equal(0, result.Updated);
         Assert.Equal(1, result.Deactivated);
 
-        await using var db = _database.Factory.CreateDbContext();
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
         Assert.Equal(2, await db.Items.CountAsync());
     }
 
     [Fact]
     public async Task SyncAsync_NameMatchesButCategoryDiffers_InsertsNewRow()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
         await service.SyncAsync(
             [BuildEntry("named-gear-old", "Ammo Dump", ItemCategory.Gear, "Holster", GearSlot.Holster, rarity: ItemRarity.Named)],
             CancellationToken.None);
 
-        var result = await service.SyncAsync(
+        SyncResult result = await service.SyncAsync(
             [BuildEntry("named-weapon-ammo-dump", "Ammo Dump", ItemCategory.Weapon, "Rifle", weaponType: WeaponType.Rifle, rarity: ItemRarity.Named)],
             CancellationToken.None);
 
@@ -387,17 +388,17 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(0, result.Updated);
         Assert.Equal(1, result.Deactivated);
 
-        await using var db = _database.Factory.CreateDbContext();
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
         Assert.Equal(2, await db.Items.CountAsync());
     }
 
     [Fact]
     public async Task SyncAsync_TwoEntriesWithTheSameName_AdoptOneRowAndInsertTheOther()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
         await service.SyncAsync([BuildEntry("exotic-weapon-old", "St. Elmo's Engine")], CancellationToken.None);
 
-        var result = await service.SyncAsync(
+        SyncResult result = await service.SyncAsync(
             [
                 BuildEntry("st-elmo-s-engine", "St. Elmo's Engine"),
                 BuildEntry("st-elmo-clone", "St. Elmo's Engine")
@@ -408,8 +409,8 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(1, result.Updated);
         Assert.Equal(0, result.Deactivated);
 
-        await using var db = _database.Factory.CreateDbContext();
-        var ids = await db.Items.Select(item => item.SourceId).ToListAsync();
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        List<string> ids = await db.Items.Select(item => item.SourceId).ToListAsync();
         Assert.Contains("st-elmo-s-engine", ids);
         Assert.Contains("st-elmo-clone", ids);
         Assert.DoesNotContain("exotic-weapon-old", ids);
@@ -418,15 +419,15 @@ public sealed class CatalogSyncServiceTests : IDisposable
     [Fact]
     public async Task RecordFailureAsync_KeepsLastSuccessAndStoresTheError()
     {
-        var service = CreateService();
+        CatalogSyncService service = CreateService();
         await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
-        var lastSuccess = _clock.Now.UtcDateTime;
+        DateTime lastSuccess = _clock.Now.UtcDateTime;
 
         _clock.Now = _clock.Now.AddHours(1);
         await service.RecordFailureAsync("ProtoTrack is unreachable.", CancellationToken.None);
 
-        await using var db = _database.Factory.CreateDbContext();
-        var state = await db.SyncStates.SingleAsync();
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        CatalogSyncState state = await db.SyncStates.SingleAsync();
         Assert.Equal(lastSuccess, state.LastSuccessfulSyncUtc);
         Assert.Equal("ProtoTrack is unreachable.", state.LastError);
         Assert.Equal(_clock.Now.UtcDateTime, state.LastAttemptUtc);

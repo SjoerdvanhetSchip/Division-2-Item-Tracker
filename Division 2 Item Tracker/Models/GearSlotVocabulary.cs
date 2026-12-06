@@ -22,8 +22,8 @@ public static class GearSlotVocabulary
     /// <summary>Matches slot text case-insensitively against the canonical labels.</summary>
     public static bool TryParse(string? text, out GearSlot value)
     {
-        var trimmed = text?.Trim() ?? string.Empty;
-        foreach (var entry in Entries)
+        string trimmed = text?.Trim() ?? string.Empty;
+        foreach ((GearSlot Value, string Label) entry in Entries)
         {
             if (entry.Label.Equals(trimmed, StringComparison.OrdinalIgnoreCase))
             {
@@ -42,7 +42,7 @@ public static class GearSlotVocabulary
     /// </summary>
     public static int Rank(GearSlot value)
     {
-        for (var index = 0; index < Entries.Length; index++)
+        for (int index = 0; index < Entries.Length; index++)
         {
             if (Entries[index].Value == value)
             {
@@ -56,7 +56,7 @@ public static class GearSlotVocabulary
     /// <summary>Returns the canonical label, falling back to the enum name for an unknown value.</summary>
     public static string Label(GearSlot value)
     {
-        foreach (var entry in Entries)
+        foreach ((GearSlot Value, string Label) entry in Entries)
         {
             if (entry.Value == value)
             {

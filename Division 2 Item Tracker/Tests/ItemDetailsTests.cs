@@ -7,7 +7,7 @@ public sealed class ItemDetailsTests
     [Fact]
     public void SplitAttributes_MultiAttributeSummary_ReturnsEachTrimmedEntry()
     {
-        var attributes = ItemDetails.SplitAttributes(
+        IReadOnlyList<string> attributes = ItemDetails.SplitAttributes(
             "Weapon Damage +15% · Critical Hit Chance +10% · Headshot Damage +20%");
 
         Assert.Equal(
@@ -29,7 +29,7 @@ public sealed class ItemDetailsTests
     [Fact]
     public void BuildWikiSearchUrl_NameWithSpacesAndApostrophe_EncodesTheQuery()
     {
-        var url = ItemDetails.BuildWikiSearchUrl("Coyote's Mask");
+        string url = ItemDetails.BuildWikiSearchUrl("Coyote's Mask");
 
         Assert.Equal(
             "https://thedivision.fandom.com/wiki/Special:Search?query=Coyote%27s%20Mask",

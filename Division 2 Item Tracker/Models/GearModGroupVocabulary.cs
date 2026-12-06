@@ -22,7 +22,7 @@ public static class GearModGroupVocabulary
     /// </summary>
     public static int Rank(GearModGroup value)
     {
-        for (var index = 0; index < Entries.Length; index++)
+        for (int index = 0; index < Entries.Length; index++)
         {
             if (Entries[index].Value == value)
             {
@@ -36,7 +36,7 @@ public static class GearModGroupVocabulary
     /// <summary>Returns the canonical label, falling back to the enum name for an unknown value.</summary>
     public static string Label(GearModGroup value)
     {
-        foreach (var entry in Entries)
+        foreach ((GearModGroup Value, string Label) entry in Entries)
         {
             if (entry.Value == value)
             {

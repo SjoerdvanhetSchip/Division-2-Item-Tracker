@@ -8,7 +8,7 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void GetTypeOptions_NoCategory_ReturnsGearSlotsBeforeWeaponTypes()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest),
             BuildItem(2, ItemCategory.Gear, gearSlot: GearSlot.Mask),
@@ -16,7 +16,7 @@ public sealed class ChecklistFilterTests
             BuildItem(4, ItemCategory.Weapon, weaponType: WeaponType.SubmachineGun)
         };
 
-        var options = ChecklistFilter.GetTypeOptions(items, category: null);
+        IReadOnlyList<ItemTypeOption> options = ChecklistFilter.GetTypeOptions(items, category: null);
 
         Assert.Equal(["Mask", "Chest", "Assault Rifle", "SMG"], options.Select(option => option.Label));
     }
@@ -24,14 +24,14 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void GetTypeOptions_Gear_ReturnsOnlyOccurringGearSlots()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest),
             BuildItem(2, ItemCategory.Gear, gearSlot: GearSlot.Mask),
             BuildItem(3, ItemCategory.Weapon, weaponType: WeaponType.AssaultRifle)
         };
 
-        var options = ChecklistFilter.GetTypeOptions(items, ItemCategory.Gear);
+        IReadOnlyList<ItemTypeOption> options = ChecklistFilter.GetTypeOptions(items, ItemCategory.Gear);
 
         Assert.Equal(["Mask", "Chest"], options.Select(option => option.Label));
     }
@@ -39,14 +39,14 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void GetTypeOptions_Weapons_ReturnsOnlyOccurringWeaponTypes()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest),
             BuildItem(2, ItemCategory.Weapon, weaponType: WeaponType.AssaultRifle),
             BuildItem(3, ItemCategory.Weapon, weaponType: WeaponType.SubmachineGun)
         };
 
-        var options = ChecklistFilter.GetTypeOptions(items, ItemCategory.Weapon);
+        IReadOnlyList<ItemTypeOption> options = ChecklistFilter.GetTypeOptions(items, ItemCategory.Weapon);
 
         Assert.Equal(["Assault Rifle", "SMG"], options.Select(option => option.Label));
     }
@@ -54,7 +54,7 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void GetTypeOptions_AllWeaponTypes_ReturnsTheCanonicalSequence()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Pistol),
             BuildItem(2, ItemCategory.Weapon, weaponType: WeaponType.Rifle),
@@ -65,7 +65,7 @@ public sealed class ChecklistFilterTests
             BuildItem(7, ItemCategory.Weapon, weaponType: WeaponType.LightMachineGun)
         };
 
-        var options = ChecklistFilter.GetTypeOptions(items, ItemCategory.Weapon);
+        IReadOnlyList<ItemTypeOption> options = ChecklistFilter.GetTypeOptions(items, ItemCategory.Weapon);
 
         Assert.Equal(
             ["LMG", "Assault Rifle", "SMG", "Shotgun", "Marksman Rifle", "Rifle", "Pistol"],
@@ -75,9 +75,9 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void GetTypeOptions_Other_ReturnsNoOptions()
     {
-        var items = new[] { BuildItem(1, ItemCategory.Other, slot: "Crossbow") };
+        Item[] items = new[] { BuildItem(1, ItemCategory.Other, slot: "Crossbow") };
 
-        var options = ChecklistFilter.GetTypeOptions(items, ItemCategory.Other);
+        IReadOnlyList<ItemTypeOption> options = ChecklistFilter.GetTypeOptions(items, ItemCategory.Other);
 
         Assert.Empty(options);
     }
@@ -85,29 +85,29 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void GetTypeOptions_UnknownType_IsNotOffered()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest),
             BuildItem(2, ItemCategory.Gear, slot: "Crossbow")
         };
 
-        var options = ChecklistFilter.GetTypeOptions(items, ItemCategory.Gear);
+        IReadOnlyList<ItemTypeOption> options = ChecklistFilter.GetTypeOptions(items, ItemCategory.Gear);
 
-        var option = Assert.Single(options);
+        ItemTypeOption option = Assert.Single(options);
         Assert.Equal(GearSlot.Chest, option.GearSlot);
     }
 
     [Fact]
     public void NormalizeType_GearSlotAfterSwitchingToWeapons_IsCleared()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest),
             BuildItem(2, ItemCategory.Weapon, weaponType: WeaponType.Rifle)
         };
-        var chest = new ItemTypeOption(ItemCategory.Gear, "Chest", GearSlot.Chest, null);
+        ItemTypeOption chest = new ItemTypeOption(ItemCategory.Gear, "Chest", GearSlot.Chest, null);
 
-        var normalized = ChecklistFilter.NormalizeType(chest, items, ItemCategory.Weapon);
+        ItemTypeOption? normalized = ChecklistFilter.NormalizeType(chest, items, ItemCategory.Weapon);
 
         Assert.Null(normalized);
     }
@@ -115,10 +115,10 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void NormalizeType_TypeStillOccursInCategory_IsKept()
     {
-        var items = new[] { BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Rifle) };
-        var rifle = new ItemTypeOption(ItemCategory.Weapon, "Rifle", null, WeaponType.Rifle);
+        Item[] items = new[] { BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Rifle) };
+        ItemTypeOption rifle = new ItemTypeOption(ItemCategory.Weapon, "Rifle", null, WeaponType.Rifle);
 
-        var normalized = ChecklistFilter.NormalizeType(rifle, items, ItemCategory.Weapon);
+        ItemTypeOption? normalized = ChecklistFilter.NormalizeType(rifle, items, ItemCategory.Weapon);
 
         Assert.Equal(rifle, normalized);
     }
@@ -126,10 +126,10 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void NormalizeType_OtherCategory_ClearsTheType()
     {
-        var items = new[] { BuildItem(1, ItemCategory.Other, slot: "Crossbow") };
-        var chest = new ItemTypeOption(ItemCategory.Gear, "Chest", GearSlot.Chest, null);
+        Item[] items = new[] { BuildItem(1, ItemCategory.Other, slot: "Crossbow") };
+        ItemTypeOption chest = new ItemTypeOption(ItemCategory.Gear, "Chest", GearSlot.Chest, null);
 
-        var normalized = ChecklistFilter.NormalizeType(chest, items, ItemCategory.Other);
+        ItemTypeOption? normalized = ChecklistFilter.NormalizeType(chest, items, ItemCategory.Other);
 
         Assert.Null(normalized);
     }
@@ -137,19 +137,19 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void Apply_RarityCategoryAndType_ShowsOnlyItemsMatchingAll()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest, rarity: ItemRarity.Exotic, name: "Exotic chest"),
             BuildItem(2, ItemCategory.Gear, gearSlot: GearSlot.Chest, rarity: ItemRarity.Named, name: "Named chest"),
             BuildItem(3, ItemCategory.Gear, gearSlot: GearSlot.Mask, rarity: ItemRarity.Exotic, name: "Exotic mask"),
             BuildItem(4, ItemCategory.Weapon, weaponType: WeaponType.Rifle, rarity: ItemRarity.Exotic, name: "Exotic rifle")
         };
-        var filters = new ItemFilters(
+        ItemFilters filters = new ItemFilters(
             Rarity: ItemRarity.Exotic,
             Category: ItemCategory.Gear,
             Type: new ItemTypeOption(ItemCategory.Gear, "Chest", GearSlot.Chest, null));
 
-        var result = ChecklistFilter.Apply(items, filters);
+        IReadOnlyList<Item> result = ChecklistFilter.Apply(items, filters);
 
         Assert.Equal(["Exotic chest"], result.Select(item => item.Name));
     }
@@ -157,15 +157,15 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void Apply_Search_MatchesKnownAndUnknownSlotText()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest, slot: "Chest", name: "Known"),
             BuildItem(2, ItemCategory.Gear, slot: "Crossbow", name: "Unknown"),
             BuildItem(3, ItemCategory.Weapon, weaponType: WeaponType.Rifle, name: "Rifle")
         };
 
-        var known = ChecklistFilter.Apply(items, new ItemFilters(Search: "ches"));
-        var unknown = ChecklistFilter.Apply(items, new ItemFilters(Search: "cross"));
+        IReadOnlyList<Item> known = ChecklistFilter.Apply(items, new ItemFilters(Search: "ches"));
+        IReadOnlyList<Item> unknown = ChecklistFilter.Apply(items, new ItemFilters(Search: "cross"));
 
         Assert.Equal(["Known"], known.Select(item => item.Name));
         Assert.Equal(["Unknown"], unknown.Select(item => item.Name));
@@ -174,13 +174,13 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void Apply_Search_MatchesAcquisitionText()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, name: "Chest", acquisition: "Camp White Oak · Black Tusk boss"),
             BuildItem(2, ItemCategory.Weapon, name: "Rifle", acquisition: "Exotic Caches")
         };
 
-        var result = ChecklistFilter.Apply(items, new ItemFilters(Search: "White Oak"));
+        IReadOnlyList<Item> result = ChecklistFilter.Apply(items, new ItemFilters(Search: "White Oak"));
 
         Assert.Equal(["Chest"], result.Select(item => item.Name));
     }
@@ -188,13 +188,13 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void Apply_Search_MatchesAcquisitionTextIgnoringCase()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, name: "Gloves", acquisition: "The Summit · Rogue agent"),
             BuildItem(2, ItemCategory.Gear, name: "Mask", acquisition: "Exotic Caches")
         };
 
-        var result = ChecklistFilter.Apply(items, new ItemFilters(Search: "the summit"));
+        IReadOnlyList<Item> result = ChecklistFilter.Apply(items, new ItemFilters(Search: "the summit"));
 
         Assert.Equal(["Gloves"], result.Select(item => item.Name));
     }
@@ -202,18 +202,18 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void Apply_HideCollectedAndType_ShowsOnlyUncollectedMatchingItems()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest, name: "Collected chest", collectedUtc: DateTime.UtcNow),
             BuildItem(2, ItemCategory.Gear, gearSlot: GearSlot.Chest, name: "Missing chest"),
             BuildItem(3, ItemCategory.Gear, gearSlot: GearSlot.Mask, name: "Missing mask")
         };
-        var filters = new ItemFilters(
+        ItemFilters filters = new ItemFilters(
             Category: ItemCategory.Gear,
             Type: new ItemTypeOption(ItemCategory.Gear, "Chest", GearSlot.Chest, null),
             HideCollected: true);
 
-        var result = ChecklistFilter.Apply(items, filters);
+        IReadOnlyList<Item> result = ChecklistFilter.Apply(items, filters);
 
         Assert.Equal(["Missing chest"], result.Select(item => item.Name));
     }
@@ -233,13 +233,13 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void ShouldRevealCollected_LongSearchHidingCollectedMatches_ReturnsTrue()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Rifle, name: "Eagle Bearer", collectedUtc: DateTime.UtcNow),
             BuildItem(2, ItemCategory.Weapon, weaponType: WeaponType.Rifle, name: "Dodge City")
         };
 
-        var result = ChecklistFilter.ShouldRevealCollected(
+        bool result = ChecklistFilter.ShouldRevealCollected(
             items,
             new ItemFilters(HideCollected: true, Search: " eagle "));
 
@@ -249,13 +249,13 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void ShouldRevealCollected_ShortSearch_ReturnsFalse()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Rifle, name: "Eagle Bearer", collectedUtc: DateTime.UtcNow),
             BuildItem(2, ItemCategory.Weapon, weaponType: WeaponType.Rifle, name: "Dodge City")
         };
 
-        var result = ChecklistFilter.ShouldRevealCollected(
+        bool result = ChecklistFilter.ShouldRevealCollected(
             items,
             new ItemFilters(HideCollected: true, Search: "eag"));
 
@@ -265,12 +265,12 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void ShouldRevealCollected_MatchesNothingEitherWay_ReturnsFalse()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Rifle, name: "Eagle Bearer", collectedUtc: DateTime.UtcNow)
         };
 
-        var result = ChecklistFilter.ShouldRevealCollected(
+        bool result = ChecklistFilter.ShouldRevealCollected(
             items,
             new ItemFilters(HideCollected: true, Search: "zzzz"));
 
@@ -280,12 +280,12 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void ShouldRevealCollected_AnotherFilterExcludesTheMatches_ReturnsFalse()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest, name: "Eagle Chest", collectedUtc: DateTime.UtcNow)
         };
 
-        var result = ChecklistFilter.ShouldRevealCollected(
+        bool result = ChecklistFilter.ShouldRevealCollected(
             items,
             new ItemFilters(
                 Category: ItemCategory.Weapon,
@@ -298,12 +298,12 @@ public sealed class ChecklistFilterTests
     [Fact]
     public void ShouldRevealCollected_HideCollectedAlreadyOff_ReturnsFalse()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Rifle, name: "Eagle Bearer", collectedUtc: DateTime.UtcNow)
         };
 
-        var result = ChecklistFilter.ShouldRevealCollected(
+        bool result = ChecklistFilter.ShouldRevealCollected(
             items,
             new ItemFilters(HideCollected: false, Search: "eagle"));
 

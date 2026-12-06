@@ -17,9 +17,9 @@ public sealed class ProtoTrackItemParserTests
     [Fact]
     public void Parse_ExoticWeapon_ReadsIdentityTalentAttributesAndSource()
     {
-        var entries = ProtoTrackItemParser.Parse(ExoticWeaponJson, ExoticPageUrl, "exotics");
+        IReadOnlyList<CatalogEntry> entries = ProtoTrackItemParser.Parse(ExoticWeaponJson, ExoticPageUrl, "exotics");
 
-        var entry = Assert.Single(entries);
+        CatalogEntry entry = Assert.Single(entries);
         Assert.Equal("st-elmo-s-engine", entry.SourceId);
         Assert.Equal("St. Elmo's Engine", entry.Name);
         Assert.Equal(ItemRarity.Exotic, entry.Rarity);
@@ -44,9 +44,9 @@ public sealed class ProtoTrackItemParserTests
     [Fact]
     public void Parse_NamedWeapon_PrefersThePerfectTalentOverTheStandardOne()
     {
-        var entries = ProtoTrackItemParser.Parse(NamedWeaponJson, NamedWeaponPageUrl, "named-weapons");
+        IReadOnlyList<CatalogEntry> entries = ProtoTrackItemParser.Parse(NamedWeaponJson, NamedWeaponPageUrl, "named-weapons");
 
-        var entry = Assert.Single(entries);
+        CatalogEntry entry = Assert.Single(entries);
         Assert.Equal("achilles", entry.SourceId);
         Assert.Equal("Achilles", entry.Name);
         Assert.Equal(ItemRarity.Named, entry.Rarity);
@@ -67,9 +67,9 @@ public sealed class ProtoTrackItemParserTests
     [Fact]
     public void Parse_NamedGearWithoutTalent_LeavesTalentEmpty()
     {
-        var entries = ProtoTrackItemParser.Parse(NamedGearJson, NamedGearPageUrl, "named-gear");
+        IReadOnlyList<CatalogEntry> entries = ProtoTrackItemParser.Parse(NamedGearJson, NamedGearPageUrl, "named-gear");
 
-        var entry = Assert.Single(entries);
+        CatalogEntry entry = Assert.Single(entries);
         Assert.Equal("ammo-dump", entry.SourceId);
         Assert.Equal("Ammo Dump", entry.Name);
         Assert.Equal(ItemRarity.Named, entry.Rarity);
@@ -89,9 +89,9 @@ public sealed class ProtoTrackItemParserTests
     [Fact]
     public void Parse_NamedGearWithTalent_PrefersThePerfectTalent()
     {
-        var entries = ProtoTrackItemParser.Parse(NamedGearWithTalentJson, NamedGearPageUrl, "named-gear");
+        IReadOnlyList<CatalogEntry> entries = ProtoTrackItemParser.Parse(NamedGearWithTalentJson, NamedGearPageUrl, "named-gear");
 
-        var entry = Assert.Single(entries);
+        CatalogEntry entry = Assert.Single(entries);
         Assert.Equal("Anarchist's Cookbook", entry.Name);
         Assert.Equal("Golan Gear Ltd", entry.BrandOrVariant);
         Assert.Equal(GearSlot.Backpack, entry.GearSlot);
@@ -120,7 +120,7 @@ public sealed class ProtoTrackItemParserTests
                             }
                             """;
 
-        var entry = Assert.Single(ProtoTrackItemParser.Parse(json, NamedGearPageUrl, "named-gear"));
+        CatalogEntry entry = Assert.Single(ProtoTrackItemParser.Parse(json, NamedGearPageUrl, "named-gear"));
 
         Assert.Equal("First", entry.TalentName);
         Assert.Equal("One.", entry.TalentDescription);
@@ -152,7 +152,7 @@ public sealed class ProtoTrackItemParserTests
                             }
                             """;
 
-        var entry = Assert.Single(ProtoTrackItemParser.Parse(json, NamedGearPageUrl, "named-gear"));
+        CatalogEntry entry = Assert.Single(ProtoTrackItemParser.Parse(json, NamedGearPageUrl, "named-gear"));
 
         Assert.Equal("Random Attribute", entry.Attributes);
     }
@@ -184,7 +184,7 @@ public sealed class ProtoTrackItemParserTests
                             }
                             """;
 
-        var entry = Assert.Single(ProtoTrackItemParser.Parse(json, NamedWeaponPageUrl, "named-weapons"));
+        CatalogEntry entry = Assert.Single(ProtoTrackItemParser.Parse(json, NamedWeaponPageUrl, "named-weapons"));
 
         Assert.Equal("15% Critical Hit Damage", entry.Attributes);
     }
@@ -202,7 +202,7 @@ public sealed class ProtoTrackItemParserTests
                             }
                             """;
 
-        var entry = Assert.Single(ProtoTrackItemParser.Parse(json, NamedWeaponPageUrl, "named-weapons"));
+        CatalogEntry entry = Assert.Single(ProtoTrackItemParser.Parse(json, NamedWeaponPageUrl, "named-weapons"));
 
         Assert.Equal("valid", entry.SourceId);
     }
@@ -219,10 +219,10 @@ public sealed class ProtoTrackItemParserTests
                             }
                             """;
 
-        var entries = ProtoTrackItemParser.Parse(json, NamedWeaponPageUrl, "named-weapons");
+        IReadOnlyList<CatalogEntry> entries = ProtoTrackItemParser.Parse(json, NamedWeaponPageUrl, "named-weapons");
 
         Assert.Equal(2, entries.Count);
-        var entry = Assert.Single(entries, candidate => candidate.SourceId == "mystery");
+        CatalogEntry entry = Assert.Single(entries, candidate => candidate.SourceId == "mystery");
         Assert.Equal(ItemCategory.Other, entry.Category);
         Assert.Equal("Crossbow", entry.Slot);
         Assert.Null(entry.GearSlot);
@@ -241,10 +241,10 @@ public sealed class ProtoTrackItemParserTests
                             }
                             """;
 
-        var entries = ProtoTrackItemParser.Parse(json, NamedWeaponPageUrl, "named-weapons");
+        IReadOnlyList<CatalogEntry> entries = ProtoTrackItemParser.Parse(json, NamedWeaponPageUrl, "named-weapons");
 
         Assert.Equal(2, entries.Count);
-        var entry = Assert.Single(entries, candidate => candidate.SourceId == "crossbow");
+        CatalogEntry entry = Assert.Single(entries, candidate => candidate.SourceId == "crossbow");
         Assert.Equal("Crossbow", entry.Slot);
         Assert.Null(entry.WeaponType);
     }
@@ -260,7 +260,7 @@ public sealed class ProtoTrackItemParserTests
                             }
                             """;
 
-        var entry = Assert.Single(ProtoTrackItemParser.Parse(json, NamedWeaponPageUrl, "named-weapons"));
+        CatalogEntry entry = Assert.Single(ProtoTrackItemParser.Parse(json, NamedWeaponPageUrl, "named-weapons"));
 
         Assert.Equal("SMG", entry.Slot);
         Assert.Equal(WeaponType.SubmachineGun, entry.WeaponType);
@@ -277,7 +277,7 @@ public sealed class ProtoTrackItemParserTests
                             }
                             """;
 
-        var entry = Assert.Single(ProtoTrackItemParser.Parse(json, NamedGearPageUrl, "named-gear"));
+        CatalogEntry entry = Assert.Single(ProtoTrackItemParser.Parse(json, NamedGearPageUrl, "named-gear"));
 
         Assert.Equal(ItemCategory.Gear, entry.Category);
         Assert.Equal("Assault Rifle", entry.Slot);
@@ -288,7 +288,7 @@ public sealed class ProtoTrackItemParserTests
     [Fact]
     public void Parse_MissingAtlasName_UsesThePagePathForRarity()
     {
-        var entries = ProtoTrackItemParser.Parse(ExoticWeaponJson, ExoticPageUrl, atlasName: null);
+        IReadOnlyList<CatalogEntry> entries = ProtoTrackItemParser.Parse(ExoticWeaponJson, ExoticPageUrl, atlasName: null);
 
         Assert.Equal(ItemRarity.Exotic, Assert.Single(entries).Rarity);
     }
@@ -296,7 +296,7 @@ public sealed class ProtoTrackItemParserTests
     [Fact]
     public void Parse_EmptyAtlas_ReturnsNoItems()
     {
-        var entries = ProtoTrackItemParser.Parse("""{ "items": [] }""", ExoticPageUrl, "exotics");
+        IReadOnlyList<CatalogEntry> entries = ProtoTrackItemParser.Parse("""{ "items": [] }""", ExoticPageUrl, "exotics");
 
         Assert.Empty(entries);
     }
@@ -306,7 +306,7 @@ public sealed class ProtoTrackItemParserTests
     {
         const string json = """{ "items": [""";
 
-        var exception = Assert.Throws<InvalidDataException>(
+        InvalidDataException exception = Assert.Throws<InvalidDataException>(
             () => ProtoTrackItemParser.Parse(json, ExoticPageUrl, "exotics"));
 
         Assert.Contains(ExoticPageUrl.ToString(), exception.Message);

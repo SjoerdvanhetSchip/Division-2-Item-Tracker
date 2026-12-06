@@ -35,7 +35,7 @@ public static class GearModUnitVocabulary
     /// </summary>
     public static bool TryParse(string? text, GearModUnit unit, out double value)
     {
-        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
             || !double.IsFinite(parsed))
         {
             value = 0;

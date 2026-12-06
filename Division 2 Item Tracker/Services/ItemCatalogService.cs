@@ -9,7 +9,7 @@ public sealed class ItemCatalogService(IDbContextFactory<ItemTrackerDbContext> d
 {
     public async Task<IReadOnlyList<Item>> GetItemsAsync(CancellationToken cancellationToken)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Items
             .AsNoTracking()
             .Where(item => item.IsActive)
@@ -22,7 +22,7 @@ public sealed class ItemCatalogService(IDbContextFactory<ItemTrackerDbContext> d
 
     public async Task<CatalogSyncState> GetSyncStateAsync(CancellationToken cancellationToken)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.SyncStates
                    .AsNoTracking()
                    .FirstOrDefaultAsync(state => state.Id == CatalogSyncState.SingletonId, cancellationToken)
@@ -32,8 +32,8 @@ public sealed class ItemCatalogService(IDbContextFactory<ItemTrackerDbContext> d
     /// <summary>Checks or unchecks one item and returns the stored collection timestamp.</summary>
     public async Task<DateTime?> SetCollectedAsync(int itemId, bool isCollected, CancellationToken cancellationToken)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var item = await db.Items.FirstOrDefaultAsync(stored => stored.Id == itemId, cancellationToken)
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        Item item = await db.Items.FirstOrDefaultAsync(stored => stored.Id == itemId, cancellationToken)
                    ?? throw new InvalidOperationException($"Item {itemId} is not in the catalog.");
 
         item.CollectedUtc = isCollected ? timeProvider.GetUtcNow().UtcDateTime : null;

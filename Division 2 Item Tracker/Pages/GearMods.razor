@@ -38,9 +38,9 @@ else
         </button>
     </div>
 
-    @foreach (var group in Groups)
+    @foreach (IGrouping<GearModGroup, GearModState> group in Groups)
     {
-        var isGroupExpanded = !_collapsedGroups.Contains(group.Key);
+        bool isGroupExpanded = !_collapsedGroups.Contains(group.Key);
         <section class="mod-group" @key="group.Key">
             <h2>
                 <button type="button" class="mod-toggle"
@@ -53,11 +53,11 @@ else
 
             @if (isGroupExpanded)
             {
-                @foreach (var mod in group)
+                @foreach (GearModState mod in group)
                 {
-                    var isModExpanded = !_collapsedMods.Contains(mod.Key);
-                    var copies = _sortedByRoll ? mod.CopiesHighestFirst : mod.Copies;
-                    var displayName = DisplayText.GearModName(mod.Key, mod.Name);
+                    bool isModExpanded = !_collapsedMods.Contains(mod.Key);
+                    IReadOnlyList<GearModCopy> copies = _sortedByRoll ? mod.CopiesHighestFirst : mod.Copies;
+                    string displayName = DisplayText.GearModName(mod.Key, mod.Name);
                     <div class="mod-row @(mod.IsComplete ? "is-complete" : null)" @key="mod.Key">
                         <div class="mod-summary">
                             <button type="button" class="mod-toggle mod-name"
@@ -77,7 +77,7 @@ else
                                 <select class="form-select form-select-sm" aria-label="@Localizer["WantedCountLabel", displayName]"
                                         value="@mod.WantedCount"
                                         @onchange="args => SetWantedCountAsync(mod, args)">
-                                    @for (var count = 1; count <= 3; count++)
+                                    @for (int count = 1; count <= 3; count++)
                                     {
                                         <option value="@count">@count</option>
                                     }
@@ -95,9 +95,9 @@ else
                                 else
                                 {
                                     <div class="mod-copies copy-count-@copies.Count">
-                                        @for (var index = 0; index < copies.Count; index++)
+                                        @for (int index = 0; index < copies.Count; index++)
                                         {
-                                            var copy = copies[index];
+                                            GearModCopy copy = copies[index];
                                             <div class="mod-copy" @key="@($"{copy.Id}-{copy.Value}-{_copyRevision}")">
                                                 <input class="form-range" type="range"
                                                        min="@Invariant(mod.Definition.Minimum)"
@@ -188,7 +188,7 @@ else
 
     private async Task SetWantedCountAsync(GearModState mod, ChangeEventArgs args)
     {
-        if (!int.TryParse(args.Value?.ToString(), out var wantedCount))
+        if (!int.TryParse(args.Value?.ToString(), out int wantedCount))
         {
             await ReloadAsync();
             return;
@@ -204,7 +204,7 @@ else
 
     private async Task SetCopyValueAsync(GearModState mod, GearModCopy copy, ChangeEventArgs args)
     {
-        if (!GearModUnitVocabulary.TryParse(args.Value?.ToString(), mod.Unit, out var value))
+        if (!GearModUnitVocabulary.TryParse(args.Value?.ToString(), mod.Unit, out double value))
         {
             await ReloadAsync();
             return;

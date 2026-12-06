@@ -58,8 +58,8 @@ public static class DatabaseInitializer
     {
         ArgumentNullException.ThrowIfNull(db);
 
-        var connection = db.Database.GetDbConnection();
-        var openedHere = connection.State != ConnectionState.Open;
+        DbConnection connection = db.Database.GetDbConnection();
+        bool openedHere = connection.State != ConnectionState.Open;
         if (openedHere)
         {
             await connection.OpenAsync(cancellationToken);
@@ -67,7 +67,7 @@ public static class DatabaseInitializer
 
         try
         {
-            var tables = await ReadTableNamesAsync(connection, cancellationToken);
+            HashSet<string> tables = await ReadTableNamesAsync(connection, cancellationToken);
             if (tables.Contains("Items") && !tables.Contains("__EFMigrationsHistory"))
             {
                 await BaselineLegacyDatabaseAsync(connection, cancellationToken);
@@ -88,9 +88,9 @@ public static class DatabaseInitializer
         DbConnection connection,
         CancellationToken cancellationToken)
     {
-        var itemColumns = await ReadColumnsAsync(connection, "Items", cancellationToken);
-        var syncStateColumns = await ReadColumnsAsync(connection, "SyncStates", cancellationToken);
-        var itemIndexes = await ReadIndexNamesAsync(connection, "Items", cancellationToken);
+        HashSet<string> itemColumns = await ReadColumnsAsync(connection, "Items", cancellationToken);
+        HashSet<string> syncStateColumns = await ReadColumnsAsync(connection, "SyncStates", cancellationToken);
+        HashSet<string> itemIndexes = await ReadIndexNamesAsync(connection, "Items", cancellationToken);
 
         if (!itemColumns.SetEquals(InitialItemColumns)
             || !syncStateColumns.SetEquals(InitialSyncStateColumns)
@@ -111,7 +111,7 @@ public static class DatabaseInitializer
             """,
             cancellationToken);
 
-        await using var command = connection.CreateCommand();
+        await using DbCommand command = connection.CreateCommand();
         command.CommandText =
             """
             INSERT OR IGNORE INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
@@ -127,10 +127,10 @@ public static class DatabaseInitializer
         DbConnection connection,
         CancellationToken cancellationToken)
     {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var command = connection.CreateCommand();
+        HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using DbCommand command = connection.CreateCommand();
         command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table';";
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        await using DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
             names.Add(reader.GetString(0));
@@ -144,10 +144,10 @@ public static class DatabaseInitializer
         string table,
         CancellationToken cancellationToken)
     {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var command = connection.CreateCommand();
+        HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using DbCommand command = connection.CreateCommand();
         command.CommandText = $"PRAGMA table_info(\"{table}\");";
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        await using DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
             names.Add(reader.GetString(1));
@@ -161,11 +161,11 @@ public static class DatabaseInitializer
         string table,
         CancellationToken cancellationToken)
     {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var command = connection.CreateCommand();
+        HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using DbCommand command = connection.CreateCommand();
         command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = $table;";
         AddParameter(command, "$table", table);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        await using DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
             names.Add(reader.GetString(0));
@@ -179,14 +179,14 @@ public static class DatabaseInitializer
         string sql,
         CancellationToken cancellationToken)
     {
-        await using var command = connection.CreateCommand();
+        await using DbCommand command = connection.CreateCommand();
         command.CommandText = sql;
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     private static void AddParameter(DbCommand command, string name, string value)
     {
-        var parameter = command.CreateParameter();
+        DbParameter parameter = command.CreateParameter();
         parameter.ParameterName = name;
         parameter.Value = value;
         command.Parameters.Add(parameter);

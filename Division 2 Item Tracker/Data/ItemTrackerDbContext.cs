@@ -1,5 +1,6 @@
 using Division_2_Item_Tracker.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Division_2_Item_Tracker.Data;
 
@@ -15,7 +16,7 @@ public sealed class ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        var item = modelBuilder.Entity<Item>();
+        EntityTypeBuilder<Item> item = modelBuilder.Entity<Item>();
         item.HasIndex(storedItem => storedItem.SourceId).IsUnique();
         item.Property(storedItem => storedItem.SourceId).HasMaxLength(80);
         item.Property(storedItem => storedItem.Name).HasMaxLength(200).IsRequired();
@@ -35,14 +36,14 @@ public sealed class ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> 
             storedItem.WeaponType
         });
 
-        var syncState = modelBuilder.Entity<CatalogSyncState>();
+        EntityTypeBuilder<CatalogSyncState> syncState = modelBuilder.Entity<CatalogSyncState>();
         syncState.Property(state => state.LastError).HasMaxLength(1000);
 
-        var gearModTarget = modelBuilder.Entity<GearModTarget>();
+        EntityTypeBuilder<GearModTarget> gearModTarget = modelBuilder.Entity<GearModTarget>();
         gearModTarget.HasKey(target => target.ModKey);
         gearModTarget.Property(target => target.ModKey).HasMaxLength(64);
 
-        var gearModCopy = modelBuilder.Entity<GearModCopy>();
+        EntityTypeBuilder<GearModCopy> gearModCopy = modelBuilder.Entity<GearModCopy>();
         gearModCopy.Property(copy => copy.ModKey).HasMaxLength(64).IsRequired();
         gearModCopy.HasIndex(copy => copy.ModKey);
     }

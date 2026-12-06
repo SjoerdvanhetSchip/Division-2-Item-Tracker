@@ -52,18 +52,18 @@ public static class ChecklistFilter
     {
         ArgumentNullException.ThrowIfNull(items);
 
-        var active = items.Where(item => item.IsActive).ToList();
-        var options = new List<ItemTypeOption>();
+        List<Item> active = items.Where(item => item.IsActive).ToList();
+        List<ItemTypeOption> options = new List<ItemTypeOption>();
 
         if (category is null or ItemCategory.Gear)
         {
-            var occurring = active
+            HashSet<GearSlot> occurring = active
                 .Where(item => item.Category == ItemCategory.Gear)
                 .Select(item => item.GearSlot)
                 .OfType<GearSlot>()
                 .ToHashSet();
 
-            foreach (var (value, _) in GearSlotVocabulary.All)
+            foreach ((GearSlot value, string _) in GearSlotVocabulary.All)
             {
                 if (occurring.Contains(value))
                 {
@@ -74,13 +74,13 @@ public static class ChecklistFilter
 
         if (category is null or ItemCategory.Weapon)
         {
-            var occurring = active
+            HashSet<WeaponType> occurring = active
                 .Where(item => item.Category == ItemCategory.Weapon)
                 .Select(item => item.WeaponType)
                 .OfType<WeaponType>()
                 .ToHashSet();
 
-            foreach (var (value, _) in WeaponTypeVocabulary.All)
+            foreach ((WeaponType value, string _) in WeaponTypeVocabulary.All)
             {
                 if (occurring.Contains(value))
                 {
@@ -113,7 +113,7 @@ public static class ChecklistFilter
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(filters);
 
-        var result = items.Where(item => item.IsActive);
+        IEnumerable<Item> result = items.Where(item => item.IsActive);
 
         if (filters.Rarity is { } rarity)
         {
@@ -137,7 +137,7 @@ public static class ChecklistFilter
             result = result.Where(item => item.CollectedUtc is null);
         }
 
-        var search = filters.Search.Trim();
+        string search = filters.Search.Trim();
         if (search.Length > 0)
         {
             result = result.Where(item => Matches(item, search));

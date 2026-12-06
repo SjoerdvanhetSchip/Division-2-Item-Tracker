@@ -21,7 +21,7 @@ public sealed class GearModCatalogTests
     [Fact]
     public void All_KeysAreUnique()
     {
-        var keys = GearModCatalog.All.Select(mod => mod.Key).ToList();
+        List<string> keys = GearModCatalog.All.Select(mod => mod.Key).ToList();
 
         Assert.Equal(keys.Count, keys.Distinct(StringComparer.Ordinal).Count());
     }
@@ -45,7 +45,7 @@ public sealed class GearModCatalogTests
     [Fact]
     public void All_IsOrderedByGroup()
     {
-        var ranks = GearModCatalog.All
+        List<int> ranks = GearModCatalog.All
             .Select(mod => GearModGroupVocabulary.Rank(mod.Group))
             .ToList();
 
@@ -55,7 +55,7 @@ public sealed class GearModCatalogTests
     [Fact]
     public void Find_ArmorOnKill_ReturnsTheArmorRange()
     {
-        var mod = GearModCatalog.Find("armor-on-kill");
+        GearModDefinition? mod = GearModCatalog.Find("armor-on-kill");
 
         Assert.NotNull(mod);
         Assert.Equal(GearModUnit.Armor, mod.Unit);

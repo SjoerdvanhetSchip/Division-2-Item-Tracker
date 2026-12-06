@@ -9,7 +9,7 @@ public sealed class PreferenceCookiesTests
     [Fact]
     public void Read_EncodedValue_DecodesIt()
     {
-        var cookies = new FakeCookies(new Dictionary<string, string>
+        FakeCookies cookies = new FakeCookies(new Dictionary<string, string>
         {
             ["d2it.culture"] = "en%7Cuic%3Den"
         });
@@ -22,7 +22,7 @@ public sealed class PreferenceCookiesTests
     [Fact]
     public void Read_MissingName_ReturnsNull()
     {
-        var cookies = new FakeCookies([]);
+        FakeCookies cookies = new FakeCookies([]);
 
         string? value = PreferenceCookies.Read(cookies, "d2it.theme");
 
@@ -32,7 +32,7 @@ public sealed class PreferenceCookiesTests
     [Fact]
     public void Read_EmptyValue_ReturnsNull()
     {
-        var cookies = new FakeCookies(new Dictionary<string, string> { ["d2it.theme"] = string.Empty });
+        FakeCookies cookies = new FakeCookies(new Dictionary<string, string> { ["d2it.theme"] = string.Empty });
 
         string? value = PreferenceCookies.Read(cookies, "d2it.theme");
 
@@ -42,7 +42,7 @@ public sealed class PreferenceCookiesTests
     [Fact]
     public void Read_MalformedEscape_ReturnsNull()
     {
-        var cookies = new FakeCookies(new Dictionary<string, string> { ["d2it.theme"] = "dark%2" });
+        FakeCookies cookies = new FakeCookies(new Dictionary<string, string> { ["d2it.theme"] = "dark%2" });
 
         string? value = PreferenceCookies.Read(cookies, "d2it.theme");
 
@@ -52,7 +52,7 @@ public sealed class PreferenceCookiesTests
     [Fact]
     public void ReadAll_MixedCookies_KeepsOnlyReadablePreferenceCookies()
     {
-        var cookies = new FakeCookies(new Dictionary<string, string>
+        FakeCookies cookies = new FakeCookies(new Dictionary<string, string>
         {
             ["d2it.theme"] = "dark",
             ["d2it.culture"] = "en%7Cuic%3Den",

@@ -14,28 +14,28 @@ public sealed class GearModService(IDbContextFactory<ItemTrackerDbContext> dbFac
 
     public async Task<IReadOnlyList<GearModState>> GetModsAsync(CancellationToken cancellationToken)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-        var targets = await db.GearModTargets
+        Dictionary<string, GearModTarget> targets = await db.GearModTargets
             .AsNoTracking()
             .ToDictionaryAsync(target => target.ModKey, cancellationToken);
-        var copies = await db.GearModCopies
+        List<GearModCopy> copies = await db.GearModCopies
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
-        var copiesByMod = copies
+        Dictionary<string, List<GearModCopy>> copiesByMod = copies
             .GroupBy(copy => copy.ModKey)
             .ToDictionary(
                 group => group.Key,
                 group => group.OrderBy(copy => copy.Id).ToList());
 
-        var mods = new List<GearModState>(GearModCatalog.All.Count);
-        foreach (var definition in GearModCatalog.All)
+        List<GearModState> mods = new List<GearModState>(GearModCatalog.All.Count);
+        foreach (GearModDefinition definition in GearModCatalog.All)
         {
-            var wantedCount = targets.TryGetValue(definition.Key, out var target)
+            int wantedCount = targets.TryGetValue(definition.Key, out GearModTarget? target)
                 ? Math.Clamp(target.WantedCount, 1, MaximumCopiesPerMod)
                 : 1;
-            var modCopies = copiesByMod.GetValueOrDefault(definition.Key) ?? [];
+            List<GearModCopy> modCopies = copiesByMod.GetValueOrDefault(definition.Key) ?? [];
 
             mods.Add(new GearModState(definition, wantedCount, modCopies));
         }
@@ -55,8 +55,8 @@ public sealed class GearModService(IDbContextFactory<ItemTrackerDbContext> dbFac
                 "The wanted count must be between 1 and 3.");
         }
 
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var target = await db.GearModTargets
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        GearModTarget? target = await db.GearModTargets
             .FirstOrDefaultAsync(stored => stored.ModKey == modKey, cancellationToken);
 
         if (target is null)
@@ -78,17 +78,17 @@ public sealed class GearModService(IDbContextFactory<ItemTrackerDbContext> dbFac
     /// <summary>Adds a collected copy with the current UTC time and a roll inside the mod's range.</summary>
     public async Task<GearModCopy> AddCopyAsync(string modKey, double value, CancellationToken cancellationToken)
     {
-        var definition = FindDefinition(modKey);
+        GearModDefinition definition = FindDefinition(modKey);
 
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var storedCopies = await db.GearModCopies
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        int storedCopies = await db.GearModCopies
             .CountAsync(copy => copy.ModKey == modKey, cancellationToken);
         if (storedCopies >= MaximumCopiesPerMod)
         {
             throw new InvalidOperationException($"Gear mod '{modKey}' already has three collected copies.");
         }
 
-        var copy = new GearModCopy
+        GearModCopy copy = new GearModCopy
         {
             ModKey = modKey,
             Value = Normalize(value, definition),
@@ -104,12 +104,12 @@ public sealed class GearModService(IDbContextFactory<ItemTrackerDbContext> dbFac
     /// <summary>Updates the roll of one collected copy.</summary>
     public async Task SetCopyValueAsync(int copyId, double value, CancellationToken cancellationToken)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var copy = await db.GearModCopies
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        GearModCopy copy = await db.GearModCopies
                        .FirstOrDefaultAsync(stored => stored.Id == copyId, cancellationToken)
                    ?? throw new InvalidOperationException($"Gear mod copy {copyId} is not stored.");
 
-        var definition = FindDefinition(copy.ModKey);
+        GearModDefinition definition = FindDefinition(copy.ModKey);
         copy.Value = Normalize(value, definition);
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -117,8 +117,8 @@ public sealed class GearModService(IDbContextFactory<ItemTrackerDbContext> dbFac
     /// <summary>Removes one collected copy, or does nothing when it is already gone.</summary>
     public async Task RemoveCopyAsync(int copyId, CancellationToken cancellationToken)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var copy = await db.GearModCopies
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        GearModCopy? copy = await db.GearModCopies
             .FirstOrDefaultAsync(stored => stored.Id == copyId, cancellationToken);
         if (copy is null)
         {
@@ -137,7 +137,7 @@ public sealed class GearModService(IDbContextFactory<ItemTrackerDbContext> dbFac
 
     private static double Normalize(double value, GearModDefinition definition)
     {
-        var clamped = Math.Clamp(value, definition.Minimum, definition.Maximum);
+        double clamped = Math.Clamp(value, definition.Minimum, definition.Maximum);
         return GearModUnitVocabulary.Round(clamped, definition.Unit);
     }
 }

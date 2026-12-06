@@ -35,7 +35,7 @@ public static class ChecklistGrouping
 
     private static GroupKey KeyFor(Item item)
     {
-        var slotText = item.Slot?.Trim() ?? string.Empty;
+        string slotText = item.Slot?.Trim() ?? string.Empty;
         return item.Category switch
         {
             ItemCategory.Gear when item.GearSlot is { } gearSlot =>

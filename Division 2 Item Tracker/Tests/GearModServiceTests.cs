@@ -1,3 +1,4 @@
+using Division_2_Item_Tracker.Data;
 using Division_2_Item_Tracker.Models;
 using Division_2_Item_Tracker.Services;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,7 @@ public sealed class GearModServiceTests : IDisposable
     [Fact]
     public async Task GetModsAsync_NoStoredState_ReturnsTheCatalogDefaults()
     {
-        var mods = await CreateService().GetModsAsync(CancellationToken.None);
+        IReadOnlyList<GearModState> mods = await CreateService().GetModsAsync(CancellationToken.None);
 
         Assert.Equal(GearModCatalog.All.Select(definition => definition.Key), mods.Select(mod => mod.Key));
         Assert.All(mods, mod =>
@@ -29,31 +30,31 @@ public sealed class GearModServiceTests : IDisposable
     [Fact]
     public async Task SetWantedCountAsync_StoresTheCount()
     {
-        var service = CreateService();
+        GearModService service = CreateService();
 
         await service.SetWantedCountAsync("skill-haste", 3, CancellationToken.None);
 
-        var mod = (await service.GetModsAsync(CancellationToken.None)).Single(mod => mod.Key == "skill-haste");
+        GearModState mod = (await service.GetModsAsync(CancellationToken.None)).Single(mod => mod.Key == "skill-haste");
         Assert.Equal(3, mod.WantedCount);
     }
 
     [Fact]
     public async Task SetWantedCountAsync_InvalidCount_ThrowsAndKeepsTheStoredCount()
     {
-        var service = CreateService();
+        GearModService service = CreateService();
         await service.SetWantedCountAsync("skill-haste", 2, CancellationToken.None);
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => service.SetWantedCountAsync("skill-haste", 0, CancellationToken.None));
 
-        var mod = (await service.GetModsAsync(CancellationToken.None)).Single(mod => mod.Key == "skill-haste");
+        GearModState mod = (await service.GetModsAsync(CancellationToken.None)).Single(mod => mod.Key == "skill-haste");
         Assert.Equal(2, mod.WantedCount);
     }
 
     [Fact]
     public async Task SetWantedCountAsync_UnknownMod_ThrowsWithTheKey()
     {
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => CreateService().SetWantedCountAsync("retired-mod", 2, CancellationToken.None));
 
         Assert.Contains("retired-mod", exception.Message);
@@ -62,7 +63,7 @@ public sealed class GearModServiceTests : IDisposable
     [Fact]
     public async Task AddCopyAsync_StoresTheCurrentTimeAndClampsAboveTheMaximum()
     {
-        var copy = await CreateService().AddCopyAsync("critical-hit-chance", 99, CancellationToken.None);
+        GearModCopy copy = await CreateService().AddCopyAsync("critical-hit-chance", 99, CancellationToken.None);
 
         Assert.Equal(6.0, copy.Value);
         Assert.Equal(_clock.Now.UtcDateTime, copy.CollectedUtc);
@@ -71,7 +72,7 @@ public sealed class GearModServiceTests : IDisposable
     [Fact]
     public async Task AddCopyAsync_RollBelowTheMinimum_StoresTheMinimum()
     {
-        var copy = await CreateService().AddCopyAsync("critical-hit-chance", 0, CancellationToken.None);
+        GearModCopy copy = await CreateService().AddCopyAsync("critical-hit-chance", 0, CancellationToken.None);
 
         Assert.Equal(0.5, copy.Value);
     }
@@ -79,7 +80,7 @@ public sealed class GearModServiceTests : IDisposable
     [Fact]
     public async Task AddCopyAsync_PercentRoll_RoundsToOneDecimal()
     {
-        var copy = await CreateService().AddCopyAsync("critical-hit-chance", 5.94, CancellationToken.None);
+        GearModCopy copy = await CreateService().AddCopyAsync("critical-hit-chance", 5.94, CancellationToken.None);
 
         Assert.Equal(5.9, copy.Value);
     }
@@ -87,7 +88,7 @@ public sealed class GearModServiceTests : IDisposable
     [Fact]
     public async Task AddCopyAsync_ArmorRoll_RoundsToWholeArmor()
     {
-        var copy = await CreateService().AddCopyAsync("armor-on-kill", 17452.4, CancellationToken.None);
+        GearModCopy copy = await CreateService().AddCopyAsync("armor-on-kill", 17452.4, CancellationToken.None);
 
         Assert.Equal(17452, copy.Value);
     }
@@ -95,7 +96,7 @@ public sealed class GearModServiceTests : IDisposable
     [Fact]
     public async Task AddCopyAsync_FourthCopy_ThrowsAndKeepsThree()
     {
-        var service = CreateService();
+        GearModService service = CreateService();
         await service.AddCopyAsync("critical-hit-chance", 6.0, CancellationToken.None);
         await service.AddCopyAsync("critical-hit-chance", 6.0, CancellationToken.None);
         await service.AddCopyAsync("critical-hit-chance", 6.0, CancellationToken.None);
@@ -103,14 +104,14 @@ public sealed class GearModServiceTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.AddCopyAsync("critical-hit-chance", 6.0, CancellationToken.None));
 
-        var mod = (await service.GetModsAsync(CancellationToken.None)).Single(mod => mod.Key == "critical-hit-chance");
+        GearModState mod = (await service.GetModsAsync(CancellationToken.None)).Single(mod => mod.Key == "critical-hit-chance");
         Assert.Equal(3, mod.Copies.Count);
     }
 
     [Fact]
     public async Task AddCopyAsync_UnknownMod_ThrowsWithTheKey()
     {
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => CreateService().AddCopyAsync("retired-mod", 5, CancellationToken.None));
 
         Assert.Contains("retired-mod", exception.Message);
@@ -119,12 +120,12 @@ public sealed class GearModServiceTests : IDisposable
     [Fact]
     public async Task SetCopyValueAsync_ClampsAndRoundsTheStoredRoll()
     {
-        var service = CreateService();
-        var copy = await service.AddCopyAsync("critical-hit-chance", 0.5, CancellationToken.None);
+        GearModService service = CreateService();
+        GearModCopy copy = await service.AddCopyAsync("critical-hit-chance", 0.5, CancellationToken.None);
 
         await service.SetCopyValueAsync(copy.Id, 4.26, CancellationToken.None);
 
-        var stored = (await service.GetModsAsync(CancellationToken.None))
+        GearModCopy stored = (await service.GetModsAsync(CancellationToken.None))
             .Single(mod => mod.Key == "critical-hit-chance")
             .Copies.Single();
         Assert.Equal(4.3, stored.Value);
@@ -133,7 +134,7 @@ public sealed class GearModServiceTests : IDisposable
     [Fact]
     public async Task SetCopyValueAsync_UnknownCopy_ThrowsWithTheId()
     {
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => CreateService().SetCopyValueAsync(404, 4.0, CancellationToken.None));
 
         Assert.Contains("404", exception.Message);
@@ -142,32 +143,32 @@ public sealed class GearModServiceTests : IDisposable
     [Fact]
     public async Task RemoveCopyAsync_RemovesOnlyThatCopy()
     {
-        var service = CreateService();
-        var first = await service.AddCopyAsync("critical-hit-chance", 6.0, CancellationToken.None);
-        var second = await service.AddCopyAsync("critical-hit-chance", 3.0, CancellationToken.None);
+        GearModService service = CreateService();
+        GearModCopy first = await service.AddCopyAsync("critical-hit-chance", 6.0, CancellationToken.None);
+        GearModCopy second = await service.AddCopyAsync("critical-hit-chance", 3.0, CancellationToken.None);
 
         await service.RemoveCopyAsync(first.Id, CancellationToken.None);
 
-        var mod = (await service.GetModsAsync(CancellationToken.None)).Single(mod => mod.Key == "critical-hit-chance");
-        var remaining = Assert.Single(mod.Copies);
+        GearModState mod = (await service.GetModsAsync(CancellationToken.None)).Single(mod => mod.Key == "critical-hit-chance");
+        GearModCopy remaining = Assert.Single(mod.Copies);
         Assert.Equal(second.Id, remaining.Id);
     }
 
     [Fact]
     public async Task RemoveCopyAsync_MissingCopy_DoesNothing()
     {
-        var service = CreateService();
+        GearModService service = CreateService();
 
         await service.RemoveCopyAsync(404, CancellationToken.None);
 
-        var mods = await service.GetModsAsync(CancellationToken.None);
+        IReadOnlyList<GearModState> mods = await service.GetModsAsync(CancellationToken.None);
         Assert.Equal(GearModCatalog.All.Count, mods.Count);
     }
 
     [Fact]
     public async Task SetWantedCountAsync_LoweringTheCount_KeepsEveryCopy()
     {
-        var service = CreateService();
+        GearModService service = CreateService();
         await service.AddCopyAsync("critical-hit-chance", 6.0, CancellationToken.None);
         await service.AddCopyAsync("critical-hit-chance", 3.0, CancellationToken.None);
         await service.AddCopyAsync("critical-hit-chance", 1.5, CancellationToken.None);
@@ -175,7 +176,7 @@ public sealed class GearModServiceTests : IDisposable
 
         await service.SetWantedCountAsync("critical-hit-chance", 1, CancellationToken.None);
 
-        var mod = (await service.GetModsAsync(CancellationToken.None)).Single(mod => mod.Key == "critical-hit-chance");
+        GearModState mod = (await service.GetModsAsync(CancellationToken.None)).Single(mod => mod.Key == "critical-hit-chance");
         Assert.Equal(1, mod.WantedCount);
         Assert.Equal(3, mod.Copies.Count);
         Assert.Equal(100, mod.Percentage);
@@ -185,7 +186,7 @@ public sealed class GearModServiceTests : IDisposable
     [Fact]
     public async Task GetModsAsync_UnknownStoredKeys_AreIgnoredButKept()
     {
-        await using (var db = _database.Factory.CreateDbContext())
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
             db.GearModTargets.Add(new GearModTarget { ModKey = "retired-mod", WantedCount = 2 });
             db.GearModCopies.Add(new GearModCopy
@@ -197,10 +198,10 @@ public sealed class GearModServiceTests : IDisposable
             await db.SaveChangesAsync();
         }
 
-        var mods = await CreateService().GetModsAsync(CancellationToken.None);
+        IReadOnlyList<GearModState> mods = await CreateService().GetModsAsync(CancellationToken.None);
 
         Assert.DoesNotContain(mods, mod => mod.Key == "retired-mod");
-        await using var verify = _database.Factory.CreateDbContext();
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
         Assert.Equal(1, await verify.GearModTargets.CountAsync(target => target.ModKey == "retired-mod"));
         Assert.Equal(1, await verify.GearModCopies.CountAsync(copy => copy.ModKey == "retired-mod"));
     }

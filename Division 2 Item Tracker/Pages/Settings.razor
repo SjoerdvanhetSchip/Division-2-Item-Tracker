@@ -53,7 +53,7 @@
             <div class="settings-value">
                 <select id="language-select" class="form-select settings-select" @bind="_culture"
                         @bind:after="OnCultureChangedAsync">
-                    @foreach (var culture in SupportedCulture.All)
+                    @foreach (SupportedCulture culture in SupportedCulture.All)
                     {
                         <option value="@culture.Name">@culture.DisplayName</option>
                     }

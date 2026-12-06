@@ -9,7 +9,7 @@ public sealed class DisplayFormattingTests
     [Fact]
     public void Timestamp_UsesTheActiveCulture()
     {
-        var timestamp = new DateTime(2026, 12, 5, 14, 30, 0);
+        DateTime timestamp = new DateTime(2026, 12, 5, 14, 30, 0);
 
         using (new CultureScope("en-US"))
         {
@@ -27,7 +27,7 @@ public sealed class DisplayFormattingTests
     [InlineData("de-DE", "1.000 items")]
     public void ItemCount_FormatsTheNumberWithTheActiveCulture(string cultureName, string expected)
     {
-        using var scope = new CultureScope(cultureName);
+        using CultureScope scope = new CultureScope(cultureName);
 
         Assert.Equal(expected, DisplayText.ItemCount(1000));
     }
@@ -41,7 +41,7 @@ public sealed class DisplayFormattingTests
     [Fact]
     public void Format_CommaDecimalCulture_UsesTheCultureSeparator()
     {
-        using var scope = new CultureScope("nl-NL");
+        using CultureScope scope = new CultureScope("nl-NL");
 
         Assert.Equal("5,7%", GearModUnitVocabulary.Format(5.7, GearModUnit.Percent));
     }
@@ -49,7 +49,7 @@ public sealed class DisplayFormattingTests
     [Fact]
     public void Format_Armor_UsesTheCultureGroupSeparator()
     {
-        using var scope = new CultureScope("nl-NL");
+        using CultureScope scope = new CultureScope("nl-NL");
 
         Assert.Equal("17.452 armor", GearModUnitVocabulary.Format(17452, GearModUnit.Armor));
     }
@@ -57,9 +57,9 @@ public sealed class DisplayFormattingTests
     [Fact]
     public void TryParse_CommaDecimalCulture_KeepsTheInvariantDecimalSeparator()
     {
-        using var scope = new CultureScope("nl-NL");
+        using CultureScope scope = new CultureScope("nl-NL");
 
-        var parsed = GearModUnitVocabulary.TryParse("5.7", GearModUnit.Percent, out var value);
+        bool parsed = GearModUnitVocabulary.TryParse("5.7", GearModUnit.Percent, out double value);
 
         Assert.True(parsed);
         Assert.Equal(5.7, value);
@@ -72,7 +72,7 @@ public sealed class DisplayFormattingTests
 
         public CultureScope(string name)
         {
-            var culture = CultureInfo.GetCultureInfo(name);
+            CultureInfo culture = CultureInfo.GetCultureInfo(name);
             _previousCulture = CultureInfo.CurrentCulture;
             _previousUiCulture = CultureInfo.CurrentUICulture;
             CultureInfo.CurrentCulture = culture;

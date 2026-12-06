@@ -10,29 +10,29 @@ public sealed class DatabaseInitializerTests
     [Fact]
     public async Task InitializeAsync_FreshDatabase_AppliesEveryMigration()
     {
-        var path = CreateTempPath();
+        string path = CreateTempPath();
         try
         {
-            await using (var db = CreateContext(path))
+            await using (ItemTrackerDbContext db = CreateContext(path))
             {
                 await DatabaseInitializer.InitializeAsync(db);
 
-                var applied = (await db.Database.GetAppliedMigrationsAsync()).ToList();
+                List<string> applied = (await db.Database.GetAppliedMigrationsAsync()).ToList();
                 Assert.Contains(DatabaseInitializer.InitialMigrationId, applied);
                 Assert.Contains(
                     applied,
                     migrationId => migrationId.EndsWith("AddItemSlotClassification", StringComparison.Ordinal));
             }
 
-            var columns = await ReadItemColumnsAsync(path);
+            HashSet<string> columns = await ReadItemColumnsAsync(path);
             Assert.Contains("GearSlot", columns);
             Assert.Contains("WeaponType", columns);
 
-            var indexes = await ReadItemIndexesAsync(path);
+            HashSet<string> indexes = await ReadItemIndexesAsync(path);
             Assert.Contains("IX_Items_IsActive_Category_GearSlot_WeaponType", indexes);
             Assert.DoesNotContain("IX_Items_IsActive_Category_Slot", indexes);
 
-            var tables = await ReadTableNamesAsync(path);
+            HashSet<string> tables = await ReadTableNamesAsync(path);
             Assert.Contains("GearModTargets", tables);
             Assert.Contains("GearModCopies", tables);
         }
@@ -45,38 +45,38 @@ public sealed class DatabaseInitializerTests
     [Fact]
     public async Task InitializeAsync_LegacyDatabase_BackfillsTypesAndKeepsCollectionState()
     {
-        var path = CreateTempPath();
+        string path = CreateTempPath();
         try
         {
             await CreateLegacyDatabaseAsync(path);
 
-            await using (var db = CreateContext(path))
+            await using (ItemTrackerDbContext db = CreateContext(path))
             {
                 await DatabaseInitializer.InitializeAsync(db);
             }
 
-            var tables = await ReadTableNamesAsync(path);
+            HashSet<string> tables = await ReadTableNamesAsync(path);
             Assert.Contains("GearModTargets", tables);
             Assert.Contains("GearModCopies", tables);
 
-            await using var verify = CreateContext(path);
-            var items = await verify.Items.OrderBy(item => item.Id).ToListAsync();
+            await using ItemTrackerDbContext verify = CreateContext(path);
+            List<Item> items = await verify.Items.OrderBy(item => item.Id).ToListAsync();
             Assert.Equal(3, items.Count);
 
-            var gear = items.Single(item => item.SourceId == "named-gear-chest");
+            Item gear = items.Single(item => item.SourceId == "named-gear-chest");
             Assert.Equal(ItemCategory.Gear, gear.Category);
             Assert.Equal(GearSlot.Chest, gear.GearSlot);
             Assert.Null(gear.WeaponType);
             Assert.Equal(new DateTime(2026, 10, 1, 8, 30, 0), gear.CollectedUtc);
             Assert.Equal(new DateTime(2026, 9, 1, 7, 0, 0), gear.FirstSeenUtc);
 
-            var weapon = items.Single(item => item.SourceId == "named-weapon-ar");
+            Item weapon = items.Single(item => item.SourceId == "named-weapon-ar");
             Assert.Equal(ItemCategory.Weapon, weapon.Category);
             Assert.Equal(WeaponType.AssaultRifle, weapon.WeaponType);
             Assert.Null(weapon.GearSlot);
             Assert.Equal(new DateTime(2026, 10, 2, 9, 15, 0), weapon.CollectedUtc);
 
-            var unknown = items.Single(item => item.SourceId == "named-weapon-crossbow");
+            Item unknown = items.Single(item => item.SourceId == "named-weapon-crossbow");
             Assert.Equal("Crossbow", unknown.Slot);
             Assert.Null(unknown.GearSlot);
             Assert.Null(unknown.WeaponType);
@@ -91,13 +91,13 @@ public sealed class DatabaseInitializerTests
     [Fact]
     public async Task InitializeAsync_LegacyDatabaseWithDifferentSchema_Throws()
     {
-        var path = CreateTempPath();
+        string path = CreateTempPath();
         try
         {
-            await using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
+            await using (SqliteConnection connection = new SqliteConnection($"Data Source={path};Pooling=False"))
             {
                 await connection.OpenAsync();
-                await using var command = connection.CreateCommand();
+                await using SqliteCommand command = connection.CreateCommand();
                 command.CommandText =
                     """
                     CREATE TABLE "Items" ("Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT);
@@ -106,9 +106,9 @@ public sealed class DatabaseInitializerTests
                 await command.ExecuteNonQueryAsync();
             }
 
-            await using var db = CreateContext(path);
+            await using ItemTrackerDbContext db = CreateContext(path);
 
-            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(
                 () => DatabaseInitializer.InitializeAsync(db));
 
             Assert.Contains("schema", exception.Message, StringComparison.OrdinalIgnoreCase);
@@ -124,7 +124,7 @@ public sealed class DatabaseInitializerTests
 
     private static ItemTrackerDbContext CreateContext(string path)
     {
-        var options = new DbContextOptionsBuilder<ItemTrackerDbContext>()
+        DbContextOptions<ItemTrackerDbContext> options = new DbContextOptionsBuilder<ItemTrackerDbContext>()
             .UseSqlite($"Data Source={path};Pooling=False")
             .Options;
         return new ItemTrackerDbContext(options);
@@ -138,12 +138,12 @@ public sealed class DatabaseInitializerTests
 
     private static async Task<HashSet<string>> ReadTableNamesAsync(string path)
     {
-        await using var connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
+        await using SqliteConnection connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
         await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
+        await using SqliteCommand command = connection.CreateCommand();
         command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table';";
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var reader = await command.ExecuteReaderAsync();
+        HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using SqliteDataReader reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
             names.Add(reader.GetString(0));
@@ -154,12 +154,12 @@ public sealed class DatabaseInitializerTests
 
     private static async Task<HashSet<string>> ReadItemColumnsAsync(string path)
     {
-        await using var connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
+        await using SqliteConnection connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
         await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
+        await using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """PRAGMA table_info("Items");""";
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var reader = await command.ExecuteReaderAsync();
+        HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using SqliteDataReader reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
             names.Add(reader.GetString(1));
@@ -170,13 +170,13 @@ public sealed class DatabaseInitializerTests
 
     private static async Task<HashSet<string>> ReadItemIndexesAsync(string path)
     {
-        await using var connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
+        await using SqliteConnection connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
         await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
+        await using SqliteCommand command = connection.CreateCommand();
         command.CommandText =
             "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'Items';";
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var reader = await command.ExecuteReaderAsync();
+        HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using SqliteDataReader reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
             names.Add(reader.GetString(0));
@@ -187,9 +187,9 @@ public sealed class DatabaseInitializerTests
 
     private static async Task CreateLegacyDatabaseAsync(string path)
     {
-        await using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
+        await using SqliteConnection connection = new SqliteConnection($"Data Source={path};Pooling=False");
         await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
+        await using SqliteCommand command = connection.CreateCommand();
         command.CommandText =
             """
             CREATE TABLE "Items" (

@@ -8,14 +8,14 @@ public sealed class ChecklistGroupingTests
     [Fact]
     public void Group_GearItems_OrdersGroupsByCanonicalSlot()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Kneepads),
             BuildItem(2, ItemCategory.Gear, gearSlot: GearSlot.Mask),
             BuildItem(3, ItemCategory.Gear, gearSlot: GearSlot.Backpack)
         };
 
-        var groups = ChecklistGrouping.Group(items);
+        IReadOnlyList<ChecklistGroup> groups = ChecklistGrouping.Group(items);
 
         Assert.Equal(
             ["Gear · Mask", "Gear · Backpack", "Gear · Kneepads"],
@@ -25,14 +25,14 @@ public sealed class ChecklistGroupingTests
     [Fact]
     public void Group_WeaponItems_OrdersGroupsByCanonicalType()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Rifle),
             BuildItem(2, ItemCategory.Weapon, weaponType: WeaponType.LightMachineGun),
             BuildItem(3, ItemCategory.Weapon, weaponType: WeaponType.MarksmanRifle)
         };
 
-        var groups = ChecklistGrouping.Group(items);
+        IReadOnlyList<ChecklistGroup> groups = ChecklistGrouping.Group(items);
 
         Assert.Equal(
             ["Weapons · LMG", "Weapons · Marksman Rifle", "Weapons · Rifle"],
@@ -42,14 +42,14 @@ public sealed class ChecklistGroupingTests
     [Fact]
     public void Group_MixedCategories_KeepsGearThenWeaponsThenOther()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Other, slot: "Crossbow"),
             BuildItem(2, ItemCategory.Weapon, weaponType: WeaponType.Rifle),
             BuildItem(3, ItemCategory.Gear, gearSlot: GearSlot.Mask)
         };
 
-        var groups = ChecklistGrouping.Group(items);
+        IReadOnlyList<ChecklistGroup> groups = ChecklistGrouping.Group(items);
 
         Assert.Equal(
             ["Gear · Mask", "Weapons · Rifle", "Other · Crossbow"],
@@ -59,14 +59,14 @@ public sealed class ChecklistGroupingTests
     [Fact]
     public void Group_UnknownType_FollowsRecognizedTypesInCategory()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, slot: "Crossbow"),
             BuildItem(2, ItemCategory.Gear, gearSlot: GearSlot.Chest),
             BuildItem(3, ItemCategory.Gear, gearSlot: GearSlot.Mask)
         };
 
-        var groups = ChecklistGrouping.Group(items);
+        IReadOnlyList<ChecklistGroup> groups = ChecklistGrouping.Group(items);
 
         Assert.Equal(
             ["Gear · Mask", "Gear · Chest", "Gear · Crossbow"],
@@ -76,13 +76,13 @@ public sealed class ChecklistGroupingTests
     [Fact]
     public void Group_UnknownTypes_OrdersRawTextCaseInsensitively()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Other, slot: "zodiac"),
             BuildItem(2, ItemCategory.Other, slot: "Alpha")
         };
 
-        var groups = ChecklistGrouping.Group(items);
+        IReadOnlyList<ChecklistGroup> groups = ChecklistGrouping.Group(items);
 
         Assert.Equal(
             ["Other · Alpha", "Other · zodiac"],
@@ -92,26 +92,26 @@ public sealed class ChecklistGroupingTests
     [Fact]
     public void Group_EmptySlotText_IsLabelledOther()
     {
-        var items = new[] { BuildItem(1, ItemCategory.Other) };
+        Item[] items = new[] { BuildItem(1, ItemCategory.Other) };
 
-        var groups = ChecklistGrouping.Group(items);
+        IReadOnlyList<ChecklistGroup> groups = ChecklistGrouping.Group(items);
 
-        var group = Assert.Single(groups);
+        ChecklistGroup group = Assert.Single(groups);
         Assert.Equal("Other · Other", group.Label);
     }
 
     [Fact]
     public void Group_RecognizedItemsWithDifferentRawCasing_StayInOneGroup()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest, slot: "chest"),
             BuildItem(2, ItemCategory.Gear, gearSlot: GearSlot.Chest, slot: "Chest")
         };
 
-        var groups = ChecklistGrouping.Group(items);
+        IReadOnlyList<ChecklistGroup> groups = ChecklistGrouping.Group(items);
 
-        var group = Assert.Single(groups);
+        ChecklistGroup group = Assert.Single(groups);
         Assert.Equal("Gear · Chest", group.Label);
         Assert.Equal(2, group.Items.Count);
     }
@@ -119,15 +119,15 @@ public sealed class ChecklistGroupingTests
     [Fact]
     public void Group_ItemsInAGroup_KeepTheirInputOrder()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Mask, name: "Beta"),
             BuildItem(2, ItemCategory.Gear, gearSlot: GearSlot.Mask, name: "Alpha")
         };
 
-        var groups = ChecklistGrouping.Group(items);
+        IReadOnlyList<ChecklistGroup> groups = ChecklistGrouping.Group(items);
 
-        var group = Assert.Single(groups);
+        ChecklistGroup group = Assert.Single(groups);
         Assert.Equal(["Beta", "Alpha"], group.Items.Select(item => item.Name));
     }
 

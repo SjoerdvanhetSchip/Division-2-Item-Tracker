@@ -34,9 +34,9 @@ public sealed class CatalogSyncRunner(
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            var state = await ReadStateAsync(cancellationToken);
-            var now = timeProvider.GetUtcNow();
-            var interval = TimeSpan.FromHours(Math.Max(0, options.Value.RefreshIntervalHours));
+            CatalogSyncState? state = await ReadStateAsync(cancellationToken);
+            DateTimeOffset now = timeProvider.GetUtcNow();
+            TimeSpan interval = TimeSpan.FromHours(Math.Max(0, options.Value.RefreshIntervalHours));
             if (state?.LastSuccessfulSyncUtc is { } lastSuccess && now - lastSuccess < interval)
             {
                 return null;
@@ -75,7 +75,7 @@ public sealed class CatalogSyncRunner(
     {
         try
         {
-            var entries = await source.FetchAsync(cancellationToken);
+            IReadOnlyList<CatalogEntry> entries = await source.FetchAsync(cancellationToken);
             return await syncService.SyncAsync(entries, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -88,7 +88,7 @@ public sealed class CatalogSyncRunner(
 
     private async Task<CatalogSyncState?> ReadStateAsync(CancellationToken cancellationToken)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.SyncStates
             .AsNoTracking()
             .FirstOrDefaultAsync(state => state.Id == CatalogSyncState.SingletonId, cancellationToken);

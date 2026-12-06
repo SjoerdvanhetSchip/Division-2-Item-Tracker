@@ -57,7 +57,7 @@ else
 
         <select class="form-select" aria-label="@Localizer["Rarity"]" @bind="_rarity">
             <option value="">@Localizer["AllRarities"]</option>
-            @foreach (var rarity in Enum.GetValues<ItemRarity>())
+            @foreach (ItemRarity rarity in Enum.GetValues<ItemRarity>())
             {
                 <option value="@rarity">@DisplayText.Rarity(rarity)</option>
             }
@@ -66,7 +66,7 @@ else
         <select class="form-select" aria-label="@Localizer["Category"]" @bind="_category"
                 @bind:after="NormalizeTypeAfterCategoryChange">
             <option value="">@Localizer["GearAndWeapons"]</option>
-            @foreach (var category in Enum.GetValues<ItemCategory>())
+            @foreach (ItemCategory category in Enum.GetValues<ItemCategory>())
             {
                 <option value="@category">@DisplayText.Category(category)</option>
             }
@@ -78,10 +78,10 @@ else
                 <option value="">@Localizer["AllTypes"]</option>
                 @if (HasMultipleTypeCategories)
                 {
-                    @foreach (var group in TypeOptionGroups)
+                    @foreach (IGrouping<ItemCategory, ItemTypeOption> group in TypeOptionGroups)
                     {
                         <optgroup label="@DisplayText.Category(group.Key)">
-                            @foreach (var option in group)
+                            @foreach (ItemTypeOption option in group)
                             {
                                 <option value="@option.Key">@option.Label</option>
                             }
@@ -90,7 +90,7 @@ else
                 }
                 else
                 {
-                    @foreach (var option in TypeOptions)
+                    @foreach (ItemTypeOption option in TypeOptions)
                     {
                         <option value="@option.Key">@option.Label</option>
                     }
@@ -131,7 +131,7 @@ else
                 <span class="item-link"></span>
             </div>
 
-            @foreach (var group in VisibleGroups)
+            @foreach (ChecklistGroup group in VisibleGroups)
             {
                 <section class="item-group" @key="group.Label">
                     <h2>
@@ -139,7 +139,7 @@ else
                         <span class="group-progress">@group.Items.Count(item => item.CollectedUtc.HasValue) / @group.Items.Count</span>
                     </h2>
 
-                    @foreach (var item in group.Items)
+                    @foreach (Item item in group.Items)
                     {
                         <div class="item-row @RarityClass(item.Rarity) @(item.CollectedUtc.HasValue ? "is-collected" : null)"
                              @key="item.Id" tabindex="0">
@@ -172,7 +172,7 @@ else
                                 {
                                     <span class="item-stats-heading">@Localizer["Attributes"]</span>
                                     <span class="item-stats-attributes">
-                                        @foreach (var entry in ItemDetails.SplitAttributes(item.Attributes))
+                                        @foreach (string entry in ItemDetails.SplitAttributes(item.Attributes))
                                         {
                                             <span class="item-stats-attribute">@entry</span>
                                         }
@@ -291,7 +291,7 @@ else
         _message = null;
         try
         {
-            var result = await SyncRunner.RefreshAsync(_cancellation.Token);
+            SyncResult result = await SyncRunner.RefreshAsync(_cancellation.Token);
             await ReloadItemsAsync();
             _message = Localizer["CatalogRefreshed", result.Added, result.Updated, result.Deactivated,
                 DisplayText.ItemCount(result.ItemCount)].Value;
@@ -347,7 +347,7 @@ else
 
     private async Task ToggleCollectedAsync(Item item, ChangeEventArgs args)
     {
-        var isCollected = args.Value is true;
+        bool isCollected = args.Value is true;
         try
         {
             item.CollectedUtc = await Catalog.SetCollectedAsync(item.Id, isCollected, _cancellation.Token);
@@ -376,7 +376,7 @@ else
 
     private string FormatAge(DateTime utc)
     {
-        var age = Clock.GetUtcNow().UtcDateTime - utc;
+        TimeSpan age = Clock.GetUtcNow().UtcDateTime - utc;
         if (age < TimeSpan.FromMinutes(1))
         {
             return Localizer["JustNow"].Value;

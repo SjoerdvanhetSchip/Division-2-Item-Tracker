@@ -46,22 +46,22 @@ public static partial class ProtoTrackItemParser
                 $"Could not read the ProtoTrack catalog for {pageUrl}: the atlas is empty.");
         }
 
-        var rarity = ReadRarity(atlasName, pageUrl);
-        var entries = new List<CatalogEntry>();
+        ItemRarity rarity = ReadRarity(atlasName, pageUrl);
+        List<CatalogEntry> entries = new List<CatalogEntry>();
 
-        foreach (var item in document.Items ?? [])
+        foreach (AtlasItem item in document.Items ?? [])
         {
-            var sourceId = Clean(item.Id);
-            var name = Clean(item.Name);
+            string sourceId = Clean(item.Id);
+            string name = Clean(item.Name);
             if (sourceId.Length == 0 || name.Length == 0)
             {
                 continue;
             }
 
-            var category = ReadCategory(item.Kind);
-            var slotText = Clean(item.Category);
-            var (slot, gearSlot, weaponType) = ClassifySlot(category, slotText);
-            var talent = ReadTalent(item.Talents);
+            ItemCategory category = ReadCategory(item.Kind);
+            string slotText = Clean(item.Category);
+            (string? slot, GearSlot? gearSlot, WeaponType? weaponType) = ClassifySlot(category, slotText);
+            (string Name, string Description) talent = ReadTalent(item.Talents);
 
             entries.Add(new CatalogEntry(
                 SourceId: sourceId,
@@ -84,7 +84,7 @@ public static partial class ProtoTrackItemParser
 
     private static ItemRarity ReadRarity(string? atlasName, Uri pageUrl)
     {
-        var name = atlasName ?? string.Empty;
+        string name = atlasName ?? string.Empty;
         return name.Contains("exotic", StringComparison.OrdinalIgnoreCase)
                || pageUrl.AbsolutePath.Contains("exotic", StringComparison.OrdinalIgnoreCase)
             ? ItemRarity.Exotic
@@ -107,12 +107,12 @@ public static partial class ProtoTrackItemParser
         ItemCategory category,
         string slotText)
     {
-        if (category == ItemCategory.Gear && GearSlotVocabulary.TryParse(slotText, out var gearSlot))
+        if (category == ItemCategory.Gear && GearSlotVocabulary.TryParse(slotText, out GearSlot gearSlot))
         {
             return (GearSlotVocabulary.Label(gearSlot), gearSlot, null);
         }
 
-        if (category == ItemCategory.Weapon && WeaponTypeVocabulary.TryParse(slotText, out var weaponType))
+        if (category == ItemCategory.Weapon && WeaponTypeVocabulary.TryParse(slotText, out WeaponType weaponType))
         {
             return (WeaponTypeVocabulary.Label(weaponType), null, weaponType);
         }
@@ -129,7 +129,7 @@ public static partial class ProtoTrackItemParser
     /// </summary>
     private static (string Name, string Description) ReadTalent(List<AtlasTalent>? talents)
     {
-        var talent = (talents ?? []).FirstOrDefault();
+        AtlasTalent? talent = (talents ?? []).FirstOrDefault();
         return talent is null
             ? (string.Empty, string.Empty)
             : (Clean(talent.Name), Clean(talent.Text));
@@ -142,9 +142,9 @@ public static partial class ProtoTrackItemParser
     /// </summary>
     private static string ReadAttributes(List<AtlasAttribute>? attributes, List<AtlasMod>? mods)
     {
-        var values = new List<string>();
+        List<string> values = new List<string>();
 
-        foreach (var attribute in attributes ?? [])
+        foreach (AtlasAttribute attribute in attributes ?? [])
         {
             if (attribute.RandomType)
             {
@@ -157,17 +157,17 @@ public static partial class ProtoTrackItemParser
                 .Where(name => name.Length > 0));
         }
 
-        foreach (var mod in mods ?? [])
+        foreach (AtlasMod mod in mods ?? [])
         {
-            foreach (var bonus in mod.Attached?.Bonuses ?? [])
+            foreach (AtlasBonus bonus in mod.Attached?.Bonuses ?? [])
             {
-                var name = Clean(bonus.Name);
+                string name = Clean(bonus.Name);
                 if (name.Length == 0)
                 {
                     continue;
                 }
 
-                var display = Clean(bonus.Display).TrimStart('+');
+                string display = Clean(bonus.Display).TrimStart('+');
                 values.Add(display.Length > 0 ? $"{display} {name}" : name);
             }
         }

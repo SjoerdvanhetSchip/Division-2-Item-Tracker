@@ -20,8 +20,8 @@ public static partial class AtlasLocator
         ArgumentException.ThrowIfNullOrWhiteSpace(html);
         ArgumentNullException.ThrowIfNull(pageUrl);
 
-        var app = AppElementRegex().Match(html);
-        var catalog = app.Success ? CatalogAttributeRegex().Match(app.Value) : Match.Empty;
+        Match app = AppElementRegex().Match(html);
+        Match catalog = app.Success ? CatalogAttributeRegex().Match(app.Value) : Match.Empty;
 
         if (!catalog.Success)
         {
@@ -29,9 +29,9 @@ public static partial class AtlasLocator
                 $"ProtoTrack page {pageUrl} has no catalog link. The page markup may have changed.");
         }
 
-        var atlas = AtlasAttributeRegex().Match(app.Value);
-        var catalogUrl = new Uri(pageUrl, WebUtility.HtmlDecode(catalog.Groups["url"].Value));
-        var atlasName = atlas.Success ? WebUtility.HtmlDecode(atlas.Groups["name"].Value).Trim() : string.Empty;
+        Match atlas = AtlasAttributeRegex().Match(app.Value);
+        Uri catalogUrl = new Uri(pageUrl, WebUtility.HtmlDecode(catalog.Groups["url"].Value));
+        string atlasName = atlas.Success ? WebUtility.HtmlDecode(atlas.Groups["name"].Value).Trim() : string.Empty;
 
         return new AtlasReference(catalogUrl, atlasName);
     }

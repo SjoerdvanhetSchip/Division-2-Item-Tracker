@@ -27,7 +27,7 @@ else
     }
 
     <div class="summary-grid">
-        @foreach (var card in DisplayCards)
+        @foreach (SummaryCard card in DisplayCards)
         {
             <div class="summary-card" tabindex="@(card.Groups.Count > 0 ? "0" : null)">
                 <span class="summary-label">@card.Label</span>
@@ -36,7 +36,7 @@ else
                 @if (card.Groups.Count > 0)
                 {
                     <div class="summary-breakdown@(card.Groups.Count > 1 ? " summary-breakdown-grouped" : string.Empty)">
-                        @foreach (var group in card.Groups)
+                        @foreach (SummaryTypeGroup group in card.Groups)
                         {
                             <div class="summary-breakdown-group">
                                 @if (card.Groups.Count > 1)
@@ -44,7 +44,7 @@ else
                                     <span class="summary-breakdown-heading">@group.Label</span>
                                 }
 
-                                @foreach (var type in group.Types)
+                                @foreach (SummaryType type in group.Types)
                                 {
                                     <span class="summary-breakdown-entry">
                                         <span>@type.Label</span>
@@ -94,7 +94,7 @@ else
     {
         get
         {
-            var gearModCard = _gearModCard;
+            SummaryCard? gearModCard = _gearModCard;
             if (gearModCard is null)
             {
                 return [];
@@ -108,7 +108,7 @@ else
     {
         _items = await Catalog.GetItemsAsync(CancellationToken.None);
         _cards = DashboardSummary.Build(_items);
-        var mods = await Mods.GetModsAsync(CancellationToken.None);
+        IReadOnlyList<GearModState> mods = await Mods.GetModsAsync(CancellationToken.None);
         _gearModCard = DashboardSummary.BuildGearModCard(mods);
         _syncState = await Catalog.GetSyncStateAsync(CancellationToken.None);
     }

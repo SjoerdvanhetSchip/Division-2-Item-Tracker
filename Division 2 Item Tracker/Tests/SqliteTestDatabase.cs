@@ -14,13 +14,13 @@ internal sealed class SqliteTestDatabase : IDisposable
         _connection = new SqliteConnection("Data Source=:memory:");
         _connection.Open();
 
-        var options = new DbContextOptionsBuilder<ItemTrackerDbContext>()
+        DbContextOptions<ItemTrackerDbContext> options = new DbContextOptionsBuilder<ItemTrackerDbContext>()
             .UseSqlite(_connection)
             .Options;
 
         Factory = new TestDbContextFactory(options);
 
-        using var db = Factory.CreateDbContext();
+        using ItemTrackerDbContext db = Factory.CreateDbContext();
         db.Database.Migrate();
     }
 

@@ -7,7 +7,7 @@ public sealed class SlotVocabularyTests
     [Fact]
     public void GearSlotTryParse_KnownLabel_ReturnsTheSlot()
     {
-        var parsed = GearSlotVocabulary.TryParse("Chest", out var slot);
+        bool parsed = GearSlotVocabulary.TryParse("Chest", out GearSlot slot);
 
         Assert.True(parsed);
         Assert.Equal(GearSlot.Chest, slot);
@@ -16,7 +16,7 @@ public sealed class SlotVocabularyTests
     [Fact]
     public void GearSlotTryParse_MixedCaseLabel_ReturnsTheSlot()
     {
-        var parsed = GearSlotVocabulary.TryParse("kNeEpAdS", out var slot);
+        bool parsed = GearSlotVocabulary.TryParse("kNeEpAdS", out GearSlot slot);
 
         Assert.True(parsed);
         Assert.Equal(GearSlot.Kneepads, slot);
@@ -25,7 +25,7 @@ public sealed class SlotVocabularyTests
     [Fact]
     public void GearSlotTryParse_UnknownText_ReturnsFalse()
     {
-        var parsed = GearSlotVocabulary.TryParse("Crossbow", out _);
+        bool parsed = GearSlotVocabulary.TryParse("Crossbow", out _);
 
         Assert.False(parsed);
     }
@@ -47,7 +47,7 @@ public sealed class SlotVocabularyTests
     [Fact]
     public void WeaponTypeTryParse_KnownLabel_ReturnsTheType()
     {
-        var parsed = WeaponTypeVocabulary.TryParse("Assault Rifle", out var type);
+        bool parsed = WeaponTypeVocabulary.TryParse("Assault Rifle", out WeaponType type);
 
         Assert.True(parsed);
         Assert.Equal(WeaponType.AssaultRifle, type);
@@ -56,7 +56,7 @@ public sealed class SlotVocabularyTests
     [Fact]
     public void WeaponTypeTryParse_MixedCaseLabel_ReturnsTheType()
     {
-        var parsed = WeaponTypeVocabulary.TryParse("mArKsMaN rIfLe", out var type);
+        bool parsed = WeaponTypeVocabulary.TryParse("mArKsMaN rIfLe", out WeaponType type);
 
         Assert.True(parsed);
         Assert.Equal(WeaponType.MarksmanRifle, type);
@@ -65,7 +65,7 @@ public sealed class SlotVocabularyTests
     [Fact]
     public void WeaponTypeTryParse_UnknownText_ReturnsFalse()
     {
-        var parsed = WeaponTypeVocabulary.TryParse("Crossbow", out _);
+        bool parsed = WeaponTypeVocabulary.TryParse("Crossbow", out _);
 
         Assert.False(parsed);
     }

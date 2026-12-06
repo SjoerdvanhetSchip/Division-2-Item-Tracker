@@ -7,7 +7,7 @@ public sealed class GearModUnitVocabularyTests
     [Fact]
     public void TryParse_WholePercent_ReturnsTheValue()
     {
-        var parsed = GearModUnitVocabulary.TryParse("6", GearModUnit.Percent, out var value);
+        bool parsed = GearModUnitVocabulary.TryParse("6", GearModUnit.Percent, out double value);
 
         Assert.True(parsed);
         Assert.Equal(6.0, value);
@@ -16,7 +16,7 @@ public sealed class GearModUnitVocabularyTests
     [Fact]
     public void TryParse_OneDecimalPercent_ReturnsTheValue()
     {
-        var parsed = GearModUnitVocabulary.TryParse("5.7", GearModUnit.Percent, out var value);
+        bool parsed = GearModUnitVocabulary.TryParse("5.7", GearModUnit.Percent, out double value);
 
         Assert.True(parsed);
         Assert.Equal(5.7, value);
@@ -25,7 +25,7 @@ public sealed class GearModUnitVocabularyTests
     [Fact]
     public void TryParse_ArmorPoints_ReturnsWholeArmor()
     {
-        var parsed = GearModUnitVocabulary.TryParse("17452", GearModUnit.Armor, out var value);
+        bool parsed = GearModUnitVocabulary.TryParse("17452", GearModUnit.Armor, out double value);
 
         Assert.True(parsed);
         Assert.Equal(17452, value);
@@ -34,7 +34,7 @@ public sealed class GearModUnitVocabularyTests
     [Fact]
     public void TryParse_ArmorWithADecimal_RoundsToWholeArmor()
     {
-        var parsed = GearModUnitVocabulary.TryParse("17452.4", GearModUnit.Armor, out var value);
+        bool parsed = GearModUnitVocabulary.TryParse("17452.4", GearModUnit.Armor, out double value);
 
         Assert.True(parsed);
         Assert.Equal(17452, value);
@@ -43,7 +43,7 @@ public sealed class GearModUnitVocabularyTests
     [Fact]
     public void TryParse_EmptyText_ReturnsFalse()
     {
-        var parsed = GearModUnitVocabulary.TryParse(string.Empty, GearModUnit.Percent, out _);
+        bool parsed = GearModUnitVocabulary.TryParse(string.Empty, GearModUnit.Percent, out _);
 
         Assert.False(parsed);
     }
@@ -51,7 +51,7 @@ public sealed class GearModUnitVocabularyTests
     [Fact]
     public void TryParse_UnreadableText_ReturnsFalse()
     {
-        var parsed = GearModUnitVocabulary.TryParse("five point seven", GearModUnit.Percent, out _);
+        bool parsed = GearModUnitVocabulary.TryParse("five point seven", GearModUnit.Percent, out _);
 
         Assert.False(parsed);
     }

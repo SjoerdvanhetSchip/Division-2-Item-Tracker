@@ -10,7 +10,7 @@ public sealed class CatalogPageValidatorTests
     [Fact]
     public void EnsureRecognizable_EmptyPage_ThrowsWithThePageUrl()
     {
-        var exception = Assert.Throws<InvalidDataException>(
+        InvalidDataException exception = Assert.Throws<InvalidDataException>(
             () => CatalogPageValidator.EnsureRecognizable([], PageUrl));
 
         Assert.Contains(PageUrl.ToString(), exception.Message);
@@ -19,9 +19,9 @@ public sealed class CatalogPageValidatorTests
     [Fact]
     public void EnsureRecognizable_OnlyOtherEntries_ThrowsWithThePageUrl()
     {
-        var entries = new[] { BuildEntry("mystery-a", ItemCategory.Other), BuildEntry("mystery-b", ItemCategory.Other) };
+        CatalogEntry[] entries = new[] { BuildEntry("mystery-a", ItemCategory.Other), BuildEntry("mystery-b", ItemCategory.Other) };
 
-        var exception = Assert.Throws<InvalidDataException>(
+        InvalidDataException exception = Assert.Throws<InvalidDataException>(
             () => CatalogPageValidator.EnsureRecognizable(entries, PageUrl));
 
         Assert.Contains(PageUrl.ToString(), exception.Message);
@@ -30,7 +30,7 @@ public sealed class CatalogPageValidatorTests
     [Fact]
     public void EnsureRecognizable_MixedCategories_DoesNotThrow()
     {
-        var entries = new[] { BuildEntry("mystery-a", ItemCategory.Other), BuildEntry("named-gear-b", ItemCategory.Gear) };
+        CatalogEntry[] entries = new[] { BuildEntry("mystery-a", ItemCategory.Other), BuildEntry("named-gear-b", ItemCategory.Gear) };
 
         CatalogPageValidator.EnsureRecognizable(entries, PageUrl);
     }

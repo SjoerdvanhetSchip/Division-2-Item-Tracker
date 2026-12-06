@@ -1,3 +1,4 @@
+using Division_2_Item_Tracker.Data;
 using Division_2_Item_Tracker.Models;
 using Division_2_Item_Tracker.Services;
 
@@ -13,9 +14,9 @@ public sealed class ItemCatalogServiceTests : IDisposable
     [Fact]
     public async Task SetCollectedAsync_CheckingAnItem_StoresTheTimestamp()
     {
-        var itemId = await AddItemAsync("exotic-weapon-a", isActive: true);
+        int itemId = await AddItemAsync("exotic-weapon-a", isActive: true);
 
-        var collectedAt = await CreateService().SetCollectedAsync(itemId, true, CancellationToken.None);
+        DateTime? collectedAt = await CreateService().SetCollectedAsync(itemId, true, CancellationToken.None);
 
         Assert.Equal(_clock.Now.UtcDateTime, collectedAt);
     }
@@ -23,11 +24,11 @@ public sealed class ItemCatalogServiceTests : IDisposable
     [Fact]
     public async Task SetCollectedAsync_UncheckingAnItem_ClearsTheTimestamp()
     {
-        var itemId = await AddItemAsync("exotic-weapon-a", isActive: true);
-        var service = CreateService();
+        int itemId = await AddItemAsync("exotic-weapon-a", isActive: true);
+        ItemCatalogService service = CreateService();
         await service.SetCollectedAsync(itemId, true, CancellationToken.None);
 
-        var collectedAt = await service.SetCollectedAsync(itemId, false, CancellationToken.None);
+        DateTime? collectedAt = await service.SetCollectedAsync(itemId, false, CancellationToken.None);
 
         Assert.Null(collectedAt);
     }
@@ -35,9 +36,9 @@ public sealed class ItemCatalogServiceTests : IDisposable
     [Fact]
     public async Task SetCollectedAsync_UnknownItem_Throws()
     {
-        var service = CreateService();
+        ItemCatalogService service = CreateService();
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.SetCollectedAsync(404, true, CancellationToken.None));
 
         Assert.Contains("404", exception.Message);
@@ -49,16 +50,16 @@ public sealed class ItemCatalogServiceTests : IDisposable
         await AddItemAsync("exotic-weapon-a", isActive: true);
         await AddItemAsync("named-gear-b", isActive: false);
 
-        var items = await CreateService().GetItemsAsync(CancellationToken.None);
+        IReadOnlyList<Item> items = await CreateService().GetItemsAsync(CancellationToken.None);
 
-        var item = Assert.Single(items);
+        Item item = Assert.Single(items);
         Assert.Equal("exotic-weapon-a", item.SourceId);
     }
 
     private async Task<int> AddItemAsync(string sourceId, bool isActive)
     {
-        await using var db = _database.Factory.CreateDbContext();
-        var item = new Item
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        Item item = new Item
         {
             SourceId = sourceId,
             Name = sourceId,

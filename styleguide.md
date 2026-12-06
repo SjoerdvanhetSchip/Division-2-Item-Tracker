@@ -130,4 +130,7 @@ nullable reference types and implicit usings; keep both on.
 - One statement per line.
 - Keep methods and components short enough to read on one screen; extract by intent, not by line
   count.
-- Use `var` only when the type is obvious from the right-hand side.
+- **Use explicit types.** Declare variables, fields, parameters, and loop variables with their
+  explicit type rather than `var`, matching the repository rule. Use `var` only where C# requires
+  inference (anonymous types) or where an explicit type would be redundant noise. The rule is for C#;
+  JavaScript inside a `<script>` block keeps JavaScript conventions.

@@ -31,14 +31,14 @@ public static class DashboardSummary
     {
         ArgumentNullException.ThrowIfNull(items);
 
-        var all = items.ToList();
-        var exotics = all.Where(item => item.Rarity == ItemRarity.Exotic).ToList();
-        var named = all.Where(item => item.Rarity == ItemRarity.Named).ToList();
-        var weapons = all.Where(item => item.Category == ItemCategory.Weapon).ToList();
-        var gear = all.Where(item => item.Category == ItemCategory.Gear).ToList();
-        var others = all.Where(item => item.Category == ItemCategory.Other).ToList();
+        List<Item> all = items.ToList();
+        List<Item> exotics = all.Where(item => item.Rarity == ItemRarity.Exotic).ToList();
+        List<Item> named = all.Where(item => item.Rarity == ItemRarity.Named).ToList();
+        List<Item> weapons = all.Where(item => item.Category == ItemCategory.Weapon).ToList();
+        List<Item> gear = all.Where(item => item.Category == ItemCategory.Gear).ToList();
+        List<Item> others = all.Where(item => item.Category == ItemCategory.Other).ToList();
 
-        var cards = new List<SummaryCard>
+        List<SummaryCard> cards = new List<SummaryCard>
         {
             BuildCard(DisplayText.Card("Exotics", "Exotics"), exotics,
                 BuildGroups(exotics, includeGear: true, includeWeapons: true)),
@@ -66,9 +66,9 @@ public static class DashboardSummary
     {
         ArgumentNullException.ThrowIfNull(mods);
 
-        var all = mods.ToList();
-        var complete = all.Count(mod => mod.IsComplete);
-        var percentage = all.Count == 0
+        List<GearModState> all = mods.ToList();
+        int complete = all.Count(mod => mod.IsComplete);
+        int percentage = all.Count == 0
             ? 0
             : (int)Math.Round(100 * all.Average(mod => mod.Completion));
 
@@ -86,8 +86,8 @@ public static class DashboardSummary
         IReadOnlyList<Item> items,
         IReadOnlyList<SummaryTypeGroup> groups)
     {
-        var collected = items.Count(item => item.CollectedUtc.HasValue);
-        var percentage = items.Count == 0 ? 0 : (int)Math.Round(100.0 * collected / items.Count);
+        int collected = items.Count(item => item.CollectedUtc.HasValue);
+        int percentage = items.Count == 0 ? 0 : (int)Math.Round(100.0 * collected / items.Count);
         return new SummaryCard(
             label, collected, items.Count, percentage, groups, DisplayText.Detail("Collected", "collected"));
     }
@@ -97,11 +97,11 @@ public static class DashboardSummary
         bool includeGear,
         bool includeWeapons)
     {
-        var groups = new List<SummaryTypeGroup>();
+        List<SummaryTypeGroup> groups = new List<SummaryTypeGroup>();
 
         if (includeGear)
         {
-            var gearTypes = BuildGearTypes(items);
+            IReadOnlyList<SummaryType> gearTypes = BuildGearTypes(items);
             if (gearTypes.Count > 0)
             {
                 groups.Add(new SummaryTypeGroup(
@@ -112,7 +112,7 @@ public static class DashboardSummary
 
         if (includeWeapons)
         {
-            var weaponTypes = BuildWeaponTypes(items);
+            IReadOnlyList<SummaryType> weaponTypes = BuildWeaponTypes(items);
             if (weaponTypes.Count > 0)
             {
                 groups.Add(new SummaryTypeGroup(
@@ -126,7 +126,7 @@ public static class DashboardSummary
 
     private static IReadOnlyList<SummaryType> BuildGearTypes(IEnumerable<Item> items)
     {
-        var bySlot = items
+        Dictionary<GearSlot, List<Item>> bySlot = items
             .Where(item => item.Category == ItemCategory.Gear && item.GearSlot is not null)
             .GroupBy(item => item.GearSlot!.Value)
             .ToDictionary(group => group.Key, group => group.ToList());
@@ -139,7 +139,7 @@ public static class DashboardSummary
 
     private static IReadOnlyList<SummaryType> BuildWeaponTypes(IEnumerable<Item> items)
     {
-        var byType = items
+        Dictionary<WeaponType, List<Item>> byType = items
             .Where(item => item.Category == ItemCategory.Weapon && item.WeaponType is not null)
             .GroupBy(item => item.WeaponType!.Value)
             .ToDictionary(group => group.Key, group => group.ToList());
@@ -152,8 +152,8 @@ public static class DashboardSummary
 
     private static SummaryType BuildType(string label, IReadOnlyList<Item> items)
     {
-        var collected = items.Count(item => item.CollectedUtc.HasValue);
-        var percentage = (int)Math.Round(100.0 * collected / items.Count);
+        int collected = items.Count(item => item.CollectedUtc.HasValue);
+        int percentage = (int)Math.Round(100.0 * collected / items.Count);
         return new SummaryType(label, collected, items.Count, percentage);
     }
 }

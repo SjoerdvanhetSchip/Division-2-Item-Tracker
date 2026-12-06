@@ -13,7 +13,7 @@ public sealed class AtlasLocatorTests
                             <div id="wa-app" data-atlas="exotics" data-catalog="/assets/division2/division2-exotic-atlas.json?v=1795090716"></div>
                             """;
 
-        var reference = AtlasLocator.Locate(html, PageUrl);
+        AtlasReference reference = AtlasLocator.Locate(html, PageUrl);
 
         Assert.Equal(
             new Uri("https://prototrack.gg/assets/division2/division2-exotic-atlas.json?v=1795090716"),
@@ -28,7 +28,7 @@ public sealed class AtlasLocatorTests
                             <div data-catalog="/assets/division2/division2-named-gear-atlas.json?v=1" id="wa-app" data-atlas="named-gear"></div>
                             """;
 
-        var reference = AtlasLocator.Locate(html, new Uri("https://prototrack.gg/named-gear.php"));
+        AtlasReference reference = AtlasLocator.Locate(html, new Uri("https://prototrack.gg/named-gear.php"));
 
         Assert.Equal(
             new Uri("https://prototrack.gg/assets/division2/division2-named-gear-atlas.json?v=1"),
@@ -43,7 +43,7 @@ public sealed class AtlasLocatorTests
                             <div id="wa-app" data-atlas="named-weapons" data-catalog="https://cdn.example.test/catalog.json"></div>
                             """;
 
-        var reference = AtlasLocator.Locate(html, PageUrl);
+        AtlasReference reference = AtlasLocator.Locate(html, PageUrl);
 
         Assert.Equal(new Uri("https://cdn.example.test/catalog.json"), reference.CatalogUrl);
     }
@@ -53,7 +53,7 @@ public sealed class AtlasLocatorTests
     {
         const string html = """<div id="wa-app" data-atlas="exotics"></div>""";
 
-        var exception = Assert.Throws<InvalidDataException>(() => AtlasLocator.Locate(html, PageUrl));
+        InvalidDataException exception = Assert.Throws<InvalidDataException>(() => AtlasLocator.Locate(html, PageUrl));
 
         Assert.Contains(PageUrl.ToString(), exception.Message);
     }
@@ -63,7 +63,7 @@ public sealed class AtlasLocatorTests
     {
         const string html = """<html><body>Nothing here</body></html>""";
 
-        var exception = Assert.Throws<InvalidDataException>(() => AtlasLocator.Locate(html, PageUrl));
+        InvalidDataException exception = Assert.Throws<InvalidDataException>(() => AtlasLocator.Locate(html, PageUrl));
 
         Assert.Contains(PageUrl.ToString(), exception.Message);
     }

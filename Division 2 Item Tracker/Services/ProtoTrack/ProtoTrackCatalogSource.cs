@@ -23,29 +23,29 @@ public sealed class ProtoTrackCatalogSource(
 
     public async Task<IReadOnlyList<CatalogEntry>> FetchAsync(CancellationToken cancellationToken)
     {
-        var settings = options.Value;
-        var sources = settings.Sources.Length > 0 ? settings.Sources : DefaultSources;
+        CatalogOptions settings = options.Value;
+        string[] sources = settings.Sources.Length > 0 ? settings.Sources : DefaultSources;
 
-        var baseAddress = new Uri(settings.BaseAddress);
-        var client = httpClientFactory.CreateClient(HttpClientName);
-        var entries = new List<CatalogEntry>();
+        Uri baseAddress = new Uri(settings.BaseAddress);
+        HttpClient client = httpClientFactory.CreateClient(HttpClientName);
+        List<CatalogEntry> entries = new List<CatalogEntry>();
 
-        foreach (var source in sources)
+        foreach (string source in sources)
         {
-            var pageUrl = new Uri(baseAddress, source);
-            var html = await ReadAsync(client, pageUrl, cancellationToken);
+            Uri pageUrl = new Uri(baseAddress, source);
+            string html = await ReadAsync(client, pageUrl, cancellationToken);
 
-            var atlas = AtlasLocator.Locate(html, pageUrl);
-            var atlasJson = await ReadAsync(client, atlas.CatalogUrl, cancellationToken);
+            AtlasReference atlas = AtlasLocator.Locate(html, pageUrl);
+            string atlasJson = await ReadAsync(client, atlas.CatalogUrl, cancellationToken);
 
-            var pageEntries = ProtoTrackItemParser.Parse(atlasJson, pageUrl, atlas.AtlasName);
+            IReadOnlyList<CatalogEntry> pageEntries = ProtoTrackItemParser.Parse(atlasJson, pageUrl, atlas.AtlasName);
             CatalogPageValidator.EnsureRecognizable(pageEntries, pageUrl);
 
             logger.LogInformation("Read {ItemCount} items from {PageUrl}.", pageEntries.Count, pageUrl);
             entries.AddRange(pageEntries);
         }
 
-        var duplicate = entries
+        IGrouping<string, CatalogEntry>? duplicate = entries
             .GroupBy(entry => entry.SourceId, StringComparer.Ordinal)
             .FirstOrDefault(group => group.Count() > 1);
         if (duplicate is not null)

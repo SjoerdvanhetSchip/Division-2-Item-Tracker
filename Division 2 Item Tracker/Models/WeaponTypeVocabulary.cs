@@ -23,8 +23,8 @@ public static class WeaponTypeVocabulary
     /// <summary>Matches type text case-insensitively against the canonical labels.</summary>
     public static bool TryParse(string? text, out WeaponType value)
     {
-        var trimmed = text?.Trim() ?? string.Empty;
-        foreach (var entry in Entries)
+        string trimmed = text?.Trim() ?? string.Empty;
+        foreach ((WeaponType Value, string Label) entry in Entries)
         {
             if (entry.Label.Equals(trimmed, StringComparison.OrdinalIgnoreCase))
             {
@@ -43,7 +43,7 @@ public static class WeaponTypeVocabulary
     /// </summary>
     public static int Rank(WeaponType value)
     {
-        for (var index = 0; index < Entries.Length; index++)
+        for (int index = 0; index < Entries.Length; index++)
         {
             if (Entries[index].Value == value)
             {
@@ -57,7 +57,7 @@ public static class WeaponTypeVocabulary
     /// <summary>Returns the canonical label, falling back to the enum name for an unknown value.</summary>
     public static string Label(WeaponType value)
     {
-        foreach (var entry in Entries)
+        foreach ((WeaponType Value, string Label) entry in Entries)
         {
             if (entry.Value == value)
             {

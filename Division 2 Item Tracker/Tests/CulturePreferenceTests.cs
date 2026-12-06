@@ -16,7 +16,7 @@ public sealed class CulturePreferenceTests
     {
         string value = CulturePreference.CookieValue(SupportedCulture.English);
 
-        var parsed = CookieRequestCultureProvider.ParseCookieValue(value);
+        ProviderCultureResult? parsed = CookieRequestCultureProvider.ParseCookieValue(value);
 
         Assert.NotNull(parsed);
         Assert.Equal("en", parsed!.Cultures[0].Value);

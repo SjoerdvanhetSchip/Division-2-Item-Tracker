@@ -8,7 +8,7 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void Build_WholeCatalog_ReturnsCardsInDisplayOrder()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Other, rarity: ItemRarity.Exotic, slot: "Crossbow"),
             BuildItem(2, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Mask),
@@ -16,7 +16,7 @@ public sealed class DashboardSummaryTests
             BuildItem(4, ItemCategory.Gear, rarity: ItemRarity.Exotic, gearSlot: GearSlot.Chest)
         };
 
-        var cards = DashboardSummary.Build(items);
+        IReadOnlyList<SummaryCard> cards = DashboardSummary.Build(items);
 
         Assert.Equal(["Exotics", "Named", "Weapons", "Gear", "Other"], cards.Select(card => card.Label));
     }
@@ -24,9 +24,9 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void Build_NoOtherItems_OmitsTheOtherCard()
     {
-        var items = new[] { BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Mask) };
+        Item[] items = new[] { BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Mask) };
 
-        var cards = DashboardSummary.Build(items);
+        IReadOnlyList<SummaryCard> cards = DashboardSummary.Build(items);
 
         Assert.DoesNotContain(cards, card => card.Label == "Other");
     }
@@ -34,21 +34,21 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void Build_CardCounts_AddCollectedAndTotalPerBanner()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, rarity: ItemRarity.Exotic, gearSlot: GearSlot.Mask, collected: true),
             BuildItem(2, ItemCategory.Weapon, rarity: ItemRarity.Exotic, weaponType: WeaponType.Rifle),
             BuildItem(3, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Chest, collected: true)
         };
 
-        var cards = DashboardSummary.Build(items);
+        IReadOnlyList<SummaryCard> cards = DashboardSummary.Build(items);
 
-        var exotics = cards.Single(card => card.Label == "Exotics");
+        SummaryCard exotics = cards.Single(card => card.Label == "Exotics");
         Assert.Equal(1, exotics.Collected);
         Assert.Equal(2, exotics.Total);
         Assert.Equal(50, exotics.Percentage);
 
-        var named = cards.Single(card => card.Label == "Named");
+        SummaryCard named = cards.Single(card => card.Label == "Named");
         Assert.Equal(1, named.Collected);
         Assert.Equal(1, named.Total);
         Assert.Equal(100, named.Percentage);
@@ -57,14 +57,14 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void Build_CardPercentage_RoundsToTheNearestWholePercent()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Mask, collected: true),
             BuildItem(2, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Chest, collected: true),
             BuildItem(3, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Gloves)
         };
 
-        var named = DashboardSummary.Build(items).Single(card => card.Label == "Named");
+        SummaryCard named = DashboardSummary.Build(items).Single(card => card.Label == "Named");
 
         Assert.Equal(67, named.Percentage);
     }
@@ -72,7 +72,7 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void Build_Exotics_ReturnsGearGroupThenWeaponsGroupInCanonicalOrder()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Weapon, rarity: ItemRarity.Exotic, weaponType: WeaponType.Rifle),
             BuildItem(2, ItemCategory.Gear, rarity: ItemRarity.Exotic, gearSlot: GearSlot.Kneepads),
@@ -80,7 +80,7 @@ public sealed class DashboardSummaryTests
             BuildItem(4, ItemCategory.Weapon, rarity: ItemRarity.Exotic, weaponType: WeaponType.LightMachineGun)
         };
 
-        var exotics = DashboardSummary.Build(items).Single(card => card.Label == "Exotics");
+        SummaryCard exotics = DashboardSummary.Build(items).Single(card => card.Label == "Exotics");
 
         Assert.Equal(["Gear", "Weapons"], exotics.Groups.Select(group => group.Label));
         Assert.Equal(["Mask", "Kneepads"], exotics.Groups[0].Types.Select(type => type.Label));
@@ -90,7 +90,7 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void Build_Named_ReturnsGearGroupThenWeaponsGroupInCanonicalOrder()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Weapon, rarity: ItemRarity.Named, weaponType: WeaponType.Pistol),
             BuildItem(2, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Backpack),
@@ -98,7 +98,7 @@ public sealed class DashboardSummaryTests
             BuildItem(4, ItemCategory.Gear, rarity: ItemRarity.Named, gearSlot: GearSlot.Holster)
         };
 
-        var named = DashboardSummary.Build(items).Single(card => card.Label == "Named");
+        SummaryCard named = DashboardSummary.Build(items).Single(card => card.Label == "Named");
 
         Assert.Equal(["Gear", "Weapons"], named.Groups.Select(group => group.Label));
         Assert.Equal(["Backpack", "Holster"], named.Groups[0].Types.Select(type => type.Label));
@@ -108,27 +108,27 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void Build_ExoticsWithoutWeapons_ReturnsOnlyTheGearGroup()
     {
-        var items = new[] { BuildItem(1, ItemCategory.Gear, rarity: ItemRarity.Exotic, gearSlot: GearSlot.Mask) };
+        Item[] items = new[] { BuildItem(1, ItemCategory.Gear, rarity: ItemRarity.Exotic, gearSlot: GearSlot.Mask) };
 
-        var exotics = DashboardSummary.Build(items).Single(card => card.Label == "Exotics");
+        SummaryCard exotics = DashboardSummary.Build(items).Single(card => card.Label == "Exotics");
 
-        var group = Assert.Single(exotics.Groups);
+        SummaryTypeGroup group = Assert.Single(exotics.Groups);
         Assert.Equal("Gear", group.Label);
     }
 
     [Fact]
     public void Build_Weapons_ReturnsOnlyOccurringWeaponTypes()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Mask),
             BuildItem(2, ItemCategory.Weapon, weaponType: WeaponType.SubmachineGun),
             BuildItem(3, ItemCategory.Weapon, weaponType: WeaponType.LightMachineGun)
         };
 
-        var weapons = DashboardSummary.Build(items).Single(card => card.Label == "Weapons");
+        SummaryCard weapons = DashboardSummary.Build(items).Single(card => card.Label == "Weapons");
 
-        var group = Assert.Single(weapons.Groups);
+        SummaryTypeGroup group = Assert.Single(weapons.Groups);
         Assert.Equal("Weapons", group.Label);
         Assert.Equal(["LMG", "SMG"], group.Types.Select(type => type.Label));
     }
@@ -136,16 +136,16 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void Build_Gear_ReturnsOnlyOccurringGearSlots()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Weapon, weaponType: WeaponType.Rifle),
             BuildItem(2, ItemCategory.Gear, gearSlot: GearSlot.Gloves),
             BuildItem(3, ItemCategory.Gear, gearSlot: GearSlot.Mask)
         };
 
-        var gear = DashboardSummary.Build(items).Single(card => card.Label == "Gear");
+        SummaryCard gear = DashboardSummary.Build(items).Single(card => card.Label == "Gear");
 
-        var group = Assert.Single(gear.Groups);
+        SummaryTypeGroup group = Assert.Single(gear.Groups);
         Assert.Equal("Gear", group.Label);
         Assert.Equal(["Mask", "Gloves"], group.Types.Select(type => type.Label));
     }
@@ -153,7 +153,7 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void Build_TypePercentage_IsCollectedOverTheTypeTotal()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Mask, collected: true),
             BuildItem(2, ItemCategory.Gear, gearSlot: GearSlot.Mask, collected: true),
@@ -161,9 +161,9 @@ public sealed class DashboardSummaryTests
             BuildItem(4, ItemCategory.Gear, gearSlot: GearSlot.Mask)
         };
 
-        var gear = DashboardSummary.Build(items).Single(card => card.Label == "Gear");
+        SummaryCard gear = DashboardSummary.Build(items).Single(card => card.Label == "Gear");
 
-        var type = Assert.Single(gear.Groups.Single().Types);
+        SummaryType type = Assert.Single(gear.Groups.Single().Types);
         Assert.Equal(2, type.Collected);
         Assert.Equal(4, type.Total);
         Assert.Equal(50, type.Percentage);
@@ -172,9 +172,9 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void Build_TypeWithoutItems_IsOmittedFromTheBreakdown()
     {
-        var items = new[] { BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest) };
+        Item[] items = new[] { BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest) };
 
-        var gear = DashboardSummary.Build(items).Single(card => card.Label == "Gear");
+        SummaryCard gear = DashboardSummary.Build(items).Single(card => card.Label == "Gear");
 
         Assert.Equal(["Chest"], gear.Groups.Single().Types.Select(type => type.Label));
     }
@@ -182,18 +182,18 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void Build_UnrecognizedType_CountsTowardTheCardWithoutAnEntry()
     {
-        var items = new[]
+        Item[] items = new[]
         {
             BuildItem(1, ItemCategory.Gear, gearSlot: GearSlot.Chest, collected: true),
             BuildItem(2, ItemCategory.Gear, slot: "Crossbow")
         };
 
-        var gear = DashboardSummary.Build(items).Single(card => card.Label == "Gear");
+        SummaryCard gear = DashboardSummary.Build(items).Single(card => card.Label == "Gear");
 
         Assert.Equal(2, gear.Total);
         Assert.Equal(1, gear.Collected);
         Assert.Equal(50, gear.Percentage);
-        var type = Assert.Single(gear.Groups.Single().Types);
+        SummaryType type = Assert.Single(gear.Groups.Single().Types);
         Assert.Equal("Chest", type.Label);
         Assert.Equal(1, type.Total);
     }
@@ -201,9 +201,9 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void Build_OtherCard_HasNoTypeBreakdown()
     {
-        var items = new[] { BuildItem(1, ItemCategory.Other, rarity: ItemRarity.Exotic, slot: "Crossbow") };
+        Item[] items = new[] { BuildItem(1, ItemCategory.Other, rarity: ItemRarity.Exotic, slot: "Crossbow") };
 
-        var other = DashboardSummary.Build(items).Single(card => card.Label == "Other");
+        SummaryCard other = DashboardSummary.Build(items).Single(card => card.Label == "Other");
 
         Assert.Empty(other.Groups);
     }
@@ -211,13 +211,13 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void BuildGearModCard_MixedCompletion_ShowsCompleteCountAndAveragePower()
     {
-        var mods = new[]
+        GearModState[] mods = new[]
         {
             BuildMod("bleed-resistance", 10.0),
             BuildMod("burn-resistance", 5.0)
         };
 
-        var card = DashboardSummary.BuildGearModCard(mods);
+        SummaryCard card = DashboardSummary.BuildGearModCard(mods);
 
         Assert.Equal("Gear mods", card.Label);
         Assert.Equal(1, card.Collected);
@@ -230,13 +230,13 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void BuildGearModCard_PartlyPowered_ShowsNoCompleteMods()
     {
-        var mods = new[]
+        GearModState[] mods = new[]
         {
             BuildMod("bleed-resistance", 2.5),
             BuildMod("burn-resistance", 5.0)
         };
 
-        var card = DashboardSummary.BuildGearModCard(mods);
+        SummaryCard card = DashboardSummary.BuildGearModCard(mods);
 
         Assert.Equal(0, card.Collected);
         Assert.Equal(2, card.Total);
@@ -246,13 +246,13 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void BuildGearModCard_EveryModComplete_Shows100()
     {
-        var mods = new[]
+        GearModState[] mods = new[]
         {
             BuildMod("bleed-resistance", 10.0),
             BuildMod("burn-resistance", 10.0)
         };
 
-        var card = DashboardSummary.BuildGearModCard(mods);
+        SummaryCard card = DashboardSummary.BuildGearModCard(mods);
 
         Assert.Equal(2, card.Collected);
         Assert.Equal(2, card.Total);
@@ -262,7 +262,7 @@ public sealed class DashboardSummaryTests
     [Fact]
     public void BuildGearModCard_NoMods_ShowsZeroOfZero()
     {
-        var card = DashboardSummary.BuildGearModCard([]);
+        SummaryCard card = DashboardSummary.BuildGearModCard([]);
 
         Assert.Equal(0, card.Collected);
         Assert.Equal(0, card.Total);
@@ -272,7 +272,7 @@ public sealed class DashboardSummaryTests
 
     private static GearModState BuildMod(string key, double value)
     {
-        var definition = GearModCatalog.Find(key)
+        GearModDefinition definition = GearModCatalog.Find(key)
                          ?? throw new InvalidOperationException($"Unknown mod '{key}'.");
         return new GearModState(
             definition,
