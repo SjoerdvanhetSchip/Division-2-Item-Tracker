@@ -65,6 +65,7 @@ public sealed class GearModServiceTests : IDisposable
     {
         GearModCopy copy = await CreateService().AddCopyAsync("critical-hit-chance", 99, CancellationToken.None);
 
+        Assert.NotEqual(Guid.Empty, copy.Id);
         Assert.Equal(6.0, copy.Value);
         Assert.Equal(_clock.Now.UtcDateTime, copy.CollectedUtc);
     }
@@ -134,10 +135,11 @@ public sealed class GearModServiceTests : IDisposable
     [Fact]
     public async Task SetCopyValueAsync_UnknownCopy_ThrowsWithTheId()
     {
+        Guid missingId = Guid.NewGuid();
         InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => CreateService().SetCopyValueAsync(404, 4.0, CancellationToken.None));
+            () => CreateService().SetCopyValueAsync(missingId, 4.0, CancellationToken.None));
 
-        Assert.Contains("404", exception.Message);
+        Assert.Contains(missingId.ToString(), exception.Message);
     }
 
     [Fact]
@@ -159,7 +161,7 @@ public sealed class GearModServiceTests : IDisposable
     {
         GearModService service = CreateService();
 
-        await service.RemoveCopyAsync(404, CancellationToken.None);
+        await service.RemoveCopyAsync(Guid.NewGuid(), CancellationToken.None);
 
         IReadOnlyList<GearModState> mods = await service.GetModsAsync(CancellationToken.None);
         Assert.Equal(GearModCatalog.All.Count, mods.Count);

@@ -20,7 +20,7 @@ public sealed class CatalogSyncService(
     {
         await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
-        List<Item> storedItems = await db.Items.ToListAsync(cancellationToken);
+        List<Item> storedItems = await LoadCatalogAsync(db, cancellationToken);
         Dictionary<string, Item> byId = storedItems.ToDictionary(item => item.SourceId, StringComparer.Ordinal);
         Dictionary<NameKey, List<Item>> byName = BuildNameIndex(storedItems);
 
@@ -56,25 +56,7 @@ public sealed class CatalogSyncService(
                 continue;
             }
 
-            db.Items.Add(new Item
-            {
-                SourceId = entry.SourceId,
-                Name = entry.Name,
-                Rarity = entry.Rarity,
-                Category = entry.Category,
-                Slot = entry.Slot,
-                GearSlot = entry.GearSlot,
-                WeaponType = entry.WeaponType,
-                BrandOrVariant = entry.BrandOrVariant,
-                TalentName = entry.TalentName,
-                TalentDescription = entry.TalentDescription,
-                Attributes = entry.Attributes,
-                Acquisition = entry.Acquisition,
-                SourceUrl = entry.SourceUrl,
-                IsActive = true,
-                FirstSeenUtc = now,
-                LastSyncedUtc = now
-            });
+            db.Items.Add(CreateItem(entry, now));
             added++;
         }
 
@@ -121,34 +103,75 @@ public sealed class CatalogSyncService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    private static async Task<List<Item>> LoadCatalogAsync(ItemTrackerDbContext db, CancellationToken cancellationToken) =>
+        await db.Items
+            .Include(item => item.Details)
+            .Include(item => item.Classification)
+            .Include(item => item.SyncState)
+            .ToListAsync(cancellationToken);
+
+    private static Item CreateItem(CatalogEntry entry, DateTime now) => new()
+    {
+        SourceId = entry.SourceId,
+        Name = entry.Name,
+        IsActive = true,
+        Details = new ItemDetail
+        {
+            BrandOrVariant = entry.BrandOrVariant,
+            TalentName = entry.TalentName,
+            TalentDescription = entry.TalentDescription,
+            Attributes = entry.Attributes,
+            Acquisition = entry.Acquisition,
+            SourceUrl = entry.SourceUrl
+        },
+        Classification = new ItemClassification
+        {
+            RarityId = CatalogLookup.RarityId(entry.Rarity),
+            CategoryId = CatalogLookup.CategoryId(entry.Category),
+            Slot = entry.Slot,
+            GearSlotId = entry.GearSlot is { } gearSlot ? CatalogLookup.GearSlotId(gearSlot) : null,
+            WeaponTypeId = entry.WeaponType is { } weaponType ? CatalogLookup.WeaponTypeId(weaponType) : null
+        },
+        SyncState = new ItemSyncState
+        {
+            FirstSeenUtc = now,
+            LastSyncedUtc = now
+        }
+    };
+
     private static bool Apply(Item item, CatalogEntry entry, DateTime now)
     {
+        Guid rarityId = CatalogLookup.RarityId(entry.Rarity);
+        Guid categoryId = CatalogLookup.CategoryId(entry.Category);
+        Guid? gearSlotId = entry.GearSlot is { } gearSlot ? CatalogLookup.GearSlotId(gearSlot) : null;
+        Guid? weaponTypeId = entry.WeaponType is { } weaponType ? CatalogLookup.WeaponTypeId(weaponType) : null;
+
         bool changed = item.Name != entry.Name
-                      || item.Rarity != entry.Rarity
-                      || item.Category != entry.Category
-                      || item.Slot != entry.Slot
-                      || item.GearSlot != entry.GearSlot
-                      || item.WeaponType != entry.WeaponType
-                      || item.BrandOrVariant != entry.BrandOrVariant
-                      || item.TalentName != entry.TalentName
-                      || item.TalentDescription != entry.TalentDescription
-                      || item.Attributes != entry.Attributes
-                      || item.Acquisition != entry.Acquisition
-                      || item.SourceUrl != entry.SourceUrl;
+                       || item.Classification.RarityId != rarityId
+                       || item.Classification.CategoryId != categoryId
+                       || item.Slot != entry.Slot
+                       || item.Classification.GearSlotId != gearSlotId
+                       || item.Classification.WeaponTypeId != weaponTypeId
+                       || item.Details.BrandOrVariant != entry.BrandOrVariant
+                       || item.Details.TalentName != entry.TalentName
+                       || item.Details.TalentDescription != entry.TalentDescription
+                       || item.Details.Attributes != entry.Attributes
+                       || item.Details.Acquisition != entry.Acquisition
+                       || item.Details.SourceUrl != entry.SourceUrl;
 
         item.Name = entry.Name;
-        item.Rarity = entry.Rarity;
-        item.Category = entry.Category;
-        item.Slot = entry.Slot;
-        item.GearSlot = entry.GearSlot;
-        item.WeaponType = entry.WeaponType;
-        item.BrandOrVariant = entry.BrandOrVariant;
-        item.TalentName = entry.TalentName;
-        item.TalentDescription = entry.TalentDescription;
-        item.Attributes = entry.Attributes;
-        item.Acquisition = entry.Acquisition;
-        item.SourceUrl = entry.SourceUrl;
-        item.LastSyncedUtc = now;
+        item.Classification.RarityId = rarityId;
+        item.Classification.CategoryId = categoryId;
+        item.Classification.Slot = entry.Slot;
+        item.Classification.GearSlotId = gearSlotId;
+        item.Classification.WeaponTypeId = weaponTypeId;
+        item.Details.BrandOrVariant = entry.BrandOrVariant;
+        item.Details.TalentName = entry.TalentName;
+        item.Details.TalentDescription = entry.TalentDescription;
+        item.Details.Attributes = entry.Attributes;
+        item.Details.Acquisition = entry.Acquisition;
+        item.Details.SourceUrl = entry.SourceUrl;
+        item.SyncState.LastSyncedUtc = now;
 
         return changed;
     }

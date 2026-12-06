@@ -22,19 +22,25 @@ public sealed class DatabaseInitializerTests
                 Assert.Contains(
                     applied,
                     migrationId => migrationId.EndsWith("AddItemSlotClassification", StringComparison.Ordinal));
+                Assert.Contains(
+                    applied,
+                    migrationId => migrationId.EndsWith("NormalizeCatalogSchema", StringComparison.Ordinal));
             }
 
             HashSet<string> columns = await ReadItemColumnsAsync(path);
-            Assert.Contains("GearSlot", columns);
-            Assert.Contains("WeaponType", columns);
-
-            HashSet<string> indexes = await ReadItemIndexesAsync(path);
-            Assert.Contains("IX_Items_IsActive_Category_GearSlot_WeaponType", indexes);
-            Assert.DoesNotContain("IX_Items_IsActive_Category_Slot", indexes);
+            Assert.True(columns.SetEquals(["Id", "SourceId", "Name", "IsActive"]));
 
             HashSet<string> tables = await ReadTableNamesAsync(path);
             Assert.Contains("GearModTargets", tables);
             Assert.Contains("GearModCopies", tables);
+            Assert.Contains("ItemDetails", tables);
+            Assert.Contains("ItemClassifications", tables);
+            Assert.Contains("ItemSyncStates", tables);
+            Assert.Contains("ItemCollections", tables);
+            Assert.Contains("ItemRarities", tables);
+            Assert.Contains("ItemCategories", tables);
+            Assert.Contains("GearSlots", tables);
+            Assert.Contains("WeaponTypes", tables);
         }
         finally
         {
@@ -60,7 +66,13 @@ public sealed class DatabaseInitializerTests
             Assert.Contains("GearModCopies", tables);
 
             await using ItemTrackerDbContext verify = CreateContext(path);
-            List<Item> items = await verify.Items.OrderBy(item => item.Id).ToListAsync();
+            List<Item> items = await verify.Items
+                .Include(item => item.Details)
+                .Include(item => item.Classification)
+                .Include(item => item.SyncState)
+                .Include(item => item.Collection)
+                .OrderBy(item => item.Id)
+                .ToListAsync();
             Assert.Equal(3, items.Count);
 
             Item gear = items.Single(item => item.SourceId == "named-gear-chest");
@@ -163,23 +175,6 @@ public sealed class DatabaseInitializerTests
         while (await reader.ReadAsync())
         {
             names.Add(reader.GetString(1));
-        }
-
-        return names;
-    }
-
-    private static async Task<HashSet<string>> ReadItemIndexesAsync(string path)
-    {
-        await using SqliteConnection connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
-        await connection.OpenAsync();
-        await using SqliteCommand command = connection.CreateCommand();
-        command.CommandText =
-            "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'Items';";
-        HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using SqliteDataReader reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            names.Add(reader.GetString(0));
         }
 
         return names;

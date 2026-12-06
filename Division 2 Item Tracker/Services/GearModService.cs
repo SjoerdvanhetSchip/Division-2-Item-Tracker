@@ -102,7 +102,7 @@ public sealed class GearModService(IDbContextFactory<ItemTrackerDbContext> dbFac
     }
 
     /// <summary>Updates the roll of one collected copy.</summary>
-    public async Task SetCopyValueAsync(int copyId, double value, CancellationToken cancellationToken)
+    public async Task SetCopyValueAsync(Guid copyId, double value, CancellationToken cancellationToken)
     {
         await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
         GearModCopy copy = await db.GearModCopies
@@ -115,7 +115,7 @@ public sealed class GearModService(IDbContextFactory<ItemTrackerDbContext> dbFac
     }
 
     /// <summary>Removes one collected copy, or does nothing when it is already gone.</summary>
-    public async Task RemoveCopyAsync(int copyId, CancellationToken cancellationToken)
+    public async Task RemoveCopyAsync(Guid copyId, CancellationToken cancellationToken)
     {
         await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
         GearModCopy? copy = await db.GearModCopies

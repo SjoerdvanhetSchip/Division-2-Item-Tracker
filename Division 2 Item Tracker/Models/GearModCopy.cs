@@ -3,7 +3,7 @@ namespace Division_2_Item_Tracker.Models;
 /// <summary>One collected copy of a gear mod and the roll it has.</summary>
 public sealed class GearModCopy
 {
-    public int Id { get; set; }
+    public Guid Id { get; set; } = Guid.CreateVersion7();
 
     /// <summary>Stable key of the definition in <see cref="GearModCatalog"/>.</summary>
     public required string ModKey { get; set; }

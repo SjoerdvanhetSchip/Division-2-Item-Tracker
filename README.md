@@ -15,7 +15,10 @@ dotnet run --project "Division 2 Item Tracker"
 
 Open the printed URL (by default `http://localhost:5034`). The first start creates `itemtracker.db`
 in the project folder, applies the EF Core migrations, and reads 264 items: 83 exotics and 181 named
-items. An existing database is upgraded in place, keeping your collection state.
+items. An existing database is upgraded in place, keeping your collection state. The upgrade to the
+normalized schema preserves every item, collection timestamp, first-seen timestamp, and gear-mod
+copy, but it cannot be rolled back: keep a copy of `itemtracker.db` before starting a new version if
+you may want to return to an older one.
 
 The catalog refreshes automatically when it is older than 24 hours, and on demand with the
 **Refresh catalog** button on the Items page. The 17 gear mods are fixed in code and need no refresh;

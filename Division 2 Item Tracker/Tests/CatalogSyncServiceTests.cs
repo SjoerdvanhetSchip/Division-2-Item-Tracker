@@ -44,8 +44,8 @@ public sealed class CatalogSyncServiceTests : IDisposable
         DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
         await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
-            Item item = await db.Items.SingleAsync();
-            item.CollectedUtc = collectedAt;
+            Item item = await FullItems(db).SingleAsync();
+            item.Collection = new ItemCollection { ItemId = item.Id, CollectedUtc = collectedAt };
             await db.SaveChangesAsync();
         }
 
@@ -53,7 +53,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
         await service.SyncAsync([BuildEntry("exotic-weapon-a", "New name")], CancellationToken.None);
 
         await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
-        Item stored = await verify.Items.SingleAsync();
+        Item stored = await FullItems(verify).SingleAsync();
         Assert.Equal("New name", stored.Name);
         Assert.Equal(collectedAt, stored.CollectedUtc);
     }
@@ -71,7 +71,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(1, result.Deactivated);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
-        Item inactive = await db.Items.SingleAsync(item => item.SourceId == "named-gear-b");
+        Item inactive = await FullItems(db).SingleAsync(item => item.SourceId == "named-gear-b");
         Assert.False(inactive.IsActive);
         Assert.Equal(2, await db.Items.CountAsync());
     }
@@ -86,7 +86,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
         await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
-        Assert.True((await db.Items.SingleAsync()).IsActive);
+        Assert.True((await FullItems(db).SingleAsync()).IsActive);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
             CancellationToken.None);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
-        Item stored = await db.Items.SingleAsync();
+        Item stored = await FullItems(db).SingleAsync();
         Assert.Equal(ItemCategory.Gear, stored.Category);
         Assert.Equal(GearSlot.Chest, stored.GearSlot);
         Assert.Null(stored.WeaponType);
@@ -115,7 +115,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
             CancellationToken.None);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
-        Item stored = await db.Items.SingleAsync();
+        Item stored = await FullItems(db).SingleAsync();
         Assert.Equal(ItemCategory.Weapon, stored.Category);
         Assert.Equal(WeaponType.LightMachineGun, stored.WeaponType);
         Assert.Null(stored.GearSlot);
@@ -131,7 +131,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
             CancellationToken.None);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
-        Item stored = await db.Items.SingleAsync();
+        Item stored = await FullItems(db).SingleAsync();
         Assert.Equal("Crossbow", stored.Slot);
         Assert.Null(stored.GearSlot);
         Assert.Null(stored.WeaponType);
@@ -147,7 +147,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
             CancellationToken.None);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
-        Item stored = await db.Items.SingleAsync();
+        Item stored = await FullItems(db).SingleAsync();
         Assert.Equal(ItemCategory.Other, stored.Category);
         Assert.Null(stored.GearSlot);
         Assert.Null(stored.WeaponType);
@@ -168,7 +168,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(1, result.Updated);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
-        Item stored = await db.Items.SingleAsync();
+        Item stored = await FullItems(db).SingleAsync();
         Assert.Equal("Marksman Rifle", stored.Slot);
         Assert.Equal(WeaponType.MarksmanRifle, stored.WeaponType);
     }
@@ -188,7 +188,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(1, result.Updated);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
-        Assert.Equal(WeaponType.MarksmanRifle, (await db.Items.SingleAsync()).WeaponType);
+        Assert.Equal(WeaponType.MarksmanRifle, (await FullItems(db).SingleAsync()).WeaponType);
     }
 
     [Fact]
@@ -202,8 +202,8 @@ public sealed class CatalogSyncServiceTests : IDisposable
         DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
         await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
-            Item item = await db.Items.SingleAsync();
-            item.CollectedUtc = collectedAt;
+            Item item = await FullItems(db).SingleAsync();
+            item.Collection = new ItemCollection { ItemId = item.Id, CollectedUtc = collectedAt };
             await db.SaveChangesAsync();
         }
 
@@ -212,7 +212,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
             CancellationToken.None);
 
         await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
-        Item stored = await verify.Items.SingleAsync();
+        Item stored = await FullItems(verify).SingleAsync();
         Assert.Equal(WeaponType.MarksmanRifle, stored.WeaponType);
         Assert.Equal(collectedAt, stored.CollectedUtc);
     }
@@ -227,8 +227,8 @@ public sealed class CatalogSyncServiceTests : IDisposable
         DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
         await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
-            Item item = await db.Items.SingleAsync();
-            item.CollectedUtc = collectedAt;
+            Item item = await FullItems(db).SingleAsync();
+            item.Collection = new ItemCollection { ItemId = item.Id, CollectedUtc = collectedAt };
             await db.SaveChangesAsync();
         }
 
@@ -242,7 +242,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(0, result.Deactivated);
 
         await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
-        Item stored = await verify.Items.SingleAsync();
+        Item stored = await FullItems(verify).SingleAsync();
         Assert.Equal("st-elmo-s-engine", stored.SourceId);
         Assert.Equal(collectedAt, stored.CollectedUtc);
         Assert.Equal(firstSeen, stored.FirstSeenUtc);
@@ -265,7 +265,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(1, result.Updated);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
-        Item stored = await db.Items.SingleAsync();
+        Item stored = await FullItems(db).SingleAsync();
         Assert.Equal("anarchist-s-cookbook", stored.SourceId);
     }
 
@@ -280,8 +280,8 @@ public sealed class CatalogSyncServiceTests : IDisposable
         DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
         await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
-            Item item = await db.Items.SingleAsync();
-            item.CollectedUtc = collectedAt;
+            Item item = await FullItems(db).SingleAsync();
+            item.Collection = new ItemCollection { ItemId = item.Id, CollectedUtc = collectedAt };
             await db.SaveChangesAsync();
         }
 
@@ -296,7 +296,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(0, result.Deactivated);
 
         await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
-        Item stored = await verify.Items.SingleAsync();
+        Item stored = await FullItems(verify).SingleAsync();
         Assert.Equal("ammo-dump", stored.SourceId);
         Assert.True(stored.IsActive);
         Assert.Equal(collectedAt, stored.CollectedUtc);
@@ -310,31 +310,25 @@ public sealed class CatalogSyncServiceTests : IDisposable
         await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
             db.Items.AddRange(
-                new Item
-                {
-                    SourceId = "named-gear-dup-a",
-                    Name = "Ammo Dump",
-                    Rarity = ItemRarity.Named,
-                    Category = ItemCategory.Gear,
-                    Slot = "Holster",
-                    GearSlot = GearSlot.Holster,
-                    IsActive = true,
-                    FirstSeenUtc = seededAt,
-                    LastSyncedUtc = seededAt,
-                    CollectedUtc = collectedAt
-                },
-                new Item
-                {
-                    SourceId = "named-gear-dup-b",
-                    Name = "Ammo Dump",
-                    Rarity = ItemRarity.Named,
-                    Category = ItemCategory.Gear,
-                    Slot = "Holster",
-                    GearSlot = GearSlot.Holster,
-                    IsActive = true,
-                    FirstSeenUtc = seededAt,
-                    LastSyncedUtc = seededAt
-                });
+                TestItem.Create(
+                    sourceId: "named-gear-dup-a",
+                    name: "Ammo Dump",
+                    category: ItemCategory.Gear,
+                    slot: "Holster",
+                    gearSlot: GearSlot.Holster,
+                    rarity: ItemRarity.Named,
+                    firstSeenUtc: seededAt,
+                    lastSyncedUtc: seededAt,
+                    collectedUtc: collectedAt),
+                TestItem.Create(
+                    sourceId: "named-gear-dup-b",
+                    name: "Ammo Dump",
+                    category: ItemCategory.Gear,
+                    slot: "Holster",
+                    gearSlot: GearSlot.Holster,
+                    rarity: ItemRarity.Named,
+                    firstSeenUtc: seededAt,
+                    lastSyncedUtc: seededAt));
             await db.SaveChangesAsync();
         }
 
@@ -348,10 +342,10 @@ public sealed class CatalogSyncServiceTests : IDisposable
 
         await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
         Assert.Equal(3, await verify.Items.CountAsync());
-        Item inserted = await verify.Items.SingleAsync(item => item.SourceId == "ammo-dump");
+        Item inserted = await FullItems(verify).SingleAsync(item => item.SourceId == "ammo-dump");
         Assert.True(inserted.IsActive);
         Assert.Null(inserted.CollectedUtc);
-        Item seeded = await verify.Items.SingleAsync(item => item.SourceId == "named-gear-dup-a");
+        Item seeded = await FullItems(verify).SingleAsync(item => item.SourceId == "named-gear-dup-a");
         Assert.False(seeded.IsActive);
         Assert.Equal(collectedAt, seeded.CollectedUtc);
     }
@@ -432,6 +426,13 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal("ProtoTrack is unreachable.", state.LastError);
         Assert.Equal(_clock.Now.UtcDateTime, state.LastAttemptUtc);
     }
+
+    private static IQueryable<Item> FullItems(ItemTrackerDbContext db) =>
+        db.Items
+            .Include(item => item.Details)
+            .Include(item => item.Classification)
+            .Include(item => item.SyncState)
+            .Include(item => item.Collection);
 
     private static CatalogEntry BuildEntry(
         string sourceId,

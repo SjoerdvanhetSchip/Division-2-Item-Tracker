@@ -8,6 +8,22 @@ public sealed class ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> 
 {
     public DbSet<Item> Items => Set<Item>();
 
+    public DbSet<ItemDetail> ItemDetails => Set<ItemDetail>();
+
+    public DbSet<ItemClassification> ItemClassifications => Set<ItemClassification>();
+
+    public DbSet<ItemSyncState> ItemSyncStates => Set<ItemSyncState>();
+
+    public DbSet<ItemCollection> ItemCollections => Set<ItemCollection>();
+
+    public DbSet<ItemRarityLookup> ItemRarities => Set<ItemRarityLookup>();
+
+    public DbSet<ItemCategoryLookup> ItemCategories => Set<ItemCategoryLookup>();
+
+    public DbSet<GearSlotLookup> GearSlots => Set<GearSlotLookup>();
+
+    public DbSet<WeaponTypeLookup> WeaponTypes => Set<WeaponTypeLookup>();
+
     public DbSet<CatalogSyncState> SyncStates => Set<CatalogSyncState>();
 
     public DbSet<GearModTarget> GearModTargets => Set<GearModTarget>();
@@ -16,34 +32,124 @@ public sealed class ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        EntityTypeBuilder<Item> item = modelBuilder.Entity<Item>();
-        item.HasIndex(storedItem => storedItem.SourceId).IsUnique();
-        item.Property(storedItem => storedItem.SourceId).HasMaxLength(80);
-        item.Property(storedItem => storedItem.Name).HasMaxLength(200).IsRequired();
-        item.Property(storedItem => storedItem.Rarity).HasConversion<string>().HasMaxLength(16);
-        item.Property(storedItem => storedItem.Category).HasConversion<string>().HasMaxLength(16);
-        item.Property(storedItem => storedItem.Slot).HasMaxLength(64);
-        item.Property(storedItem => storedItem.GearSlot).HasConversion<string>().HasMaxLength(32);
-        item.Property(storedItem => storedItem.WeaponType).HasConversion<string>().HasMaxLength(32);
-        item.Property(storedItem => storedItem.BrandOrVariant).HasMaxLength(200);
-        item.Property(storedItem => storedItem.TalentName).HasMaxLength(200);
-        item.Property(storedItem => storedItem.SourceUrl).HasMaxLength(400);
-        item.HasIndex(storedItem => new
+        EntityTypeBuilder<ItemRarityLookup> rarity = modelBuilder.Entity<ItemRarityLookup>();
+        rarity.ToTable("ItemRarities");
+        rarity.Property(lookup => lookup.Id).HasConversion<string>().HasColumnType("TEXT").ValueGeneratedNever();
+        rarity.Property(lookup => lookup.Key).HasMaxLength(16).IsRequired();
+        rarity.HasIndex(lookup => lookup.Key).IsUnique();
+        rarity.HasData(CatalogLookup.Rarities.Select(entry => new ItemRarityLookup
         {
-            storedItem.IsActive,
-            storedItem.Category,
-            storedItem.GearSlot,
-            storedItem.WeaponType
-        });
+            Id = entry.Id,
+            Key = entry.Key,
+            SortOrder = entry.SortOrder
+        }));
+
+        EntityTypeBuilder<ItemCategoryLookup> category = modelBuilder.Entity<ItemCategoryLookup>();
+        category.ToTable("ItemCategories");
+        category.Property(lookup => lookup.Id).HasConversion<string>().HasColumnType("TEXT").ValueGeneratedNever();
+        category.Property(lookup => lookup.Key).HasMaxLength(16).IsRequired();
+        category.HasIndex(lookup => lookup.Key).IsUnique();
+        category.HasData(CatalogLookup.Categories.Select(entry => new ItemCategoryLookup
+        {
+            Id = entry.Id,
+            Key = entry.Key,
+            SortOrder = entry.SortOrder
+        }));
+
+        EntityTypeBuilder<GearSlotLookup> gearSlot = modelBuilder.Entity<GearSlotLookup>();
+        gearSlot.ToTable("GearSlots");
+        gearSlot.Property(lookup => lookup.Id).HasConversion<string>().HasColumnType("TEXT").ValueGeneratedNever();
+        gearSlot.Property(lookup => lookup.Key).HasMaxLength(32).IsRequired();
+        gearSlot.HasIndex(lookup => lookup.Key).IsUnique();
+        gearSlot.HasData(CatalogLookup.GearSlots.Select(entry => new GearSlotLookup
+        {
+            Id = entry.Id,
+            Key = entry.Key,
+            SortOrder = entry.SortOrder
+        }));
+
+        EntityTypeBuilder<WeaponTypeLookup> weaponType = modelBuilder.Entity<WeaponTypeLookup>();
+        weaponType.ToTable("WeaponTypes");
+        weaponType.Property(lookup => lookup.Id).HasConversion<string>().HasColumnType("TEXT").ValueGeneratedNever();
+        weaponType.Property(lookup => lookup.Key).HasMaxLength(32).IsRequired();
+        weaponType.HasIndex(lookup => lookup.Key).IsUnique();
+        weaponType.HasData(CatalogLookup.WeaponTypes.Select(entry => new WeaponTypeLookup
+        {
+            Id = entry.Id,
+            Key = entry.Key,
+            SortOrder = entry.SortOrder
+        }));
+
+        EntityTypeBuilder<Item> item = modelBuilder.Entity<Item>();
+        item.ToTable("Items");
+        item.Property(storedItem => storedItem.Id).HasConversion<string>().HasColumnType("TEXT").ValueGeneratedNever();
+        item.Property(storedItem => storedItem.SourceId).HasMaxLength(80).IsRequired();
+        item.Property(storedItem => storedItem.Name).HasMaxLength(200).IsRequired();
+        item.HasIndex(storedItem => storedItem.SourceId).IsUnique();
+        item.HasIndex(storedItem => storedItem.IsActive);
+
+        EntityTypeBuilder<ItemDetail> details = modelBuilder.Entity<ItemDetail>();
+        details.ToTable("ItemDetails");
+        details.HasKey(detail => detail.ItemId);
+        details.Property(detail => detail.ItemId).HasConversion<string>().HasColumnType("TEXT");
+        details.Property(detail => detail.BrandOrVariant).HasMaxLength(200);
+        details.Property(detail => detail.TalentName).HasMaxLength(200);
+        details.Property(detail => detail.SourceUrl).HasMaxLength(400);
+
+        EntityTypeBuilder<ItemClassification> classification = modelBuilder.Entity<ItemClassification>();
+        classification.ToTable("ItemClassifications");
+        classification.HasKey(entry => entry.ItemId);
+        classification.Property(entry => entry.ItemId).HasConversion<string>().HasColumnType("TEXT");
+        classification.Property(entry => entry.RarityId).HasConversion<string>().HasColumnType("TEXT");
+        classification.Property(entry => entry.CategoryId).HasConversion<string>().HasColumnType("TEXT");
+        classification.Property(entry => entry.GearSlotId).HasConversion<string>().HasColumnType("TEXT");
+        classification.Property(entry => entry.WeaponTypeId).HasConversion<string>().HasColumnType("TEXT");
+        classification.Property(entry => entry.Slot).HasMaxLength(64).IsRequired();
+        classification.HasOne(entry => entry.Rarity).WithMany().HasForeignKey(entry => entry.RarityId);
+        classification.HasOne(entry => entry.Category).WithMany().HasForeignKey(entry => entry.CategoryId);
+        classification.HasOne(entry => entry.GearSlot).WithMany().HasForeignKey(entry => entry.GearSlotId);
+        classification.HasOne(entry => entry.WeaponType).WithMany().HasForeignKey(entry => entry.WeaponTypeId);
+        classification.HasIndex(entry => new { entry.CategoryId, entry.GearSlotId, entry.WeaponTypeId });
+
+        EntityTypeBuilder<ItemSyncState> itemSyncState = modelBuilder.Entity<ItemSyncState>();
+        itemSyncState.ToTable("ItemSyncStates");
+        itemSyncState.HasKey(state => state.ItemId);
+        itemSyncState.Property(state => state.ItemId).HasConversion<string>().HasColumnType("TEXT");
+
+        EntityTypeBuilder<ItemCollection> collection = modelBuilder.Entity<ItemCollection>();
+        collection.ToTable("ItemCollections");
+        collection.HasKey(entry => entry.ItemId);
+        collection.Property(entry => entry.ItemId).HasConversion<string>().HasColumnType("TEXT");
+        collection.Property(entry => entry.CollectedUtc).IsRequired();
+
+        item.HasOne(storedItem => storedItem.Details)
+            .WithOne()
+            .HasForeignKey<ItemDetail>(detail => detail.ItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+        item.HasOne(storedItem => storedItem.Classification)
+            .WithOne()
+            .HasForeignKey<ItemClassification>(entry => entry.ItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+        item.HasOne(storedItem => storedItem.SyncState)
+            .WithOne()
+            .HasForeignKey<ItemSyncState>(state => state.ItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+        item.HasOne(storedItem => storedItem.Collection)
+            .WithOne()
+            .HasForeignKey<ItemCollection>(entry => entry.ItemId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         EntityTypeBuilder<CatalogSyncState> syncState = modelBuilder.Entity<CatalogSyncState>();
+        syncState.Property(state => state.Id).HasConversion<string>().HasColumnType("TEXT").ValueGeneratedNever();
         syncState.Property(state => state.LastError).HasMaxLength(1000);
 
         EntityTypeBuilder<GearModTarget> gearModTarget = modelBuilder.Entity<GearModTarget>();
-        gearModTarget.HasKey(target => target.ModKey);
-        gearModTarget.Property(target => target.ModKey).HasMaxLength(64);
+        gearModTarget.Property(target => target.Id).HasConversion<string>().HasColumnType("TEXT").ValueGeneratedNever();
+        gearModTarget.Property(target => target.ModKey).HasMaxLength(64).IsRequired();
+        gearModTarget.HasIndex(target => target.ModKey).IsUnique();
 
         EntityTypeBuilder<GearModCopy> gearModCopy = modelBuilder.Entity<GearModCopy>();
+        gearModCopy.Property(copy => copy.Id).HasConversion<string>().HasColumnType("TEXT").ValueGeneratedNever();
         gearModCopy.Property(copy => copy.ModKey).HasMaxLength(64).IsRequired();
         gearModCopy.HasIndex(copy => copy.ModKey);
     }

@@ -100,7 +100,7 @@ public sealed class GearModStateTests
     {
         GearModState state = BuildState("critical-hit-chance", wantedCount: 2, 3.0, 3.0);
 
-        Assert.Equal([1, 2], state.CopiesHighestFirst.Select(copy => copy.Id));
+        Assert.Equal([CopyId(1), CopyId(2)], state.CopiesHighestFirst.Select(copy => copy.Id));
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class GearModStateTests
         List<GearModCopy> copies = values
             .Select((value, index) => new GearModCopy
             {
-                Id = index + 1,
+                Id = CopyId(index + 1),
                 ModKey = key,
                 Value = value
             })
@@ -127,4 +127,6 @@ public sealed class GearModStateTests
 
         return new GearModState(definition, wantedCount, copies);
     }
+
+    private static Guid CopyId(int index) => new($"00000000-0000-7000-8000-{index:D12}");
 }

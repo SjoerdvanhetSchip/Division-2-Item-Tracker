@@ -5,6 +5,7 @@ using Division_2_Item_Tracker.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
@@ -14,6 +15,7 @@ namespace Division_2_Item_Tracker.Data.Migrations
     [DbContext(typeof(ItemTrackerDbContext))]
     partial class ItemTrackerDbContextModelSnapshot : ModelSnapshot
     {
+        /// <inheritdoc />
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
@@ -21,9 +23,9 @@ namespace Division_2_Item_Tracker.Data.Migrations
 
             modelBuilder.Entity("Division_2_Item_Tracker.Models.CatalogSyncState", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
+                    b.Property<Guid>("Id")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("ItemCount")
                         .HasColumnType("INTEGER");
@@ -45,9 +47,9 @@ namespace Division_2_Item_Tracker.Data.Migrations
 
             modelBuilder.Entity("Division_2_Item_Tracker.Models.GearModCopy", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
+                    b.Property<Guid>("Id")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime>("CollectedUtc")
                         .HasColumnType("TEXT");
@@ -69,23 +71,216 @@ namespace Division_2_Item_Tracker.Data.Migrations
 
             modelBuilder.Entity("Division_2_Item_Tracker.Models.GearModTarget", b =>
                 {
+                    b.Property<Guid>("Id")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ModKey")
+                        .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("WantedCount")
                         .HasColumnType("INTEGER");
 
-                    b.HasKey("ModKey");
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModKey")
+                        .IsUnique();
 
                     b.ToTable("GearModTargets");
                 });
 
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.GearSlotLookup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("GearSlots");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("01000003-0000-7000-8000-000000000000"),
+                            Key = "Mask",
+                            SortOrder = 0
+                        },
+                        new
+                        {
+                            Id = new Guid("01000003-0000-7000-8000-000000000001"),
+                            Key = "Backpack",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("01000003-0000-7000-8000-000000000002"),
+                            Key = "Chest",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = new Guid("01000003-0000-7000-8000-000000000003"),
+                            Key = "Gloves",
+                            SortOrder = 3
+                        },
+                        new
+                        {
+                            Id = new Guid("01000003-0000-7000-8000-000000000004"),
+                            Key = "Holster",
+                            SortOrder = 4
+                        },
+                        new
+                        {
+                            Id = new Guid("01000003-0000-7000-8000-000000000005"),
+                            Key = "Kneepads",
+                            SortOrder = 5
+                        });
+                });
+
             modelBuilder.Entity("Division_2_Item_Tracker.Models.Item", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
+                    b.Property<Guid>("Id")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceId")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourceId")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive");
+
+                    b.ToTable("Items");
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemCategoryLookup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("ItemCategories");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("01000002-0000-7000-8000-000000000000"),
+                            Key = "Gear",
+                            SortOrder = 0
+                        },
+                        new
+                        {
+                            Id = new Guid("01000002-0000-7000-8000-000000000001"),
+                            Key = "Weapon",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("01000002-0000-7000-8000-000000000002"),
+                            Key = "Other",
+                            SortOrder = 2
+                        });
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemClassification", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("GearSlotId")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RarityId")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Slot")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("WeaponTypeId")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ItemId");
+
+                    b.HasIndex("GearSlotId");
+
+                    b.HasIndex("RarityId");
+
+                    b.HasIndex("WeaponTypeId");
+
+                    b.HasIndex("CategoryId", "GearSlotId", "WeaponTypeId");
+
+                    b.ToTable("ItemClassifications");
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemCollection", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CollectedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ItemId");
+
+                    b.ToTable("ItemCollections");
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemDetail", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Acquisition")
                         .IsRequired()
@@ -98,50 +293,6 @@ namespace Division_2_Item_Tracker.Data.Migrations
                     b.Property<string>("BrandOrVariant")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
-                    b.Property<ItemCategory>("Category")
-                        .IsRequired()
-                        .HasConversion<string>()
-                        .HasMaxLength(16)
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime?>("CollectedUtc")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("FirstSeenUtc")
-                        .HasColumnType("TEXT");
-
-                    b.Property<GearSlot?>("GearSlot")
-                        .HasConversion<string>()
-                        .HasMaxLength(32)
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTime>("LastSyncedUtc")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
-                    b.Property<ItemRarity>("Rarity")
-                        .IsRequired()
-                        .HasConversion<string>()
-                        .HasMaxLength(16)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Slot")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("SourceId")
-                        .IsRequired()
-                        .HasMaxLength(80)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("SourceUrl")
@@ -158,19 +309,203 @@ namespace Division_2_Item_Tracker.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
-                    b.Property<WeaponType?>("WeaponType")
+                    b.HasKey("ItemId");
+
+                    b.ToTable("ItemDetails");
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemRarityLookup", b =>
+                {
+                    b.Property<Guid>("Id")
                         .HasConversion<string>()
-                        .HasMaxLength(32)
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SourceId")
+                    b.HasIndex("Key")
                         .IsUnique();
 
-                    b.HasIndex("IsActive", "Category", "GearSlot", "WeaponType");
+                    b.ToTable("ItemRarities");
 
-                    b.ToTable("Items");
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("01000001-0000-7000-8000-000000000000"),
+                            Key = "Exotic",
+                            SortOrder = 0
+                        },
+                        new
+                        {
+                            Id = new Guid("01000001-0000-7000-8000-000000000001"),
+                            Key = "Named",
+                            SortOrder = 1
+                        });
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemSyncState", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("FirstSeenUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("LastSyncedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ItemId");
+
+                    b.ToTable("ItemSyncStates");
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.WeaponTypeLookup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("WeaponTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("01000004-0000-7000-8000-000000000000"),
+                            Key = "LightMachineGun",
+                            SortOrder = 0
+                        },
+                        new
+                        {
+                            Id = new Guid("01000004-0000-7000-8000-000000000001"),
+                            Key = "AssaultRifle",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("01000004-0000-7000-8000-000000000002"),
+                            Key = "SubmachineGun",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = new Guid("01000004-0000-7000-8000-000000000003"),
+                            Key = "Shotgun",
+                            SortOrder = 3
+                        },
+                        new
+                        {
+                            Id = new Guid("01000004-0000-7000-8000-000000000004"),
+                            Key = "MarksmanRifle",
+                            SortOrder = 4
+                        },
+                        new
+                        {
+                            Id = new Guid("01000004-0000-7000-8000-000000000005"),
+                            Key = "Rifle",
+                            SortOrder = 5
+                        },
+                        new
+                        {
+                            Id = new Guid("01000004-0000-7000-8000-000000000006"),
+                            Key = "Pistol",
+                            SortOrder = 6
+                        });
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemClassification", b =>
+                {
+                    b.HasOne("Division_2_Item_Tracker.Models.Item", null)
+                        .WithOne("Classification")
+                        .HasForeignKey("Division_2_Item_Tracker.Models.ItemClassification", "ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Division_2_Item_Tracker.Models.ItemCategoryLookup", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Division_2_Item_Tracker.Models.GearSlotLookup", "GearSlot")
+                        .WithMany()
+                        .HasForeignKey("GearSlotId");
+
+                    b.HasOne("Division_2_Item_Tracker.Models.ItemRarityLookup", "Rarity")
+                        .WithMany()
+                        .HasForeignKey("RarityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Division_2_Item_Tracker.Models.WeaponTypeLookup", "WeaponType")
+                        .WithMany()
+                        .HasForeignKey("WeaponTypeId");
+
+                    b.Navigation("Category");
+
+                    b.Navigation("GearSlot");
+
+                    b.Navigation("Rarity");
+
+                    b.Navigation("WeaponType");
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemCollection", b =>
+                {
+                    b.HasOne("Division_2_Item_Tracker.Models.Item", null)
+                        .WithOne("Collection")
+                        .HasForeignKey("Division_2_Item_Tracker.Models.ItemCollection", "ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemDetail", b =>
+                {
+                    b.HasOne("Division_2_Item_Tracker.Models.Item", null)
+                        .WithOne("Details")
+                        .HasForeignKey("Division_2_Item_Tracker.Models.ItemDetail", "ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemSyncState", b =>
+                {
+                    b.HasOne("Division_2_Item_Tracker.Models.Item", null)
+                        .WithOne("SyncState")
+                        .HasForeignKey("Division_2_Item_Tracker.Models.ItemSyncState", "ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.Item", b =>
+                {
+                    b.Navigation("Classification");
+
+                    b.Navigation("Collection");
+
+                    b.Navigation("Details");
+
+                    b.Navigation("SyncState");
                 });
 #pragma warning restore 612, 618
         }

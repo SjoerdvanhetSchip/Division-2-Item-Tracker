@@ -34,7 +34,7 @@ It targets **.NET 10** (`net10.0`), with nullable reference types and implicit u
   Core context, the ProtoTrack atlas locator, source and parser, the item/gear-mod services, the
   localization support, and the per-browser preference store, theme applier, and language choice.
 - `Resources/` holds the English resource files for the shell, the pages, and display-only labels.
-- `Tests/` holds the xUnit tests (214 at the time of writing).
+- `Tests/` holds the xUnit tests (230 at the time of writing).
 
 There is no authentication and no per-user server state; the only per-browser state is the
 preference cookies. The schema is upgraded with EF Core migrations, including a baseline for
@@ -92,7 +92,7 @@ adding test folders.
 
 - `dotnet build "Division 2 Item Tracker.slnx"` from the repository root succeeds on this machine
   (.NET SDK 10.0.404, 0 warnings, 0 errors as of the last check).
-- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (214 tests passing at the time of
+- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (230 tests passing at the time of
   writing). Never present a build as test evidence.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The first start creates
@@ -147,8 +147,11 @@ consistent with [`doc.md`](doc.md).
   aligned with the localizer without renaming the assembly.
 - **SQLite is upgraded with EF Core migrations.** `DatabaseInitializer` baselines a database created
   before migrations existed, then applies pending migrations. Add a migration for every schema
-  change; never delete the database to change the schema, because that loses collection state. The
-  database file is gitignored.
+  change; never delete the database to change the schema, because that loses collection state. Every
+  key is a GUID and the item catalog is normalized into identity, details, classification, sync
+  timestamps, and an optional collection row; a refresh never writes the collection row. The
+  normalization migration preserves every stored value, and its `Down` fails on purpose - returning
+  to an older version means restoring a pre-upgrade backup. The database file is gitignored.
 - **Test project location.** The test project lives in `Division 2 Item Tracker/Tests/`, inside the
   web project folder, and the web project excludes `Tests/**`. The git root is the solution folder
   one level above, so the tests are versioned too. Keep them next to the code they test.

@@ -1,45 +1,20 @@
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace Division_2_Item_Tracker.Models;
 
 /// <summary>
-/// A Division 2 item the user can collect, mirrored from the ProtoTrack wiki.
-/// Collection state lives on the same row so a catalog refresh can update item data without
-/// touching what the user has checked.
+/// A Division 2 item the user can collect, mirrored from the ProtoTrack wiki. Identity and active
+/// state stay on the core row; details, classification, sync timestamps, and collection state live
+/// in their own rows. The convenience members read through those rows for the services and pages.
 /// </summary>
 public sealed class Item
 {
-    public int Id { get; set; }
+    public Guid Id { get; set; } = Guid.CreateVersion7();
 
     /// <summary>Stable ProtoTrack reference id, for example <c>exotic-weapon-a30862a6566aafdb</c>.</summary>
     public required string SourceId { get; set; }
 
     public required string Name { get; set; }
-
-    public ItemRarity Rarity { get; set; }
-
-    public ItemCategory Category { get; set; }
-
-    /// <summary>Raw slot text from the source, for example <c>Mask</c> or <c>Assault Rifle</c>.</summary>
-    public string Slot { get; set; } = string.Empty;
-
-    /// <summary>Classified gear slot, or <c>null</c> for weapons, Other items, and unknown text.</summary>
-    public GearSlot? GearSlot { get; set; }
-
-    /// <summary>Classified weapon type, or <c>null</c> for gear, Other items, and unknown text.</summary>
-    public WeaponType? WeaponType { get; set; }
-
-    /// <summary>Brand for named gear, base weapon variant for weapons.</summary>
-    public string BrandOrVariant { get; set; } = string.Empty;
-
-    public string TalentName { get; set; } = string.Empty;
-
-    public string TalentDescription { get; set; } = string.Empty;
-
-    /// <summary>Attribute summary as shown on the wiki, joined with <c> · </c>.</summary>
-    public string Attributes { get; set; } = string.Empty;
-
-    public string Acquisition { get; set; } = string.Empty;
-
-    public string SourceUrl { get; set; } = string.Empty;
 
     /// <summary>
     /// False when the item disappeared from the source. The row is kept so collection history
@@ -47,10 +22,58 @@ public sealed class Item
     /// </summary>
     public bool IsActive { get; set; } = true;
 
-    public DateTime FirstSeenUtc { get; set; }
+    public ItemDetail Details { get; set; } = new();
 
-    public DateTime LastSyncedUtc { get; set; }
+    public ItemClassification Classification { get; set; } = new();
+
+    public ItemSyncState SyncState { get; set; } = new();
+
+    public ItemCollection? Collection { get; set; }
+
+    [NotMapped]
+    public ItemRarity Rarity => CatalogLookup.ParseRarity(Classification.RarityId);
+
+    [NotMapped]
+    public ItemCategory Category => CatalogLookup.ParseCategory(Classification.CategoryId);
+
+    [NotMapped]
+    public string Slot => Classification.Slot;
+
+    [NotMapped]
+    public GearSlot? GearSlot => Classification.GearSlotId is { } gearSlotId
+        ? CatalogLookup.ParseGearSlot(gearSlotId)
+        : null;
+
+    [NotMapped]
+    public WeaponType? WeaponType => Classification.WeaponTypeId is { } weaponTypeId
+        ? CatalogLookup.ParseWeaponType(weaponTypeId)
+        : null;
+
+    [NotMapped]
+    public string BrandOrVariant => Details.BrandOrVariant;
+
+    [NotMapped]
+    public string TalentName => Details.TalentName;
+
+    [NotMapped]
+    public string TalentDescription => Details.TalentDescription;
+
+    [NotMapped]
+    public string Attributes => Details.Attributes;
+
+    [NotMapped]
+    public string Acquisition => Details.Acquisition;
+
+    [NotMapped]
+    public string SourceUrl => Details.SourceUrl;
+
+    [NotMapped]
+    public DateTime FirstSeenUtc => SyncState.FirstSeenUtc;
+
+    [NotMapped]
+    public DateTime LastSyncedUtc => SyncState.LastSyncedUtc;
 
     /// <summary>When the user checked the item, or <c>null</c> when it is still missing.</summary>
-    public DateTime? CollectedUtc { get; set; }
+    [NotMapped]
+    public DateTime? CollectedUtc => Collection?.CollectedUtc;
 }

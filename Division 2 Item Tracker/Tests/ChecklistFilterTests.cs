@@ -320,20 +320,16 @@ public sealed class ChecklistFilterTests
         bool isActive = true,
         DateTime? collectedUtc = null,
         string name = "Item",
-        string acquisition = "") => new()
-    {
-        Id = id,
-        SourceId = $"item-{id}",
-        Name = name,
-        Rarity = rarity,
-        Category = category,
-        Slot = slot,
-        GearSlot = gearSlot,
-        WeaponType = weaponType,
-        Acquisition = acquisition,
-        IsActive = isActive,
-        CollectedUtc = collectedUtc,
-        FirstSeenUtc = DateTime.UtcNow,
-        LastSyncedUtc = DateTime.UtcNow
-    };
+        string acquisition = "") =>
+        TestItem.Create(
+            sourceId: $"item-{id}",
+            name: name,
+            rarity: rarity,
+            category: category,
+            slot: slot,
+            gearSlot: gearSlot,
+            weaponType: weaponType,
+            acquisition: acquisition,
+            isActive: isActive,
+            collectedUtc: collectedUtc);
 }

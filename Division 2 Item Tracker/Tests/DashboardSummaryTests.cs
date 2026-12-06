@@ -288,19 +288,14 @@ public sealed class DashboardSummaryTests
         string slot = "",
         ItemRarity rarity = ItemRarity.Exotic,
         bool collected = false,
-        string name = "Item") => new()
-    {
-        Id = id,
-        SourceId = $"item-{id}",
-        Name = name,
-        Rarity = rarity,
-        Category = category,
-        Slot = slot,
-        GearSlot = gearSlot,
-        WeaponType = weaponType,
-        IsActive = true,
-        CollectedUtc = collected ? DateTime.UtcNow : null,
-        FirstSeenUtc = DateTime.UtcNow,
-        LastSyncedUtc = DateTime.UtcNow
-    };
+        string name = "Item") =>
+        TestItem.Create(
+            sourceId: $"item-{id}",
+            name: name,
+            rarity: rarity,
+            category: category,
+            slot: slot,
+            gearSlot: gearSlot,
+            weaponType: weaponType,
+            collectedUtc: collected ? DateTime.UtcNow : null);
 }

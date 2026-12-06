@@ -356,7 +356,10 @@ else
         bool isCollected = args.Value is true;
         try
         {
-            item.CollectedUtc = await Catalog.SetCollectedAsync(item.Id, isCollected, _cancellation.Token);
+            DateTime? collectedAt = await Catalog.SetCollectedAsync(item.Id, isCollected, _cancellation.Token);
+            item.Collection = collectedAt is { } timestamp
+                ? new ItemCollection { ItemId = item.Id, CollectedUtc = timestamp }
+                : null;
             _error = null;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

@@ -1,0 +1,281 @@
+using Division_2_Item_Tracker.Data;
+using Division_2_Item_Tracker.Models;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+namespace Division_2_Item_Tracker.Tests;
+
+/// <summary>
+/// Upgrades a populated database from the schema before the normalization and checks that every
+/// stored value survives the GUID identity change.
+/// </summary>
+public sealed class MigrationTests
+{
+    private const string LastLegacyMigration = "20261030120000_AddGearModTracking";
+
+    [Fact]
+    public async Task Migrate_PopulatedLegacyDatabase_PreservesEveryStoredValue()
+    {
+        string path = CreateTempPath();
+        try
+        {
+            await CreatePreNormalizationDatabaseAsync(path);
+
+            await using (ItemTrackerDbContext db = CreateContext(path))
+            {
+                await DatabaseInitializer.InitializeAsync(db);
+            }
+
+            await using ItemTrackerDbContext verify = CreateContext(path);
+            List<Item> items = await verify.Items
+                .Include(item => item.Details)
+                .Include(item => item.Classification)
+                .Include(item => item.SyncState)
+                .Include(item => item.Collection)
+                .OrderBy(item => item.Id)
+                .ToListAsync();
+
+            Assert.Equal(
+                ["exotic-weapon-a", "named-gear-chest", "named-weapon-crossbow"],
+                items.Select(item => item.SourceId));
+            Assert.All(items, item => Assert.NotEqual(Guid.Empty, item.Id));
+
+            Item weapon = items[0];
+            Assert.Equal(ItemRarity.Exotic, weapon.Rarity);
+            Assert.Equal(ItemCategory.Weapon, weapon.Category);
+            Assert.Equal("Assault Rifle", weapon.Slot);
+            Assert.Null(weapon.GearSlot);
+            Assert.Equal(WeaponType.AssaultRifle, weapon.WeaponType);
+            Assert.Equal("LVOA-C", weapon.BrandOrVariant);
+            Assert.Equal("Actum Est", weapon.TalentName);
+            Assert.Equal("Shock ammo.", weapon.TalentDescription);
+            Assert.Equal("AR Damage", weapon.Attributes);
+            Assert.Equal("Exotic Caches", weapon.Acquisition);
+            Assert.Equal("https://prototrack.gg/exotic-gear.php?item=exotic-weapon-a", weapon.SourceUrl);
+            Assert.True(weapon.IsActive);
+            Assert.Equal(new DateTime(2026, 9, 1, 7, 0, 0), weapon.FirstSeenUtc);
+            Assert.Equal(new DateTime(2026, 10, 1, 8, 0, 0), weapon.LastSyncedUtc);
+            Assert.Equal(new DateTime(2026, 10, 1, 8, 30, 0), weapon.CollectedUtc);
+
+            Item gear = items[1];
+            Assert.Equal(ItemCategory.Gear, gear.Category);
+            Assert.Equal(GearSlot.Chest, gear.GearSlot);
+            Assert.Null(gear.WeaponType);
+            Assert.Null(gear.CollectedUtc);
+
+            Item inactive = items[2];
+            Assert.False(inactive.IsActive);
+            Assert.Null(inactive.GearSlot);
+            Assert.Null(inactive.WeaponType);
+            Assert.Equal(new DateTime(2026, 10, 3, 10, 45, 0), inactive.CollectedUtc);
+
+            Assert.Equal(2, await verify.ItemCollections.CountAsync());
+            Assert.Equal(3, await verify.ItemSyncStates.CountAsync());
+
+            CatalogSyncState state = await verify.SyncStates.SingleAsync();
+            Assert.Equal(CatalogSyncState.SingletonId, state.Id);
+            Assert.Equal(new DateTime(2026, 10, 1, 9, 0, 0), state.LastSuccessfulSyncUtc);
+            Assert.Equal(new DateTime(2026, 10, 1, 9, 5, 0), state.LastAttemptUtc);
+            Assert.Equal("old error", state.LastError);
+            Assert.Equal(3, state.ItemCount);
+
+            List<GearModTarget> targets = await verify.GearModTargets.OrderBy(target => target.Id).ToListAsync();
+            Assert.Equal(["critical-hit-chance", "retired-mod"], targets.Select(target => target.ModKey));
+            Assert.Equal([3, 2], targets.Select(target => target.WantedCount));
+            Assert.All(targets, target => Assert.NotEqual(Guid.Empty, target.Id));
+
+            List<GearModCopy> copies = await verify.GearModCopies.OrderBy(copy => copy.Id).ToListAsync();
+            Assert.Equal([1.5, 6.0, 5.0, 3.0], copies.Select(copy => copy.Value));
+            Assert.Equal(
+                ["critical-hit-chance", "critical-hit-chance", "retired-mod", "critical-hit-chance"],
+                copies.Select(copy => copy.ModKey));
+            Assert.Equal(new DateTime(2026, 10, 1, 10, 0, 0), copies[0].CollectedUtc);
+            Assert.All(copies, copy => Assert.NotEqual(Guid.Empty, copy.Id));
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task Migrate_PrimaryKeys_AreNoLongerIntegerIdentities()
+    {
+        string path = CreateTempPath();
+        try
+        {
+            await CreatePreNormalizationDatabaseAsync(path);
+
+            await using (ItemTrackerDbContext db = CreateContext(path))
+            {
+                await DatabaseInitializer.InitializeAsync(db);
+            }
+
+            foreach (string table in new[]
+                     {
+                         "Items", "ItemDetails", "ItemClassifications", "ItemSyncStates", "ItemCollections",
+                         "ItemRarities", "ItemCategories", "GearSlots", "WeaponTypes", "SyncStates",
+                         "GearModTargets", "GearModCopies"
+                     })
+            {
+                Assert.All(await ReadPrimaryKeyTypesAsync(path, table), type => Assert.Equal("TEXT", type));
+            }
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task Migrate_Downgrade_ThrowsAndPointsToABackup()
+    {
+        string path = CreateTempPath();
+        try
+        {
+            await using ItemTrackerDbContext db = CreateContext(path);
+            await db.Database.MigrateAsync();
+
+            IMigrator migrator = db.GetService<IMigrator>();
+            InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                async () => await migrator.MigrateAsync(LastLegacyMigration));
+
+            Assert.Contains("backup", exception.Message, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    private static string CreateTempPath() =>
+        Path.Combine(Path.GetTempPath(), $"itemtracker-migration-{Guid.NewGuid():N}.db");
+
+    private static ItemTrackerDbContext CreateContext(string path)
+    {
+        DbContextOptions<ItemTrackerDbContext> options = new DbContextOptionsBuilder<ItemTrackerDbContext>()
+            .UseSqlite($"Data Source={path};Pooling=False")
+            .Options;
+        return new ItemTrackerDbContext(options);
+    }
+
+    private static void Delete(string path)
+    {
+        SqliteConnection.ClearAllPools();
+        File.Delete(path);
+    }
+
+    private static async Task<List<string>> ReadPrimaryKeyTypesAsync(string path, string table)
+    {
+        await using SqliteConnection connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
+        await connection.OpenAsync();
+        await using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = $"PRAGMA table_info(\"{table}\");";
+        List<string> types = [];
+        await using SqliteDataReader reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            if (reader.GetInt64(5) > 0)
+            {
+                types.Add(reader.GetString(2));
+            }
+        }
+
+        return types;
+    }
+
+    /// <summary>
+    /// Creates the schema as it stood after the gear-mod migration, with its migration history and
+    /// representative rows, so only the normalization migration is pending.
+    /// </summary>
+    private static async Task CreatePreNormalizationDatabaseAsync(string path)
+    {
+        await using SqliteConnection connection = new SqliteConnection($"Data Source={path};Pooling=False");
+        await connection.OpenAsync();
+        await using SqliteCommand command = connection.CreateCommand();
+        command.CommandText =
+            """
+            CREATE TABLE "Items" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_Items" PRIMARY KEY AUTOINCREMENT,
+                "SourceId" TEXT NOT NULL,
+                "Name" TEXT NOT NULL,
+                "Rarity" TEXT NOT NULL,
+                "Category" TEXT NOT NULL,
+                "Slot" TEXT NOT NULL,
+                "BrandOrVariant" TEXT NOT NULL,
+                "TalentName" TEXT NOT NULL,
+                "TalentDescription" TEXT NOT NULL,
+                "Attributes" TEXT NOT NULL,
+                "Acquisition" TEXT NOT NULL,
+                "SourceUrl" TEXT NOT NULL,
+                "IsActive" INTEGER NOT NULL,
+                "FirstSeenUtc" TEXT NOT NULL,
+                "LastSyncedUtc" TEXT NOT NULL,
+                "CollectedUtc" TEXT NULL,
+                "GearSlot" TEXT NULL,
+                "WeaponType" TEXT NULL
+            );
+            CREATE TABLE "SyncStates" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_SyncStates" PRIMARY KEY AUTOINCREMENT,
+                "LastSuccessfulSyncUtc" TEXT NULL,
+                "LastAttemptUtc" TEXT NULL,
+                "LastError" TEXT NULL,
+                "ItemCount" INTEGER NOT NULL
+            );
+            CREATE TABLE "GearModTargets" (
+                "ModKey" TEXT NOT NULL CONSTRAINT "PK_GearModTargets" PRIMARY KEY,
+                "WantedCount" INTEGER NOT NULL
+            );
+            CREATE TABLE "GearModCopies" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_GearModCopies" PRIMARY KEY AUTOINCREMENT,
+                "ModKey" TEXT NOT NULL,
+                "Value" REAL NOT NULL,
+                "CollectedUtc" TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX "IX_Items_SourceId" ON "Items" ("SourceId");
+            CREATE INDEX "IX_Items_IsActive_Category_GearSlot_WeaponType" ON "Items" ("IsActive", "Category", "GearSlot", "WeaponType");
+            CREATE INDEX "IX_GearModCopies_ModKey" ON "GearModCopies" ("ModKey");
+            CREATE TABLE "__EFMigrationsHistory" (
+                "MigrationId" TEXT NOT NULL CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY,
+                "ProductVersion" TEXT NOT NULL
+            );
+            INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion") VALUES
+                ('20261025090000_InitialCreate', '10.0.13'),
+                ('20261025091000_AddItemSlotClassification', '10.0.13'),
+                ('20261030120000_AddGearModTracking', '10.0.13');
+
+            INSERT INTO "Items"
+                ("SourceId", "Name", "Rarity", "Category", "Slot", "BrandOrVariant", "TalentName",
+                 "TalentDescription", "Attributes", "Acquisition", "SourceUrl", "IsActive",
+                 "FirstSeenUtc", "LastSyncedUtc", "CollectedUtc", "GearSlot", "WeaponType")
+            VALUES
+                ('exotic-weapon-a', 'St. Elmo''s Engine', 'Exotic', 'Weapon', 'Assault Rifle', 'LVOA-C',
+                 'Actum Est', 'Shock ammo.', 'AR Damage', 'Exotic Caches',
+                 'https://prototrack.gg/exotic-gear.php?item=exotic-weapon-a', 1,
+                 '2026-09-01 07:00:00', '2026-10-01 08:00:00', '2026-10-01 08:30:00', NULL, 'AssaultRifle'),
+                ('named-gear-chest', 'Chest Piece', 'Named', 'Gear', 'Chest', 'Brand',
+                 'Talent', 'Description', 'Armor', 'Drop',
+                 'https://prototrack.gg/named-gear.php?item=named-gear-chest', 1,
+                 '2026-09-02 07:00:00', '2026-10-01 08:00:00', NULL, 'Chest', NULL),
+                ('named-weapon-crossbow', 'Crossbow', 'Named', 'Weapon', 'Crossbow', 'Variant',
+                 '', '', '', '', 'https://prototrack.gg/named-weapons.php?item=named-weapon-crossbow', 0,
+                 '2026-09-03 07:00:00', '2026-10-01 08:00:00', '2026-10-03 10:45:00', NULL, NULL);
+
+            INSERT INTO "SyncStates" ("LastSuccessfulSyncUtc", "LastAttemptUtc", "LastError", "ItemCount")
+            VALUES ('2026-10-01 09:00:00', '2026-10-01 09:05:00', 'old error', 3);
+
+            INSERT INTO "GearModTargets" ("ModKey", "WantedCount") VALUES
+                ('critical-hit-chance', 3),
+                ('retired-mod', 2);
+
+            INSERT INTO "GearModCopies" ("ModKey", "Value", "CollectedUtc") VALUES
+                ('critical-hit-chance', 1.5, '2026-10-01 10:00:00'),
+                ('critical-hit-chance', 6.0, '2026-10-01 10:05:00'),
+                ('retired-mod', 5.0, '2026-10-01 10:10:00'),
+                ('critical-hit-chance', 3.0, '2026-10-01 10:15:00');
+            """;
+        await command.ExecuteNonQueryAsync();
+    }
+}

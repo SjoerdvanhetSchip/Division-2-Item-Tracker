@@ -139,21 +139,34 @@ of every mod as its detail line.
 
 ## Data model
 
+Every table has a GUID primary key, stored as canonical lowercase text, and every foreign key is a
+GUID too. New rows use version 7 GUIDs (`Guid.CreateVersion7()`), while seeded lookups, the sync
+singleton, and migrated rows use deterministic GUIDs so an upgrade and a restart are reproducible.
+The old integer ids are gone.
+
 | Table | Purpose |
 |-------|---------|
-| `Items` | One row per exotic or named item. Identity (`SourceId`), display fields (name, rarity, category, raw slot text, gear slot, weapon type, brand or base variant, talent, attributes, acquisition), `SourceUrl`, `IsActive`, timestamps, and `CollectedUtc` (the checkbox). |
-| `SyncStates` | One row (`Id = 1`): last successful sync, last attempt, last error, item count. |
-| `GearModTargets` | One row per mod the user set a wanted count for: `ModKey` (primary key) and `WantedCount` (1-3). A missing row means 1. |
-| `GearModCopies` | One row per collected copy: `Id`, indexed `ModKey`, `Value`, and `CollectedUtc`. |
+| `ItemRarities`, `ItemCategories`, `GearSlots`, `WeaponTypes` | Seeded lookups: fixed GUID, the C# enum name as the unique stable `Key`, and a `SortOrder`. |
+| `Items` | One row per exotic or named item: `Id` (GUID), the unique `SourceId`, `Name`, and `IsActive`. |
+| `ItemDetails` | 1:1 with an item (`ItemId` is the primary key): brand or variant, talent name and description, attributes, acquisition, and source URL. |
+| `ItemClassifications` | 1:1 with an item: `RarityId`, `CategoryId`, raw `Slot` text, optional `GearSlotId`, and optional `WeaponTypeId`, each referencing a lookup. |
+| `ItemSyncStates` | 1:1 with an item: `FirstSeenUtc` and `LastSyncedUtc`. |
+| `ItemCollections` | 0 or 1 per item: `ItemId` is the primary key and `CollectedUtc` is required. A row exists only while the item is collected. |
+| `SyncStates` | One row with the fixed `CatalogSyncState.SingletonId`: last successful sync, last attempt, last error, item count. |
+| `GearModTargets` | One row per mod the user set a wanted count for: GUID `Id`, unique `ModKey`, `WantedCount` (1-3). A missing row means 1. |
+| `GearModCopies` | One row per collected copy: GUID `Id`, indexed `ModKey`, `Value`, and `CollectedUtc`. Copies are read in `Id` order. |
 
 `SourceId` is ProtoTrack's atlas slug (for example `st-elmo-s-engine`) and is unique. It is the key
 a refresh matches on. When an id changes, a single stored row with the same normalized name, category,
 and rarity adopts the new id instead of losing its collection state.
 
-`GearSlot` and `WeaponType` are nullable and stored as enum names. At most one is set: a gear item
-can hold a gear slot, a weapon item a weapon type, and an Other item neither. An unrecognized slot
-text leaves both empty and stays verbatim in `Slot`. The parser enforces that invariant; the
-database does not.
+The C# enums remain the in-app vocabulary. A classification references the matching lookup rows, and
+an unrecognized slot text leaves both slot references empty while the raw text stays in `Slot`. The
+lookup keys are the enum names, so the stored vocabulary never changes when a label is localized.
+
+`ItemCollections` carries the checkbox: checking an item inserts the row or updates its timestamp,
+unchecking deletes it, and an uncollected item has no row. A refresh never writes this table or the
+first-seen timestamp, so collection state survives a catalog update.
 
 `GearModTargets.ModKey` and `GearModCopies.ModKey` hold the stable key of a definition in
 `GearModCatalog`, capped at 64 characters. There is no foreign key, because the definitions are code
@@ -163,8 +176,10 @@ in the database, so a catalog change does not lose data.
 
 The database file is created on first run in the project working directory and is ignored by git.
 `DatabaseInitializer` baselines a database created before migrations existed, then applies the
-versioned EF Core migrations in `Data/Migrations/`. A schema change is a new migration, not a
-deleted database.
+versioned EF Core migrations in `Data/Migrations/`. The normalization migration that introduced the
+GUID schema copies every stored value with explicit SQL and its `Down` deliberately fails: going back
+to an older application version means restoring a pre-upgrade backup, not downgrading in place. A
+schema change is a new migration, not a deleted database.
 
 ## Pages
 
@@ -389,16 +404,17 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.404, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 214 tests covering the atlas locator, JSON
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 230 tests covering the atlas locator, JSON
   parser classification, the page guard, sync upsert/deactivation/classification and source-id
   adoption, the checklist filters (including the search-triggered reveal of collected items) and
   group ordering, the hover-detail attribute splitting and wiki URL encoding, the dashboard summary
-  and breakdown, collection timestamps, the migration baseline and backfill, the gear-mod catalog,
-  unit parse/suffix helpers, completion rule, service writes, and dashboard card, the preference
-  cookie and store behavior (defaults, the request-to-circuit transfer, and saved values), the view
-  preference key sets, the theme choice parsing and system resolution, the supported-culture
-  fallback, resource resolution, the culture cookie format, and culture-aware date and number
-  formatting.
+  and breakdown, collection timestamps and the collection row, the lookup identity, the migration
+  baseline, the populated upgrade with its preserved values and failing rollback, the gear-mod
+  catalog, unit parse/suffix helpers, completion rule, service writes, and dashboard card, the
+  preference cookie and store behavior (defaults, the request-to-circuit transfer, and saved
+  values), the view preference key sets, the theme choice parsing and system resolution, the
+  supported-culture fallback, resource resolution, the culture cookie format, and culture-aware date
+  and number formatting.
 - `openspec validate --all` from the git repository root validates the baseline specs and any
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch

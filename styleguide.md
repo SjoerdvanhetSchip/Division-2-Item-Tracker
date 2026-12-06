@@ -124,6 +124,22 @@ nullable reference types and implicit usings; keep both on.
 - Storage tests use the in-memory SQLite helper in `SqliteTestDatabase`; time-dependent tests use
   `TestTimeProvider`.
 
+## Data and database
+
+- Every persisted entity has a GUID primary key, and every foreign key is a GUID. Never add an
+  integer identity or an autoincrement key.
+- New rows get `Guid.CreateVersion7()`. Seeded lookups, the sync singleton, and migrated rows use
+  deterministic GUIDs documented beside their constants, so an upgrade is reproducible.
+- SQLite stores GUIDs as canonical lowercase text (`TEXT`) with an explicit value converter.
+- Keep tables narrow: one concern per table, and a repeated value or repeated column set becomes a
+  referenced lookup table. Item identity, details, classification, sync timestamps, and collection
+  state are separate rows owned by the item.
+- Vocabulary stays in the C# enums; a lookup table stores the enum name as its stable key plus a
+  sort order, and is seeded through `HasData` from one helper.
+- A schema change is a new EF Core migration. Never edit an applied migration or delete the database
+  to change the schema; a normalization migration copies every stored value and its `Down` fails
+  rather than reassign identities.
+
 ## Formatting
 
 - Four spaces, no tabs. Braces on their own line, in C# and in Razor code blocks.

@@ -137,18 +137,12 @@ public sealed class ChecklistGroupingTests
         GearSlot? gearSlot = null,
         WeaponType? weaponType = null,
         string slot = "",
-        string name = "Item") => new()
-    {
-        Id = id,
-        SourceId = $"item-{id}",
-        Name = name,
-        Rarity = ItemRarity.Exotic,
-        Category = category,
-        Slot = slot,
-        GearSlot = gearSlot,
-        WeaponType = weaponType,
-        IsActive = true,
-        FirstSeenUtc = DateTime.UtcNow,
-        LastSyncedUtc = DateTime.UtcNow
-    };
+        string name = "Item") =>
+        TestItem.Create(
+            sourceId: $"item-{id}",
+            name: name,
+            category: category,
+            slot: slot,
+            gearSlot: gearSlot,
+            weaponType: weaponType);
 }
