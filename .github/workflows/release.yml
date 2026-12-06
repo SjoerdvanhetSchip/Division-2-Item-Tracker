@@ -1,0 +1,67 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check the tag matches the project version
+        shell: pwsh
+        run: |
+          $version = (dotnet msbuild "Division 2 Item Tracker/Division 2 Item Tracker.csproj" -getProperty:Version).Trim()
+          $expected = "v$version"
+          if ($env:GITHUB_REF_NAME -ne $expected) {
+              throw "Tag '$env:GITHUB_REF_NAME' does not match the project version '$expected'."
+          }
+
+      - name: Restore
+        run: dotnet restore "Division 2 Item Tracker.slnx"
+
+      - name: Build
+        run: dotnet build "Division 2 Item Tracker.slnx" --no-restore -c Release
+
+      - name: Test
+        run: dotnet test "Division 2 Item Tracker.slnx" --no-build -c Release
+
+      - name: Publish
+        run: dotnet publish "Division 2 Item Tracker" -c Release -p:PublishProfile=win-x64
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $publish = "Division 2 Item Tracker/bin/Release/net10.0/publish/win-x64"
+          Compress-Archive -Path "$publish/*" -DestinationPath "Division2ItemTracker-win-x64.zip" -Force
+
+      - name: Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $asset = "Division2ItemTracker-win-x64.zip"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+              gh release upload $tag $asset --clobber
+          }
+          else {
+              gh release create $tag $asset --title $tag --generate-notes
+          }

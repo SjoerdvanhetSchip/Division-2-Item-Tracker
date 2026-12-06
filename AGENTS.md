@@ -107,8 +107,9 @@ adding test folders.
   `openspec ...`. If a session reports it is not recognized, that session started before the PATH
   entry was added — restart OpenCode instead of prefixing `$env:PATH = ...`.
 - `openspec validate --all` from the git repository root checks the specs and changes.
-- **No CI on GitHub.** No workflow builds or tests the project, so a push proves nothing; run the
-  commands locally.
+- **Release-only CI.** A pushed `v*` tag runs `.github/workflows/release.yml`, which checks the tag
+  against the project version, builds and tests, publishes the win-x64 package, and attaches it to
+  the GitHub release. A branch push still builds and tests nothing, so run the commands locally.
 
 ## Git
 

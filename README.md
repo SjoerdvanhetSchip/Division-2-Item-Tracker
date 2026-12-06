@@ -53,9 +53,10 @@ replacing the app folder keeps it. Back it up by copying that file, or delete it
 before upgrading if you may want to return to an older version, because the schema upgrade cannot be
 rolled back.
 
-To publish a release, bump `<Version>` in the csproj, commit, and tag the matching `v<version>` (for
-example `v1.0.0`). Attach the zipped publish folder to a GitHub release for that tag: the app's update
-check reads the latest release's tag and compares it with the running version.
+To publish a release, bump `<Version>` in the csproj, commit, and push the matching `v<version>` tag
+(for example `v1.0.0`). The release workflow builds and tests the solution, publishes the win-x64
+package, and attaches the zip to the GitHub release for that tag; the app's update check reads the
+latest release's tag and compares it with the running version.
 
 ## Layout
 

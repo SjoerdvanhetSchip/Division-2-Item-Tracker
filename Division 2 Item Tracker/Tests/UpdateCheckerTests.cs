@@ -95,7 +95,7 @@ public sealed class UpdateCheckerTests
         UpdateStatus status = await checker.GetStatusAsync(CancellationToken.None);
 
         Assert.Equal(UpdateState.Unknown, status.State);
-        Assert.Equal(0, handler.Requests.Count);
+        Assert.Empty(handler.Requests);
     }
 
     [Fact]

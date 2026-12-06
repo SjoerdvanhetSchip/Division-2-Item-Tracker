@@ -359,6 +359,7 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `Division 2 Item Tracker.slnx` | The solution (XML format). |
 | `Division 2 Item Tracker/` | The web application. |
 | `Division 2 Item Tracker/Program.cs` | Host bootstrap and service registration. |
+| `.github/workflows/release.yml` | The tag-triggered release workflow: version check, build, tests, win-x64 package, GitHub release. |
 | `Division 2 Item Tracker/Properties/PublishProfiles/win-x64.pubxml` | The self-contained, single-file Windows publish profile. |
 | `Division 2 Item Tracker/App.razor`, `Routes.razor` | HTML document and router. |
 | `Division 2 Item Tracker/SharedResource.cs` | Marker type for the shell text in `Resources/SharedResource.resx`. |
@@ -391,7 +392,7 @@ The application is published on GitHub at
 - **Branch**: `main`.
 - **Outside the repository**: only `../AGENTS.md` and `../opencode.json` — the multi-project rules for
   the folder above — sit outside. They are not tracked here.
-- **No CI**: the repository has no workflow, so a push neither builds nor tests the project.
+- **Release pipeline**: pushing a `v*` tag runs the release workflow, which checks the tag against the csproj version, builds and tests, publishes the win-x64 package, and attaches the zip to the GitHub release. A branch push still builds and tests nothing, so run the commands locally.
 
 Commits follow the repository-level Conventional Commits rules. Run git and `openspec` commands from
 the repository root.
