@@ -5,7 +5,7 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <!-- The running version shown in Settings and compared with the latest GitHub release tag. -->
-        <Version>1.0.1</Version>
+        <Version>1.1.0</Version>
         <!-- The folder name has spaces, so the resource files use this root namespace instead of the
              assembly name. Properties/AssemblyInfo.cs tells IStringLocalizer<T> about it. -->
         <RootNamespace>Division_2_Item_Tracker</RootNamespace>
