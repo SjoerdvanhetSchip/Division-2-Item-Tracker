@@ -2,9 +2,9 @@
 
 ## Purpose
 
-Defines how the application reads the active catalog and stores what the user has collected. One
-row per item carries both the catalog fields and the collection timestamp, so the checklist can
-render and update collection state without a separate table.
+Defines how the application reads the active catalog and stores what the user has collected.
+Collection state lives in its own record keyed by the item id, so the checklist can render and
+update it independently of catalog refreshes.
 
 ## Requirements
 

@@ -1,0 +1,111 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: GUID entity identity
+Every persisted entity SHALL use a GUID primary key. New identities SHALL be time-ordered version 7 GUIDs, while seeded and migrated identities SHALL be deterministic and stable across upgrades. An identity SHALL NOT be an integer, an autoincrement value, or an identity reused after deletion.
+
+#### Scenario: New entity
+- **WHEN** an item, sync state, gear-mod target, gear-mod copy, or collection record is inserted without an id
+- **THEN** its stored primary key is a non-empty version 7 GUID
+
+#### Scenario: Existing identity
+- **WHEN** a database is upgraded and then opened again
+- **THEN** every migrated entity keeps the GUID assigned by the migration
+
+#### Scenario: Seeded lookup
+- **WHEN** a fresh database is created
+- **THEN** every rarity, category, gear slot, and weapon type lookup has its documented fixed GUID
+
+#### Scenario: No integer identity
+- **WHEN** the schema is inspected after the upgrade
+- **THEN** no primary key is an integer autoincrement column
+
+### Requirement: Normalized catalog tables
+Item identity, display details, classification, per-item sync timestamps, and collection state SHALL be stored in separate tables. Each item SHALL have one core row and one row in each required 1:1 table, while collection state SHALL be optional. Rarity, category, gear slot, and weapon type SHALL be lookup rows referenced by GUID, each with a unique stable key and a sort order.
+
+#### Scenario: One row per concern
+- **WHEN** an item is stored
+- **THEN** its name and active flag are in the core row, its display text is in the details row, its slot data is in the classification row, and its timestamps are in the sync row
+
+#### Scenario: Lookup reference
+- **WHEN** an item is exotic, in the Gear category, and in the Mask slot
+- **THEN** its classification references the Exotic, Gear, and Mask lookup rows
+
+#### Scenario: Unknown type
+- **WHEN** an item's raw slot text is not in the category vocabulary
+- **THEN** its gear-slot and weapon-type references are empty and the raw slot text is kept
+
+#### Scenario: Deactivated item
+- **WHEN** an item disappears from the source
+- **THEN** its core row and 1:1 rows are kept with the active flag cleared
+
+### Requirement: Collection row shape
+The collection table SHALL use the item id as its GUID primary key and SHALL store a non-null collection timestamp. It SHALL contain a row only for a collected item, with at most one row per item.
+
+#### Scenario: Collected item
+- **WHEN** an item is collected
+- **THEN** exactly one collection row exists for its GUID with a non-null timestamp
+
+#### Scenario: Uncollected item
+- **WHEN** an item has never been collected or has been unchecked
+- **THEN** no collection row exists for its GUID
+
+#### Scenario: Timestamp is required
+- **WHEN** the collection table is written
+- **THEN** a row without a collection timestamp is rejected
+
+### Requirement: Data-preserving normalized migration
+Upgrading SHALL map every stored item, collection timestamp, first-seen timestamp, active flag, gear-mod target, and gear-mod copy into the normalized schema without loss. A collected item SHALL keep its collection timestamp, an uncollected item SHALL gain no collection row, and gear-mod copy order SHALL survive the id change. The migration SHALL fail loudly rather than drop or recreate data when a row cannot be mapped.
+
+#### Scenario: Collected item is migrated
+- **WHEN** an item with a collection timestamp is upgraded
+- **THEN** its collection row keeps the same timestamp
+
+#### Scenario: Uncollected item is migrated
+- **WHEN** an item without a collection timestamp is upgraded
+- **THEN** it has no collection row after the upgrade
+
+#### Scenario: Inactive item is migrated
+- **WHEN** an inactive item is upgraded
+- **THEN** it remains inactive and keeps its details, classification, and first-seen timestamp
+
+#### Scenario: Gear-mod copies keep their order
+- **WHEN** a mod has copies added in an order
+- **THEN** the migrated copies are read back in that same order
+
+#### Scenario: Retired gear mod is migrated
+- **WHEN** a target or copy references a mod key no longer in the code catalog
+- **THEN** the row is migrated and remains hidden by the application
+
+#### Scenario: Mapping fails
+- **WHEN** a stored row cannot be mapped into the normalized schema
+- **THEN** the migration fails and startup reports the error instead of discarding the row
+
+### Requirement: Downgrade is not data-safe
+Rolling back the normalized migration SHALL fail with an error that says recovery requires a database backup. It SHALL NOT map GUIDs back to integers, reuse old identities, or discard data.
+
+#### Scenario: Rollback attempted
+- **WHEN** the normalized migration is rolled back
+- **THEN** the rollback fails with an error that points to restoring a backup
+
+#### Scenario: Backup restored
+- **WHEN** the pre-upgrade database backup is restored
+- **THEN** the previous application version reads its original data
+
+## MODIFIED Requirements
+
+### Requirement: Collection state survives the upgrade
+Upgrading the schema SHALL NOT change any item's collection timestamp or first-seen timestamp. A collected item SHALL keep its collection row, and an uncollected item SHALL gain no collection row.
+
+#### Scenario: Collected item is upgraded
+- **WHEN** a collected item is present while the normalization migration runs
+- **THEN** it is still collected with the same timestamp
+
+#### Scenario: Uncollected item is upgraded
+- **WHEN** an uncollected item is present while the normalization migration runs
+- **THEN** it has no collection row
+
+#### Scenario: First-seen timestamp is upgraded
+- **WHEN** any item is present while the normalization migration runs
+- **THEN** its first-seen timestamp is unchanged
