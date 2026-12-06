@@ -4,6 +4,7 @@
 @inject ItemCatalogService Catalog
 @inject IOptions<CatalogOptions> CatalogSettings
 @inject Preferences PreferenceStore
+@inject UpdateChecker UpdateCheck
 @inject ThemeApplier Theme
 @inject IStringLocalizer<Settings> Localizer
 @inject NavigationManager Navigation
@@ -17,7 +18,23 @@
     <dl class="settings-card">
         <div class="settings-row">
             <dt class="settings-label">@Localizer["Version"]</dt>
-            <dd class="settings-value">@AppVersion</dd>
+            <dd class="settings-value">
+                @AppVersion
+                @if (_updateStatus.State == UpdateState.Available)
+                {
+                    <span class="update-status">
+                        @Localizer["UpdateAvailable", _updateStatus.LatestVersion!.ToString(3)]
+                        @if (!string.IsNullOrEmpty(_updateStatus.ReleaseUrl))
+                        {
+                            <a href="@_updateStatus.ReleaseUrl" target="_blank" rel="noreferrer">@Localizer["ReleaseNotes"]</a>
+                        }
+                    </span>
+                }
+                else if (_updateStatus.State == UpdateState.UpToDate)
+                {
+                    <span class="update-status">@Localizer["UpToDate"]</span>
+                }
+            </dd>
         </div>
         <div class="settings-row">
             <dt class="settings-label">@Localizer["CatalogItems"]</dt>
@@ -68,9 +85,10 @@
     private CatalogSyncState _syncState = new();
     private string _theme = ThemePreference.System;
     private string _culture = SupportedCulture.Default.Name;
+    private UpdateStatus _updateStatus = UpdateStatus.Unknown;
+    private Task<UpdateStatus>? _updateStatusTask;
 
-    private string AppVersion =>
-        typeof(Settings).Assembly.GetName().Version?.ToString(3) ?? Localizer["UnknownVersion"].Value;
+    private string AppVersion => ApplicationVersion.Display;
 
     private string LastSyncText => _syncState.LastSuccessfulSyncUtc is { } lastSuccess
         ? Localizer["LastSyncAt", DisplayText.Timestamp(lastSuccess)].Value
@@ -80,7 +98,24 @@
     {
         _theme = ThemePreference.Parse(PreferenceStore.Get(ThemePreference.CookieName, ThemePreference.System));
         _culture = SupportedCulture.Resolve(CultureInfo.CurrentUICulture.Name).Name;
+        // Start the update check without awaiting it, so a slow GitHub never delays the page.
+        _updateStatusTask = UpdateCheck.GetStatusAsync(CancellationToken.None);
         _syncState = await Catalog.GetSyncStateAsync(CancellationToken.None);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _updateStatusTask is null)
+        {
+            return;
+        }
+
+        UpdateStatus status = await _updateStatusTask;
+        if (status != _updateStatus)
+        {
+            _updateStatus = status;
+            StateHasChanged();
+        }
     }
 
     private async Task OnThemeChangedAsync()

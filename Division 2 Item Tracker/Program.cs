@@ -51,6 +51,15 @@ builder.Services.AddHttpClient(ProtoTrackCatalogSource.HttpClientName, (serviceP
 });
 builder.Services.AddSingleton<ProtoTrackCatalogSource>();
 
+builder.Services.Configure<UpdateOptions>(builder.Configuration.GetSection(UpdateOptions.SectionName));
+builder.Services.AddHttpClient(UpdateChecker.HttpClientName, (serviceProvider, client) =>
+{
+    UpdateOptions options = serviceProvider.GetRequiredService<IOptions<UpdateOptions>>().Value;
+    client.BaseAddress = new Uri(options.ApiBaseAddress);
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddSingleton<UpdateChecker>();
+
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CatalogSyncService>();
 builder.Services.AddSingleton<CatalogSyncRunner>();

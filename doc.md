@@ -195,7 +195,7 @@ database.
 | `/` | `Pages/Home.razor` | Collected/total per rarity and category, plus Other when it has items; hovering or focusing a card reveals its per-slot/type breakdown; a **Gear mods** card shows complete mods and average power; last sync, links to the checklist and to the mods page. |
 | `/items` | `Pages/Items.razor` | The checklist: search across name, talent, brand, slot, and drop location; rarity, category, and cascading slot/type filters; hide-collected toggle; grouped rows ordered by category and canonical slot/type. Each row is a responsive column layout (checkbox, rarity, name, type, brand or variant, talent, drop location, ProtoTrack link): one line with a column header above 1100px, two lines with the header below that, and stacked fields with inline labels below 700px. Long values truncate with an ellipsis and keep the full text in a tooltip. Also shows sync status and the refresh button. |
 | `/mods` | `Pages/GearMods.razor` | The gear-mod tracker: one section per group with collapsible headings, a compact header line per mod (wanted count at the right, collected/wanted counts, power percentage, complete marker), and up to three side-by-side copy editors, each with a slider and an editable value box, plus add and remove actions. Mods collapse too, and a **Sort copies by roll** button shows every mod's copies highest first. Every edit saves immediately. |
-| `/settings` | `Pages/Settings.razor` | Application information (version, catalog item count, last successful sync, and source address) and the per-browser preferences, including the **Light**, **Dark**, and **Follow system** theme choice. |
+| `/settings` | `Pages/Settings.razor` | Application information (version with the update status, catalog item count, last successful sync, and source address) and the per-browser preferences, including the **Light**, **Dark**, and **Follow system** theme choice. |
 | `/error` | `Pages/Error.razor` | Exception handler target. |
 | `/not-found` | `Pages/NotFound.razor` | Router fallback. |
 
@@ -228,10 +228,16 @@ tab. That link is the whole fallback: the app does not fetch, parse, or store an
 
 ## Settings and preferences
 
-`/settings` shows application information — the running version, the catalog item count, the last
-successful sync, and the source address — and the preferences that apply to the browser. The sync
+`/settings` shows application information - the running version, the catalog item count, the last
+successful sync, and the source address - and the preferences that apply to the browser. The sync
 fields come from the same `ItemCatalogService` the dashboard and checklist use, so the page cannot
 disagree with them.
+
+Next to the version, the page shows the update status. It comes from one cached check per process
+against the configured GitHub repository's latest release: up to date, or the newer version with a
+link to the release. The check starts after the page renders, never blocks it, and an offline or
+unreadable answer simply shows nothing. The app never downloads or installs an update; a new release
+is fetched from GitHub by hand.
 
 Preferences are per browser and travel in cookies whose names start with `d2it.`. The server reads
 them during the initial render and hands them to the interactive circuit through
@@ -297,6 +303,9 @@ unsupported, or unreadable cookie falls back to English. Adding a translation is
 | `Catalog:BaseAddress` | `https://prototrack.gg/` | Source origin. |
 | `Catalog:RefreshIntervalHours` | `24` | Age at which startup refreshes the catalog. |
 | `Catalog:Sources` | the three wiki pages | Pages to read. Empty falls back to the built-in list. |
+| `Updates:Repository` | `SjoerdvanhetSchip/Division-2-Item-Tracker` | GitHub repository checked for the latest release. |
+| `Updates:Enabled` | `true` | Whether the update check runs. Disabled makes no request. |
+| `Updates:ApiBaseAddress` | `https://api.github.com/` | GitHub API origin. |
 
 The listening addresses come from `Urls`; the launch profile can override them during development
 (`dotnet run` uses `http://localhost:5034` or `https://localhost:7047;http://localhost:5034`). A
@@ -358,7 +367,7 @@ change to `openspec/changes/archive/` and updates `openspec/specs/`.
 | `Division 2 Item Tracker/Models/` | `Item`, `CatalogEntry`, enums and their vocabularies, sync state/result, and the gear-mod definitions, targets, copies, and state. |
 | `Division 2 Item Tracker/Data/` | `ItemTrackerDbContext`, `DatabaseInitializer`, and EF Core migrations. |
 | `Division 2 Item Tracker/Resources/` | English resource files: `SharedResource.resx`, `Display.resx`, and the per-page files under `Pages/`. |
-| `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes, the gear-mod service, localization support (`SupportedCulture`, `CulturePreference`, `DisplayText`), the per-browser preference store and theme applier (`Preferences`, `PreferenceCookies`, `ThemePreference`, `ThemeApplier`), and the hosting helpers (`ContentRootLocator`, `HostAddresses`, `BrowserLaunch`). |
+| `Division 2 Item Tracker/Services/` | Sync, refresh runner, catalog reads/writes, the gear-mod service, localization support (`SupportedCulture`, `CulturePreference`, `DisplayText`), the per-browser preference store and theme applier (`Preferences`, `PreferenceCookies`, `ThemePreference`, `ThemeApplier`), the GitHub update check (`UpdateChecker`, `UpdateOptions`, `ApplicationVersion`), and the hosting helpers (`ContentRootLocator`, `HostAddresses`, `BrowserLaunch`). |
 | `Division 2 Item Tracker/Services/ProtoTrack/` | Options, atlas locator, HTTP source, JSON parser. |
 | `Division 2 Item Tracker/wwwroot/` | Static assets: the theme tokens in `css/app.css`, Bootstrap, the application icon (`favicon.svg`, `favicon.png`, `apple-touch-icon.png`), and the scripts for hover placement and preference cookies. |
 | `Division 2 Item Tracker/Tests/` | xUnit tests for the atlas locator, JSON parser, storage logic, the gear-mod catalog and service, preferences, and localization. |
@@ -420,7 +429,7 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.404, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 262 tests covering the atlas locator, JSON
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 280 tests covering the atlas locator, JSON
   parser classification, the page guard, sync upsert/deactivation/classification and source-id
   adoption, the checklist filters (including the search-triggered reveal of collected items) and
   group ordering, the hover-detail attribute splitting and wiki URL encoding, the dashboard summary
@@ -429,8 +438,10 @@ These are deliberate gaps, not accidents. Ask before settling one.
   catalog, unit parse/suffix helpers, completion rule, service writes, and dashboard card, the
   preference cookie and store behavior (defaults, the request-to-circuit transfer, and saved
   values), the view preference key sets, the theme choice parsing and system resolution, the
-  supported-culture fallback, resource resolution, the culture cookie format, and culture-aware date
-  and number formatting.
+  supported-culture fallback, resource resolution, the culture cookie format, culture-aware date and
+  number formatting, the database location, legacy adoption, content-root choice, address handling,
+  browser-launch decision, and the GitHub update check (release comparison, caching, and quiet
+  failure).
 - `openspec validate --all` from the git repository root validates the baseline specs and any
   in-flight changes.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch

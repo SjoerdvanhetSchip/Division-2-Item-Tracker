@@ -51,6 +51,15 @@
   <data name="LanguageHint" xml:space="preserve">
     <value>Missing your language? Send a full set of texts - for example as an Excel file - and it can be added.</value>
   </data>
+  <data name="UpToDate" xml:space="preserve">
+    <value>Up to date</value>
+  </data>
+  <data name="UpdateAvailable" xml:space="preserve">
+    <value>Update available: {0}</value>
+  </data>
+  <data name="ReleaseNotes" xml:space="preserve">
+    <value>Release notes</value>
+  </data>
   <data name="LastSyncAt" xml:space="preserve">
     <value>{0} UTC</value>
   </data>
