@@ -45,6 +45,23 @@
     max-width: 16rem;
 }
 
+.update-status {
+    font-weight: 600;
+    margin-left: 0.5rem;
+}
+
+.update-status.is-up-to-date {
+    color: var(--app-success);
+}
+
+.update-status.is-available {
+    color: var(--app-danger-text);
+}
+
+.update-status a {
+    color: inherit;
+}
+
 @media (max-width: 600px) {
     .settings-row {
         flex-direction: column;

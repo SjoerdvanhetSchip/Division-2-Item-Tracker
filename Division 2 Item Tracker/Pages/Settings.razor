@@ -22,7 +22,7 @@
                 @AppVersion
                 @if (_updateStatus.State == UpdateState.Available)
                 {
-                    <span class="update-status">
+                    <span class="update-status is-available">
                         @Localizer["UpdateAvailable", _updateStatus.LatestVersion!.ToString(3)]
                         @if (!string.IsNullOrEmpty(_updateStatus.ReleaseUrl))
                         {
@@ -32,7 +32,7 @@
                 }
                 else if (_updateStatus.State == UpdateState.UpToDate)
                 {
-                    <span class="update-status">@Localizer["UpToDate"]</span>
+                    <span class="update-status is-up-to-date">@Localizer["UpToDate"]</span>
                 }
             </dd>
         </div>
