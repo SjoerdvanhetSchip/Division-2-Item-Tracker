@@ -10,10 +10,16 @@ public static class HiddenAcquisitionSources
 {
     public const string CookieName = "d2it.hiddenAcquisitionSources";
 
-    public static IReadOnlyList<string> Parse(string? stored) =>
-        ViewPreferences.ParseKeys(stored)
-            .OrderBy(source => source, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+    public static IReadOnlyList<string> Parse(string? stored)
+    {
+        HashSet<string> unique = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string source in ViewPreferences.ParseKeys(stored))
+        {
+            unique.Add(source);
+        }
+
+        return unique.OrderBy(source => source, StringComparer.OrdinalIgnoreCase).ToList();
+    }
 
     public static string Format(IEnumerable<string> sources) =>
         ViewPreferences.FormatKeys(sources);
