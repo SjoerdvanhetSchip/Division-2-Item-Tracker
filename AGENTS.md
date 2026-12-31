@@ -2,8 +2,8 @@
 
 Guidance for AI agents (and humans) working in the **Division 2 Item Tracker** project.
 
-This file **extends** [../AGENTS.md](../AGENTS.md) (the repository-level rules). Where this file is
-silent, those apply. It only adds what is specific to this project.
+This file **extends** [../AGENTS.md](../AGENTS.md) with what is specific to this project. Where the
+two disagree, the repository-level rules lead.
 
 ## What this project is
 
@@ -118,9 +118,10 @@ The repository is published at
 (remote `origin`, branch `main`). The repository root is this folder — the solution folder, not the
 web project. Everything here is versioned: the docs, the `.slnx`, `.gitignore`, `openspec/`,
 `.opencode/`, and the web and test projects. Only build output, `*.db`, and `.idea/` are ignored.
-The repository-level rules apply unchanged: never commit; stage changes and suggest a Conventional
-Commit subject of 50 characters or fewer. The README is the public entry point, so keep it
-consistent with [`doc.md`](doc.md).
+Follow the repository-level Git and OpenSpec change-branch workflow: work on
+`change/<change-name>`, commit each phase there with a Conventional Commit subject of 50 characters
+or fewer, merge through a reviewed Pull Request, and keep `main` runnable. The README is the public
+entry point, so keep it consistent with [`doc.md`](doc.md).
 
 ## Project gotchas
 
