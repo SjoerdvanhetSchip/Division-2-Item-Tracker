@@ -21,6 +21,33 @@
   <data name="RefreshCatalog" xml:space="preserve">
     <value>Refresh catalog</value>
   </data>
+  <data name="AddItem" xml:space="preserve">
+    <value>Add item</value>
+  </data>
+  <data name="EditItem" xml:space="preserve">
+    <value>Edit {0}</value>
+  </data>
+  <data name="PendingRemovalsHeading" xml:space="preserve">
+    <value>Items no longer listed on ProtoTrack</value>
+  </data>
+  <data name="PendingRemovalsHint" xml:space="preserve">
+    <value>These items are still active. Decide whether to deactivate them or keep them in your catalog.</value>
+  </data>
+  <data name="Deactivate" xml:space="preserve">
+    <value>Deactivate</value>
+  </data>
+  <data name="Keep" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="KeptPending" xml:space="preserve">
+    <value>Kept “{0}” in your catalog.</value>
+  </data>
+  <data name="DeactivatedPending" xml:space="preserve">
+    <value>Deactivated “{0}”.</value>
+  </data>
+  <data name="ItemSaved" xml:space="preserve">
+    <value>Saved “{0}”.</value>
+  </data>
   <data name="CatalogProblem" xml:space="preserve">
     <value>Catalog problem.</value>
   </data>
@@ -97,7 +124,7 @@
     <value>Open {0} on ProtoTrack</value>
   </data>
   <data name="CatalogRefreshed" xml:space="preserve">
-    <value>Catalog refreshed: {0} added, {1} updated, {2} no longer listed. {3} in total.</value>
+    <value>Catalog refreshed: {0} added, {1} updated, {2} pending removals to review. {3} in total.</value>
   </data>
   <data name="CouldNotSave" xml:space="preserve">
     <value>Could not save “{0}”: {1}</value>

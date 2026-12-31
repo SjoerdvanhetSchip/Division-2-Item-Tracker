@@ -6,7 +6,8 @@ public sealed record SyncResult(
     int Updated,
     int Deactivated,
     int ItemCount,
-    DateTime CompletedUtc)
+    DateTime CompletedUtc,
+    int PendingRemovalCount = 0)
 {
-    public bool HasChanges => Added > 0 || Updated > 0 || Deactivated > 0;
+    public bool HasChanges => Added > 0 || Updated > 0 || Deactivated > 0 || PendingRemovalCount > 0;
 }

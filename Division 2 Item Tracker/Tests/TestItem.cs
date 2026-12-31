@@ -20,6 +20,7 @@ internal static class TestItem
         string acquisition = "",
         string sourceUrl = "",
         bool isActive = true,
+        bool isUserOwned = false,
         DateTime? firstSeenUtc = null,
         DateTime? lastSyncedUtc = null,
         DateTime? collectedUtc = null,
@@ -32,6 +33,7 @@ internal static class TestItem
             SourceId = sourceId,
             Name = name,
             IsActive = isActive,
+            IsUserOwned = isUserOwned,
             Details = new ItemDetail
             {
                 BrandOrVariant = brandOrVariant,

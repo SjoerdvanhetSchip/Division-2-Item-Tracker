@@ -16,6 +16,8 @@ public sealed class ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> 
 
     public DbSet<ItemCollection> ItemCollections => Set<ItemCollection>();
 
+    public DbSet<PendingItemRemoval> PendingItemRemovals => Set<PendingItemRemoval>();
+
     public DbSet<ItemRarityLookup> ItemRarities => Set<ItemRarityLookup>();
 
     public DbSet<ItemCategoryLookup> ItemCategories => Set<ItemCategoryLookup>();
@@ -137,6 +139,15 @@ public sealed class ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> 
         item.HasOne(storedItem => storedItem.Collection)
             .WithOne()
             .HasForeignKey<ItemCollection>(entry => entry.ItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        EntityTypeBuilder<PendingItemRemoval> pendingRemoval = modelBuilder.Entity<PendingItemRemoval>();
+        pendingRemoval.ToTable("PendingItemRemovals");
+        pendingRemoval.HasKey(entry => entry.ItemId);
+        pendingRemoval.Property(entry => entry.ItemId).HasConversion<string>().HasColumnType("TEXT");
+        pendingRemoval.HasOne<Item>()
+            .WithOne()
+            .HasForeignKey<PendingItemRemoval>(entry => entry.ItemId)
             .OnDelete(DeleteBehavior.Cascade);
 
         EntityTypeBuilder<CatalogSyncState> syncState = modelBuilder.Entity<CatalogSyncState>();

@@ -114,6 +114,7 @@ try
     builder.Services.AddSingleton<CatalogSyncService>();
     builder.Services.AddSingleton<CatalogSyncRunner>();
     builder.Services.AddScoped<ItemCatalogService>();
+    builder.Services.AddScoped<ItemAuthoringService>();
     builder.Services.AddScoped<GearModService>();
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<IPreferenceCookieStore, BrowserPreferenceCookieStore>();
