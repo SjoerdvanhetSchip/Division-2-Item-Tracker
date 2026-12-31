@@ -34,4 +34,75 @@ public sealed class HiddenAcquisitionSourcesTests
         Assert.Equal(original.OrderBy(s => s, StringComparer.OrdinalIgnoreCase),
             HiddenAcquisitionSources.Parse(HiddenAcquisitionSources.Format(original)));
     }
+
+    [Fact]
+    public void GetHidden_MissingOrUnreadablePreference_ReturnsEmpty()
+    {
+        FakeCookieStore cookies = new();
+        cookies.Values[HiddenAcquisitionSources.CookieName] = "   ";
+        Preferences preferences = new(cookies, new FakeSnapshot());
+
+        Assert.Empty(HiddenAcquisitionSources.GetHidden(preferences));
+    }
+
+    [Fact]
+    public async Task SetHiddenAsync_HideAndUnhide_SurvivesAReload()
+    {
+        FakeCookieStore cookies = new();
+        Preferences first = new(cookies, new FakeSnapshot());
+
+        await HiddenAcquisitionSources.SetHiddenAsync(first,
+            HiddenAcquisitionSources.WithHidden(HiddenAcquisitionSources.GetHidden(first), ["Raid"]));
+
+        Preferences second = new(cookies, new FakeSnapshot());
+        Assert.Equal(["Raid"], HiddenAcquisitionSources.GetHidden(second));
+
+        await HiddenAcquisitionSources.SetHiddenAsync(second,
+            HiddenAcquisitionSources.WithoutHidden(HiddenAcquisitionSources.GetHidden(second), ["Raid"]));
+
+        Preferences third = new(cookies, new FakeSnapshot());
+        Assert.Empty(HiddenAcquisitionSources.GetHidden(third));
+    }
+
+    [Fact]
+    public void WithHidden_ObsoleteHiddenTitle_IsKept()
+    {
+        IReadOnlyList<string> updated = HiddenAcquisitionSources.WithHidden(["Retired Source"], ["Raid"]);
+
+        Assert.Equal(["Raid", "Retired Source"], updated);
+    }
+
+    [Fact]
+    public void WithoutHidden_ObsoleteHiddenTitle_IsKept()
+    {
+        IReadOnlyList<string> updated = HiddenAcquisitionSources.WithoutHidden(["Raid", "Retired Source"], ["RAID"]);
+
+        Assert.Equal(["Retired Source"], updated);
+    }
+
+    private sealed class FakeCookieStore : IPreferenceCookieStore
+    {
+        public Dictionary<string, string> Values { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public IReadOnlyDictionary<string, string> ReadAll() => Values;
+
+        public Task WriteAsync(string name, string value, CancellationToken cancellationToken)
+        {
+            Values[name] = value;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeSnapshot : IPreferenceSnapshot
+    {
+        public bool TryRestore(out IReadOnlyDictionary<string, string> values)
+        {
+            values = new Dictionary<string, string>();
+            return false;
+        }
+
+        public void Persist(IReadOnlyDictionary<string, string> values)
+        {
+        }
+    }
 }
