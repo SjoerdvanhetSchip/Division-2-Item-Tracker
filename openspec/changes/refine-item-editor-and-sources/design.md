@@ -83,4 +83,8 @@ but not shown in the popup, so a returning source restores its previous state. N
   existing rows keep their stored URL until edited.
 - **The popup has many titles** -> each listbox has a fixed visible height and scrolls; all three
   states stay in one view without paging.
-- **Three cookies' worth of preference keys** -> two small cookies, no server state.
+- **Two cookies' worth of preference keys** -> two small cookies, no server state.
+- **Saving writes two cookies sequentially** -> browser cookies have no transaction; if writing the
+  available cookie fails after the hidden cookie succeeded, the dialog restores the previous hidden
+  value and shows the error. A failure of that restore cannot be surfaced without masking the
+  original error.

@@ -23,6 +23,7 @@
                 }
                 else
                 {
+                    <p class="form-text">@Localizer["MultiSelectHint"]</p>
                     <div class="sources-lists">
                         <div class="sources-column">
                             <label class="sources-label" for="available-sources-list">@Localizer["AlwaysAvailable"]</label>
@@ -199,6 +200,7 @@
 
         _saveError = null;
         _isSaving = true;
+        string previousHidden = PreferenceStore.Get(HiddenAcquisitionSources.CookieName, string.Empty);
         try
         {
             HashSet<string> updatedHidden = new(
@@ -229,6 +231,17 @@
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            // The hidden cookie is written first; if the available cookie fails, put the old hidden
+            // value back so the two preferences do not disagree. A restore failure must not mask
+            // the original error reported to the user.
+            try
+            {
+                await PreferenceStore.SetAsync(HiddenAcquisitionSources.CookieName, previousHidden);
+            }
+            catch (Exception restoreException) when (restoreException is not OperationCanceledException)
+            {
+            }
+
             _saveError = Localizer["CouldNotSave", exception.Message].Value;
             return;
         }

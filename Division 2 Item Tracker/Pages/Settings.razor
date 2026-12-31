@@ -8,6 +8,7 @@
 @inject ThemeApplier Theme
 @inject IStringLocalizer<Settings> Localizer
 @inject NavigationManager Navigation
+@implements IDisposable
 
 <PageTitle>@Localizer["Title"]</PageTitle>
 
@@ -92,10 +93,12 @@
 
 @if (_isSourcesDialogOpen)
 {
-    <AcquisitionSourcesDialog OnSaved="CloseSourcesDialog" OnCancelled="CloseSourcesDialog" />
+    <AcquisitionSourcesDialog CancellationToken="_sourcesCancellation.Token"
+                              OnSaved="CloseSourcesDialog" OnCancelled="CloseSourcesDialog" />
 }
 
 @code {
+    private readonly CancellationTokenSource _sourcesCancellation = new();
     private CatalogSyncState _syncState = new();
     private string _theme = ThemePreference.System;
     private string _culture = SupportedCulture.Default.Name;
@@ -154,4 +157,10 @@
     private void OpenSourcesDialog() => _isSourcesDialogOpen = true;
 
     private void CloseSourcesDialog() => _isSourcesDialogOpen = false;
+
+    public void Dispose()
+    {
+        _sourcesCancellation.Cancel();
+        _sourcesCancellation.Dispose();
+    }
 }

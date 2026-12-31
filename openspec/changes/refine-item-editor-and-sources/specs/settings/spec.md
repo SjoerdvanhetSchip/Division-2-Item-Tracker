@@ -8,8 +8,9 @@ The settings page SHALL offer a **Manage acquisition sources** button opening a 
 listboxes and move controls between them: **Always available** for sources the user excludes from
 candidate selection, **Possible hidden** for the remaining catalog source titles, and **Hidden** for
 sources filtered out of the checklist. A source SHALL appear in exactly one listbox, and moving it
-SHALL remove it from the list it left. All three sets SHALL be stored per browser and applied on
-load.
+SHALL remove it from the list it left. The hidden and always-available sets SHALL be stored per
+browser and applied on load; the possible-hidden set SHALL be derived from the current catalog
+titles minus those two stored sets.
 
 #### Scenario: Hide a source
 
