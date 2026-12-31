@@ -6,8 +6,6 @@ namespace Division_2_Item_Tracker.Services;
 /// </summary>
 public static class AcquisitionSources
 {
-    public const string Separator = " · ";
-
     public static IReadOnlyList<string> Split(string? acquisition)
     {
         if (string.IsNullOrWhiteSpace(acquisition))

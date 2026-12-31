@@ -124,7 +124,7 @@
     <value>Open {0} on ProtoTrack</value>
   </data>
   <data name="CatalogRefreshed" xml:space="preserve">
-    <value>Catalog refreshed: {0} added, {1} updated, {2} no longer listed. {3} in total.</value>
+    <value>Catalog refreshed: {0} added, {1} updated, {2} pending removals to review. {3} in total.</value>
   </data>
   <data name="CouldNotSave" xml:space="preserve">
     <value>Could not save “{0}”: {1}</value>

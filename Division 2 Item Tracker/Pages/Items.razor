@@ -245,7 +245,8 @@ else
 
 @if (_isEditorOpen)
 {
-    <ItemEditor Item="_editorItem" OnSaved="OnEditorSavedAsync" OnCancelled="CloseEditor"/>
+    <ItemEditor Item="_editorItem" CancellationToken="_cancellation.Token"
+                OnSaved="OnEditorSavedAsync" OnCancelled="CloseEditor"/>
 }
 
 @code {
@@ -295,7 +296,7 @@ else
 
     private IReadOnlyList<ChecklistGroup> VisibleGroups => ChecklistGrouping.Group(FilteredItems);
 
-    private int CollectedCount => VisibleCatalogItems.Count(item => item.CollectedUtc.HasValue);
+    private int CollectedCount => _items?.Count(item => item.CollectedUtc.HasValue) ?? 0;
 
     private string SyncStatusText => _syncState.LastSuccessfulSyncUtc is { } lastSuccess
         ? Localizer["CatalogSynced", FormatAge(lastSuccess),
@@ -347,7 +348,7 @@ else
         {
             SyncResult result = await SyncRunner.RefreshAsync(_cancellation.Token);
             await ReloadItemsAsync();
-            _message = Localizer["CatalogRefreshed", result.Added, result.Updated, result.Deactivated,
+            _message = Localizer["CatalogRefreshed", result.Added, result.Updated, result.PendingRemovalCount,
                 DisplayText.ItemCount(result.ItemCount)].Value;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -372,7 +373,7 @@ else
     private void NormalizeTypeAfterCategoryChange()
     {
         _typeKey = ChecklistFilter
-            .NormalizeType(SelectedType, _items ?? [], _category)?
+            .NormalizeType(SelectedType, VisibleCatalogItems, _category)?
             .Key ?? string.Empty;
     }
 
@@ -470,8 +471,16 @@ else
     {
         CloseEditor();
         _error = null;
-        await ReloadItemsAsync();
-        _message = Localizer["ItemSaved", saved.Name].Value;
+        _message = null;
+        try
+        {
+            await ReloadItemsAsync();
+            _message = Localizer["ItemSaved", saved.Name].Value;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = Localizer["CouldNotSave", saved.Name, exception.Message].Value;
+        }
     }
 
     private static string RarityClass(ItemRarity rarity) => rarity switch

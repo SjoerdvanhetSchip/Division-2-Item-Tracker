@@ -88,9 +88,9 @@
     <value>Show selected</value>
   </data>
   <data name="HideSelectedLabel" xml:space="preserve">
-    <value>Move selected sources to the hidden sources list</value>
+    <value>Hide selected: move selected sources to the hidden sources list</value>
   </data>
   <data name="ShowSelectedLabel" xml:space="preserve">
-    <value>Move selected sources to the all sources list</value>
+    <value>Show selected: move selected sources to the all sources list</value>
   </data>
 </root>

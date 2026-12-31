@@ -3,7 +3,7 @@
 
 <div class="modal-backdrop show"></div>
 <div class="modal show d-block" tabindex="-1" role="dialog" aria-modal="true"
-     aria-labelledby="item-editor-title">
+     aria-labelledby="item-editor-title" @onkeydown="OnKeyDownAsync">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
@@ -27,7 +27,7 @@
                     <div class="col-md-8">
                         <label class="form-label" for="item-editor-name">@Localizer["Name"]</label>
                         <input id="item-editor-name" class="form-control @(_nameInvalid ? "is-invalid" : null)"
-                               type="text" value="@_name" @oninput="OnNameInput"
+                               type="text" value="@_name" @oninput="OnNameInput" @ref="_nameInput"
                                aria-invalid="@(_nameInvalid ? "true" : null)"/>
                     </div>
                     <div class="col-md-4">
@@ -41,7 +41,8 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label" for="item-editor-category">@Localizer["Category"]</label>
-                        <select id="item-editor-category" class="form-select" @bind="_category">
+                        <select id="item-editor-category" class="form-select" @bind="_category"
+                                @bind:after="OnClassificationChanged">
                             @foreach (ItemCategory category in Enum.GetValues<ItemCategory>())
                             {
                                 <option value="@category">@DisplayText.Category(category)</option>
@@ -56,7 +57,8 @@
                         <label class="form-label" for="item-editor-gear-slot">@Localizer["GearSlot"]</label>
                         <select id="item-editor-gear-slot"
                                 class="form-select @(_classificationInvalid ? "is-invalid" : null)"
-                                @bind="_gearSlotKey" aria-invalid="@(_classificationInvalid ? "true" : null)">
+                                @bind="_gearSlotKey" @bind:after="OnClassificationChanged"
+                                aria-invalid="@(_classificationInvalid ? "true" : null)">
                             <option value="">@Localizer["None"]</option>
                             @foreach ((GearSlot value, string _) in GearSlotVocabulary.All)
                             {
@@ -68,7 +70,8 @@
                         <label class="form-label" for="item-editor-weapon-type">@Localizer["WeaponType"]</label>
                         <select id="item-editor-weapon-type"
                                 class="form-select @(_classificationInvalid ? "is-invalid" : null)"
-                                @bind="_weaponTypeKey" aria-invalid="@(_classificationInvalid ? "true" : null)">
+                                @bind="_weaponTypeKey" @bind:after="OnClassificationChanged"
+                                aria-invalid="@(_classificationInvalid ? "true" : null)">
                             <option value="">@Localizer["None"]</option>
                             @foreach ((WeaponType value, string _) in WeaponTypeVocabulary.All)
                             {
@@ -128,6 +131,11 @@
     [Parameter]
     public EventCallback OnCancelled { get; set; }
 
+    /// <summary>Token that cancels in-flight saves when the page is disposed.</summary>
+    [Parameter]
+    public CancellationToken CancellationToken { get; set; }
+
+    private ElementReference _nameInput;
     private Item? _loadedItem;
     private bool _isInitialized;
     private bool _isSaving;
@@ -175,6 +183,22 @@
         _saveError = null;
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _nameInput.FocusAsync();
+        }
+    }
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            await CancelAsync();
+        }
+    }
+
     private void OnNameInput(ChangeEventArgs args)
     {
         _name = args.Value?.ToString() ?? string.Empty;
@@ -183,6 +207,12 @@
             _nameInvalid = false;
             _validationError = null;
         }
+    }
+
+    private void OnClassificationChanged()
+    {
+        _classificationInvalid = false;
+        _validationError = null;
     }
 
     private ItemFields BuildFields() => new(
@@ -252,10 +282,10 @@
         try
         {
             saved = Item is { } existing
-                ? await Authoring.UpdateAsync(existing.Id, fields, CancellationToken.None)
-                : await Authoring.AddAsync(fields, CancellationToken.None);
+                ? await Authoring.UpdateAsync(existing.Id, fields, CancellationToken)
+                : await Authoring.AddAsync(fields, CancellationToken);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _saveError = Localizer["CouldNotSave", exception.Message].Value;
             return;
