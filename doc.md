@@ -482,7 +482,7 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.404, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 387 tests covering the atlas locator, JSON
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 390 tests covering the atlas locator, JSON
   parser classification, the page guard, sync upsert/deactivation/classification and source-id
   adoption, the checklist filters (including the search-triggered reveal of collected items) and
   group ordering, the hover-detail attribute splitting and wiki URL encoding, the dashboard summary
