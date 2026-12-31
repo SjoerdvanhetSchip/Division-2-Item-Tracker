@@ -17,8 +17,12 @@ public sealed class ItemAuthoringServiceTests : IDisposable
     public async Task AddAsync_ValidFields_CreatesUserOwnedItemWithLocalSourceId()
     {
         ItemAuthoringService service = CreateService();
+        Guid brandId = await SeedBrandAsync("Custom Variant");
+        Guid sourceId = await SeedSourceAsync("Hidden Cache");
 
-        Item created = await service.AddAsync(BuildFields(name: "  Custom Rifle  "), CancellationToken.None);
+        Item created = await service.AddAsync(
+            BuildFields(name: "  Custom Rifle  ", brandId: brandId, acquisitionSourceIds: [sourceId]),
+            CancellationToken.None);
 
         Assert.True(created.IsActive);
         Assert.True(created.IsUserOwned);
@@ -36,10 +40,13 @@ public sealed class ItemAuthoringServiceTests : IDisposable
         Assert.Equal(ItemCategory.Weapon, stored.Category);
         Assert.Equal(WeaponType.AssaultRifle, stored.WeaponType);
         Assert.Null(stored.GearSlot);
+        Assert.Equal(brandId, stored.Details.BrandId);
         Assert.Equal("Custom Variant", stored.BrandOrVariant);
         Assert.Equal("Custom Talent", stored.TalentName);
         Assert.Equal("Talent description.", stored.TalentDescription);
         Assert.Equal("Weapon Damage", stored.Attributes);
+        Assert.False(stored.Details.HasPerfectVariant);
+        Assert.Equal([sourceId], stored.Details.AcquisitionLinks.Select(link => link.AcquisitionSourceId));
         Assert.Equal("Hidden Cache", stored.Acquisition);
         Assert.Equal("https://prototrack.gg/exotic-gear.php#item=custom-rifle", stored.SourceUrl);
         Assert.Empty(await verify.ItemCollections.ToListAsync());
@@ -266,6 +273,8 @@ public sealed class ItemAuthoringServiceTests : IDisposable
         DateTime firstSeen = new DateTime(2026, 9, 1, 7, 0, 0, DateTimeKind.Utc);
         DateTime lastSynced = new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc);
         Guid itemId = await SeedItemAsync(firstSeen: firstSeen, lastSynced: lastSynced);
+        Guid brandId = await SeedBrandAsync("Edited Model");
+        Guid sourceId = await SeedSourceAsync("Edited acquisition");
 
         Item updated = await CreateService().UpdateAsync(
             itemId,
@@ -274,11 +283,12 @@ public sealed class ItemAuthoringServiceTests : IDisposable
                 rarity: ItemRarity.Named,
                 slot: "Marksman Rifle",
                 weaponType: WeaponType.MarksmanRifle,
-                brandOrVariant: "Edited Model",
+                brandId: brandId,
                 talentName: "Edited Talent",
                 talentDescription: "Edited description.",
                 attributes: "Edited attributes",
-                acquisition: "Edited acquisition"),
+                acquisitionSourceIds: [sourceId],
+                hasPerfectVariant: true),
             CancellationToken.None);
 
         Assert.True(updated.IsUserOwned);
@@ -289,10 +299,13 @@ public sealed class ItemAuthoringServiceTests : IDisposable
         Assert.Equal("Edited Rifle", stored.Name);
         Assert.Equal(ItemRarity.Named, stored.Rarity);
         Assert.Equal(WeaponType.MarksmanRifle, stored.WeaponType);
+        Assert.Equal(brandId, stored.Details.BrandId);
         Assert.Equal("Edited Model", stored.BrandOrVariant);
         Assert.Equal("Edited Talent", stored.TalentName);
         Assert.Equal("Edited description.", stored.TalentDescription);
         Assert.Equal("Edited attributes", stored.Attributes);
+        Assert.True(stored.Details.HasPerfectVariant);
+        Assert.Equal([sourceId], stored.Details.AcquisitionLinks.Select(link => link.AcquisitionSourceId));
         Assert.Equal("Edited acquisition", stored.Acquisition);
         Assert.Equal("https://prototrack.gg/named-weapons.php#item=edited-rifle", stored.SourceUrl);
         Assert.True(stored.IsActive);
@@ -454,9 +467,75 @@ public sealed class ItemAuthoringServiceTests : IDisposable
         Assert.Empty(await verify.PendingItemRemovals.ToListAsync());
     }
 
+    [Fact]
+    public async Task AddAsync_UnknownBrand_ThrowsAndSavesNothing()
+    {
+        ItemAuthoringService service = CreateService();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => service.AddAsync(BuildFields(brandId: Guid.CreateVersion7()), CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Empty(await verify.Items.ToListAsync());
+    }
+
+    [Fact]
+    public async Task AddAsync_UnknownAcquisitionSource_ThrowsAndSavesNothing()
+    {
+        ItemAuthoringService service = CreateService();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => service.AddAsync(BuildFields(acquisitionSourceIds: [Guid.CreateVersion7()]), CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Empty(await verify.Items.ToListAsync());
+    }
+
+    [Fact]
+    public async Task AddAcquisitionSourceAsync_NewKey_InsertsVersion7LookupRow()
+    {
+        ItemAuthoringService service = CreateService();
+
+        AcquisitionSource created = await service.AddAcquisitionSourceAsync("  New Source  ", CancellationToken.None);
+
+        Assert.Equal("New Source", created.Key);
+        Assert.Equal(7, created.Id.Version);
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Equal("New Source", (await verify.AcquisitionSources.SingleAsync()).Key);
+        Assert.Equal(created.Id, (await verify.AcquisitionSources.SingleAsync()).Id);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task AddAcquisitionSourceAsync_BlankKey_ThrowsAndSavesNothing(string key)
+    {
+        ItemAuthoringService service = CreateService();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => service.AddAcquisitionSourceAsync(key, CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Empty(await verify.AcquisitionSources.ToListAsync());
+    }
+
+    [Fact]
+    public async Task AddAcquisitionSourceAsync_DuplicateKeyIgnoringCase_ThrowsAndSavesNothing()
+    {
+        ItemAuthoringService service = CreateService();
+        await SeedSourceAsync("Exotic Caches");
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => service.AddAcquisitionSourceAsync("exotic caches", CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Equal("Exotic Caches", (await verify.AcquisitionSources.SingleAsync()).Key);
+    }
+
     private static IQueryable<Item> FullItems(ItemTrackerDbContext db) =>
         db.Items
-            .Include(item => item.Details)
+            .Include(item => item.Details).ThenInclude(detail => detail.Brand)
+            .Include(item => item.Details).ThenInclude(detail => detail.AcquisitionLinks).ThenInclude(link => link.Source)
             .Include(item => item.Classification)
             .Include(item => item.SyncState)
             .Include(item => item.Collection);
@@ -468,13 +547,29 @@ public sealed class ItemAuthoringServiceTests : IDisposable
         string slot = "Assault Rifle",
         GearSlot? gearSlot = null,
         WeaponType? weaponType = WeaponType.AssaultRifle,
-        string brandOrVariant = "Custom Variant",
+        Guid? brandId = null,
         string talentName = "Custom Talent",
         string talentDescription = "Talent description.",
         string attributes = "Weapon Damage",
-        string acquisition = "Hidden Cache") =>
-        new(name, rarity, category, slot, gearSlot, weaponType, brandOrVariant, talentName,
-            talentDescription, attributes, acquisition);
+        IReadOnlyList<Guid>? acquisitionSourceIds = null,
+        bool hasPerfectVariant = false) =>
+        new(name, rarity, category, slot, gearSlot, weaponType, brandId, talentName,
+            talentDescription, attributes, acquisitionSourceIds ?? [], hasPerfectVariant);
+
+    private async Task<Guid> SeedBrandAsync(string key)
+    {
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        ItemBrand brand = new() { Id = DeterministicLookupGuid.For("brand", key), Key = key };
+        db.ItemBrands.Add(brand);
+        await db.SaveChangesAsync();
+        return brand.Id;
+    }
+
+    private async Task<Guid> SeedSourceAsync(string key)
+    {
+        AcquisitionSource source = await CreateService().AddAcquisitionSourceAsync(key, CancellationToken.None);
+        return source.Id;
+    }
 
     private async Task<Guid> SeedItemAsync(
         DateTime? firstSeen = null,

@@ -1,11 +1,20 @@
 using Division_2_Item_Tracker.Models;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Division_2_Item_Tracker.Data;
 
-public sealed class ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> options) : DbContext(options)
+public sealed class ItemTrackerDbContext : DbContext
 {
+    public ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> options) : base(options)
+    {
+        if (Database.GetDbConnection() is SqliteConnection connection)
+        {
+            DeterministicLookupGuid.Register(connection);
+        }
+    }
+
     public DbSet<Item> Items => Set<Item>();
 
     public DbSet<ItemDetail> ItemDetails => Set<ItemDetail>();
@@ -25,6 +34,12 @@ public sealed class ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> 
     public DbSet<GearSlotLookup> GearSlots => Set<GearSlotLookup>();
 
     public DbSet<WeaponTypeLookup> WeaponTypes => Set<WeaponTypeLookup>();
+
+    public DbSet<ItemBrand> ItemBrands => Set<ItemBrand>();
+
+    public DbSet<AcquisitionSource> AcquisitionSources => Set<AcquisitionSource>();
+
+    public DbSet<ItemAcquisitionSource> ItemAcquisitionSources => Set<ItemAcquisitionSource>();
 
     public DbSet<CatalogSyncState> SyncStates => Set<CatalogSyncState>();
 
@@ -82,6 +97,18 @@ public sealed class ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> 
             SortOrder = entry.SortOrder
         }));
 
+        EntityTypeBuilder<ItemBrand> brand = modelBuilder.Entity<ItemBrand>();
+        brand.ToTable("ItemBrands");
+        brand.Property(lookup => lookup.Id).HasConversion<string>().HasColumnType("TEXT").ValueGeneratedNever();
+        brand.Property(lookup => lookup.Key).HasMaxLength(200).IsRequired();
+        brand.HasIndex(lookup => lookup.Key).IsUnique();
+
+        EntityTypeBuilder<AcquisitionSource> acquisitionSource = modelBuilder.Entity<AcquisitionSource>();
+        acquisitionSource.ToTable("AcquisitionSources");
+        acquisitionSource.Property(lookup => lookup.Id).HasConversion<string>().HasColumnType("TEXT").ValueGeneratedNever();
+        acquisitionSource.Property(lookup => lookup.Key).HasMaxLength(200).IsRequired();
+        acquisitionSource.HasIndex(lookup => lookup.Key).IsUnique();
+
         EntityTypeBuilder<Item> item = modelBuilder.Entity<Item>();
         item.ToTable("Items");
         item.Property(storedItem => storedItem.Id).HasConversion<string>().HasColumnType("TEXT").ValueGeneratedNever();
@@ -94,9 +121,27 @@ public sealed class ItemTrackerDbContext(DbContextOptions<ItemTrackerDbContext> 
         details.ToTable("ItemDetails");
         details.HasKey(detail => detail.ItemId);
         details.Property(detail => detail.ItemId).HasConversion<string>().HasColumnType("TEXT");
-        details.Property(detail => detail.BrandOrVariant).HasMaxLength(200);
+        details.Property(detail => detail.BrandId).HasConversion<string>().HasColumnType("TEXT");
         details.Property(detail => detail.TalentName).HasMaxLength(200);
         details.Property(detail => detail.SourceUrl).HasMaxLength(400);
+        details.HasOne(detail => detail.Brand)
+            .WithMany()
+            .HasForeignKey(detail => detail.BrandId);
+
+        EntityTypeBuilder<ItemAcquisitionSource> acquisitionLink = modelBuilder.Entity<ItemAcquisitionSource>();
+        acquisitionLink.ToTable("ItemAcquisitionSources");
+        acquisitionLink.Property(link => link.Id).HasConversion<string>().HasColumnType("TEXT").ValueGeneratedNever();
+        acquisitionLink.Property(link => link.ItemId).HasConversion<string>().HasColumnType("TEXT");
+        acquisitionLink.Property(link => link.AcquisitionSourceId).HasConversion<string>().HasColumnType("TEXT");
+        acquisitionLink.HasIndex(link => new { link.ItemId, link.AcquisitionSourceId }).IsUnique();
+        acquisitionLink.HasOne(link => link.Source)
+            .WithMany()
+            .HasForeignKey(link => link.AcquisitionSourceId)
+            .OnDelete(DeleteBehavior.Cascade);
+        acquisitionLink.HasOne<ItemDetail>()
+            .WithMany(detail => detail.AcquisitionLinks)
+            .HasForeignKey(link => link.ItemId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         EntityTypeBuilder<ItemClassification> classification = modelBuilder.Entity<ItemClassification>();
         classification.ToTable("ItemClassifications");

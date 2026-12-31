@@ -17,6 +17,7 @@ public sealed class ItemAuthoringService(IDbContextFactory<ItemTrackerDbContext>
         Validate(fields);
 
         await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await ValidateLookupsAsync(db, fields, cancellationToken);
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         Item item = new()
         {
@@ -39,6 +40,7 @@ public sealed class ItemAuthoringService(IDbContextFactory<ItemTrackerDbContext>
         Validate(fields);
 
         await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await ValidateLookupsAsync(db, fields, cancellationToken);
         Item item = await FullItems(db).SingleOrDefaultAsync(stored => stored.Id == itemId, cancellationToken)
                     ?? throw new InvalidOperationException($"Item {itemId} is not in the catalog.");
 
@@ -48,6 +50,31 @@ public sealed class ItemAuthoringService(IDbContextFactory<ItemTrackerDbContext>
 
         await db.SaveChangesAsync(cancellationToken);
         return item;
+    }
+
+    /// <summary>Inserts a new acquisition source lookup row for the editor's new-source action.</summary>
+    public async Task<AcquisitionSource> AddAcquisitionSourceAsync(string key, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            throw new ArgumentException("Acquisition source cannot be blank.", nameof(key));
+        }
+
+        string trimmed = key.Trim();
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        List<string> existing = await db.AcquisitionSources
+            .AsNoTracking()
+            .Select(source => source.Key)
+            .ToListAsync(cancellationToken);
+        if (existing.Contains(trimmed, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException($"Acquisition source '{trimmed}' already exists.", nameof(key));
+        }
+
+        AcquisitionSource source = new() { Id = Guid.CreateVersion7(), Key = trimmed };
+        db.AcquisitionSources.Add(source);
+        await db.SaveChangesAsync(cancellationToken);
+        return source;
     }
 
     /// <summary>Confirms a pending removal by deactivating the item and clearing the pending record.</summary>
@@ -86,7 +113,8 @@ public sealed class ItemAuthoringService(IDbContextFactory<ItemTrackerDbContext>
 
     private static IQueryable<Item> FullItems(ItemTrackerDbContext db) =>
         db.Items
-            .Include(item => item.Details)
+            .Include(item => item.Details).ThenInclude(detail => detail.Brand)
+            .Include(item => item.Details).ThenInclude(detail => detail.AcquisitionLinks)
             .Include(item => item.Classification)
             .Include(item => item.SyncState)
             .Include(item => item.Collection);
@@ -119,12 +147,45 @@ public sealed class ItemAuthoringService(IDbContextFactory<ItemTrackerDbContext>
             : fields.Slot ?? string.Empty;
         item.Classification.GearSlotId = fields.GearSlot is { } gearSlot ? CatalogLookup.GearSlotId(gearSlot) : null;
         item.Classification.WeaponTypeId = fields.WeaponType is { } weaponType ? CatalogLookup.WeaponTypeId(weaponType) : null;
-        item.Details.BrandOrVariant = fields.BrandOrVariant ?? string.Empty;
+        item.Details.BrandId = fields.BrandId;
         item.Details.TalentName = fields.TalentName ?? string.Empty;
         item.Details.TalentDescription = fields.TalentDescription ?? string.Empty;
         item.Details.Attributes = fields.Attributes ?? string.Empty;
-        item.Details.Acquisition = fields.Acquisition ?? string.Empty;
+        item.Details.HasPerfectVariant = fields.HasPerfectVariant;
         item.Details.SourceUrl = ItemUrlBuilder.Build(fields.Rarity, fields.Category, item.Name);
+
+        item.Details.AcquisitionLinks.Clear();
+        foreach (Guid sourceId in fields.AcquisitionSourceIds.Distinct())
+        {
+            item.Details.AcquisitionLinks.Add(new ItemAcquisitionSource
+            {
+                ItemId = item.Id,
+                AcquisitionSourceId = sourceId
+            });
+        }
+    }
+
+    private static async Task ValidateLookupsAsync(
+        ItemTrackerDbContext db,
+        ItemFields fields,
+        CancellationToken cancellationToken)
+    {
+        if (fields.BrandId is { } brandId
+            && !await db.ItemBrands.AnyAsync(brand => brand.Id == brandId, cancellationToken))
+        {
+            throw new ArgumentException($"Brand '{brandId}' is not in the lookup table.", nameof(fields));
+        }
+
+        List<Guid> sourceIds = fields.AcquisitionSourceIds.Distinct().ToList();
+        if (sourceIds.Count > 0)
+        {
+            int found = await db.AcquisitionSources
+                .CountAsync(source => sourceIds.Contains(source.Id), cancellationToken);
+            if (found != sourceIds.Count)
+            {
+                throw new ArgumentException("One or more acquisition sources are not in the lookup table.", nameof(fields));
+            }
+        }
     }
 
     private static void Validate(ItemFields fields)
