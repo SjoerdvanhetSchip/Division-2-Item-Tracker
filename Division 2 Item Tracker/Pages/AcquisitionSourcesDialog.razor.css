@@ -1,0 +1,49 @@
+.modal.show.d-block {
+    overflow-y: auto;
+}
+
+.modal-content {
+    border-color: var(--app-border-strong);
+}
+
+.sources-lists {
+    align-items: stretch;
+    display: flex;
+    gap: 0.75rem;
+}
+
+.sources-column {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.sources-label {
+    color: var(--app-text-muted);
+    font-weight: 600;
+}
+
+.sources-list {
+    margin: 0;
+    min-height: 12rem;
+}
+
+.sources-actions {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 0.5rem;
+    justify-content: center;
+}
+
+@media (max-width: 700px) {
+    .sources-lists {
+        flex-direction: column;
+    }
+
+    .sources-actions {
+        flex-direction: row;
+    }
+}
