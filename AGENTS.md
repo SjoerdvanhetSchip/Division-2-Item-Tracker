@@ -135,7 +135,9 @@ entry point, so keep it consistent with [`doc.md`](doc.md).
   yielding items, the refresh fails loudly with the page URL rather than storing an empty catalog.
   Update the locator, parser, and fixtures together.
 - **Refreshes must not touch collection state.** `CatalogSyncService` overwrites catalog columns only
-  for untouched ProtoTrack rows; `CollectedUtc` and `FirstSeenUtc` are preserved. A new atlas id
+  for untouched ProtoTrack rows; `CollectedUtc` and `FirstSeenUtc` are preserved. Brand and
+  acquisition values are GUID-keyed lookup tables linked to items; `HasPerfectVariant` is initialized
+  from the talent name on insert and then left to the user. A new atlas id
   adopts a single stored non-user-owned row with the same normalized name, category, and rarity, so a
   source rename does not orphan a checkmark. Rows added, edited, or kept by the user are
   `IsUserOwned` and skipped by a refresh. Items that disappear from the source are recorded in
