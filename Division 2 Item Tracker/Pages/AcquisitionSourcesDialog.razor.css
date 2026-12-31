@@ -10,14 +10,16 @@
     align-items: stretch;
     display: flex;
     gap: 0.75rem;
+    max-width: 100%;
+    overflow-x: auto;
 }
 
 .sources-column {
     display: flex;
-    flex: 1 1 0;
+    flex: 1 0 16rem;
     flex-direction: column;
     gap: 0.5rem;
-    min-width: 0;
+    min-width: 16rem;
 }
 
 .sources-label {
@@ -25,9 +27,19 @@
     font-weight: 600;
 }
 
+/* Wide listboxes scroll long source titles horizontally; option tooltips carry the full text. */
 .sources-list {
+    background-color: var(--app-surface-raised);
+    border-color: var(--app-border-strong);
     margin: 0;
     min-height: 12rem;
+    min-width: 16rem;
+    overflow-x: auto;
+    width: 100%;
+}
+
+.sources-list option {
+    white-space: nowrap;
 }
 
 .sources-actions {
@@ -43,7 +55,17 @@
         flex-direction: column;
     }
 
+    .sources-column {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .sources-list {
+        min-width: 0;
+    }
+
     .sources-actions {
         flex-direction: row;
+        flex-wrap: wrap;
     }
 }
