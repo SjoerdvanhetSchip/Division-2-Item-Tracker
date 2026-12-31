@@ -3,10 +3,6 @@ using Division_2_Item_Tracker.Services;
 
 namespace Division_2_Item_Tracker.Tests;
 
-[CollectionDefinition("Crash reporting", DisableParallelization = true)]
-public sealed class CrashReportingCollection;
-
-[Collection("Crash reporting")]
 public sealed class CrashReporterTests : IDisposable
 {
     private const string Repository = "SjoerdvanhetSchip/Division-2-Item-Tracker";
@@ -103,6 +99,23 @@ public sealed class CrashReporterTests : IDisposable
         Assert.True(File.Exists(path));
     }
 
+    [Fact]
+    public void Capture_UnwritableFolder_UsesTheInjectedTemporaryDirectory()
+    {
+        string blocker = CreateBlocker();
+        string injected = Path.Combine(_root, "temp");
+
+        CrashReport report = CrashReporter.Capture(
+            new InvalidOperationException("boom"), "Unhandled", blocker, Repository,
+            tempDirectory: injected);
+        Assert.NotNull(report.FilePath);
+        string path = report.FilePath;
+        _written.Add(path);
+
+        Assert.Equal(Path.GetFullPath(injected), Path.GetDirectoryName(path));
+        Assert.Equal(report.Text, File.ReadAllText(path));
+    }
+
     [Theory]
     [InlineData(" ")]
     [InlineData("owner/name\ninjected")]
@@ -126,27 +139,18 @@ public sealed class CrashReporterTests : IDisposable
     public void Capture_BothWriteLocationsFail_ReturnsNoFileAndStillLinksTheIssue()
     {
         string blocker = CreateBlocker();
-        string? originalTmp = Environment.GetEnvironmentVariable("TMP");
-        string? originalTemp = Environment.GetEnvironmentVariable("TEMP");
-        Environment.SetEnvironmentVariable("TMP", blocker);
-        Environment.SetEnvironmentVariable("TEMP", blocker);
 
-        try
-        {
-            CrashReport report = CrashReporter.Capture(
-                new InvalidOperationException("boom"), "Unhandled", blocker, " ");
+        CrashReport report = CrashReporter.Capture(
+            new InvalidOperationException("boom"), "Unhandled", blocker, " ",
+            tempDirectory: blocker);
 
-            Assert.Null(report.FilePath);
-            Assert.Contains("System.InvalidOperationException: boom", report.Text);
-            Assert.StartsWith(
-                $"https://github.com/{new UpdateOptions().Repository}/issues/new?",
-                report.IssueUrl.AbsoluteUri);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("TMP", originalTmp);
-            Environment.SetEnvironmentVariable("TEMP", originalTemp);
-        }
+        Assert.Null(report.FilePath);
+        Assert.Contains($"Version: {ApplicationVersion.Display}", report.Text);
+        Assert.Contains($"OS: {RuntimeInformation.OSDescription}", report.Text);
+        Assert.Contains("System.InvalidOperationException: boom", report.Text);
+        Assert.StartsWith(
+            $"https://github.com/{new UpdateOptions().Repository}/issues/new?",
+            report.IssueUrl.AbsoluteUri);
     }
 
     private string CreateBlocker()
