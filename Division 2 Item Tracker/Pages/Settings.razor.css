@@ -66,51 +66,7 @@
     padding: 1rem;
 }
 
-.hidden-sources-lists {
-    align-items: center;
-    display: flex;
-    gap: 1rem;
-    margin-top: 0.75rem;
-}
-
-.hidden-sources-column {
-    display: flex;
-    flex: 1 1 14rem;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-width: 0;
-}
-
-.hidden-sources-column .settings-label {
-    flex: none;
-}
-
-.hidden-sources-list {
-    margin: 0;
-    max-height: 16rem;
-    min-height: 10rem;
-}
-
-.hidden-sources-actions {
-    display: flex;
-    flex: 0 0 auto;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
 @media (max-width: 600px) {
-    .hidden-sources-lists {
-        flex-direction: column;
-    }
-
-    .hidden-sources-column {
-        width: 100%;
-    }
-
-    .hidden-sources-actions {
-        flex-direction: row;
-    }
-
     .settings-row {
         flex-direction: column;
         gap: 0.25rem;

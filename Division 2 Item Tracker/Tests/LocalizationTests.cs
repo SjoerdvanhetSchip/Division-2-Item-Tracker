@@ -32,16 +32,30 @@ public sealed class LocalizationTests
         IStringLocalizer<Settings> localizer = provider.GetRequiredService<IStringLocalizer<Settings>>();
 
         Assert.Equal("Hidden acquisition sources", localizer["HiddenAcquisitionSources"].Value);
-        Assert.Equal("All sources", localizer["AllSources"].Value);
-        Assert.Equal("Hidden sources", localizer["HiddenSources"].Value);
-        Assert.Equal("Hide selected", localizer["HideSelected"].Value);
-        Assert.Equal("Show selected", localizer["ShowSelected"].Value);
-        Assert.Equal(
-            "Hide selected: move selected sources to the hidden sources list",
-            localizer["HideSelectedLabel"].Value);
-        Assert.Equal(
-            "Show selected: move selected sources to the all sources list",
-            localizer["ShowSelectedLabel"].Value);
+        Assert.StartsWith("An item is hidden when every one of its acquisition sources",
+            localizer["HiddenSourcesHint"].Value);
+        Assert.Equal("Manage acquisition sources", localizer["ManageAcquisitionSources"].Value);
+    }
+
+    [Fact]
+    public void AcquisitionSourcesDialogLocalizer_ResolvesTheDialogTexts()
+    {
+        using ServiceProvider provider = new ServiceCollection()
+            .AddLogging()
+            .AddLocalization(options => options.ResourcesPath = "Resources")
+            .BuildServiceProvider();
+
+        IStringLocalizer<AcquisitionSourcesDialog> localizer =
+            provider.GetRequiredService<IStringLocalizer<AcquisitionSourcesDialog>>();
+
+        Assert.Equal("Manage acquisition sources", localizer["Title"].Value);
+        Assert.Equal("Always available", localizer["AlwaysAvailable"].Value);
+        Assert.Equal("Possible hidden", localizer["PossibleHidden"].Value);
+        Assert.Equal("Hidden", localizer["Hidden"].Value);
+        Assert.StartsWith(localizer["ToAlwaysAvailable"].Value, localizer["ToAlwaysAvailableLabel"].Value);
+        Assert.StartsWith(localizer["ToPossibleHidden"].Value, localizer["ToPossibleFromAvailableLabel"].Value);
+        Assert.StartsWith(localizer["ToHidden"].Value, localizer["ToHiddenLabel"].Value);
+        Assert.StartsWith(localizer["ToPossibleHidden"].Value, localizer["ToPossibleFromHiddenLabel"].Value);
     }
 
     [Fact]

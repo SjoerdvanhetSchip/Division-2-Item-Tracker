@@ -23,9 +23,9 @@ public static class HiddenAcquisitionSources
     public static string Format(IEnumerable<string> sources) =>
         ViewPreferences.FormatKeys(sources.Select(Escape));
 
-    private static string Escape(string source) => source.Replace("~", "~~").Replace(",", "~C");
+    internal static string Escape(string source) => source.Replace("~", "~~").Replace(",", "~C");
 
-    private static string Unescape(string token)
+    internal static string Unescape(string token)
     {
         System.Text.StringBuilder builder = new(token.Length);
         for (int index = 0; index < token.Length; index++)
