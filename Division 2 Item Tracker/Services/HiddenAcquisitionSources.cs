@@ -23,9 +23,9 @@ public static class HiddenAcquisitionSources
     public static string Format(IEnumerable<string> sources) =>
         ViewPreferences.FormatKeys(sources.Select(Escape));
 
-    private static string Escape(string source) => source.Replace("~", "~~").Replace(",", "~C");
+    internal static string Escape(string source) => source.Replace("~", "~~").Replace(",", "~C");
 
-    private static string Unescape(string token)
+    internal static string Unescape(string token)
     {
         System.Text.StringBuilder builder = new(token.Length);
         for (int index = 0; index < token.Length; index++)
@@ -54,28 +54,4 @@ public static class HiddenAcquisitionSources
 
     public static Task SetHiddenAsync(Preferences preferences, IEnumerable<string> sources) =>
         preferences.SetAsync(CookieName, Format(sources));
-
-    /// <summary>Adds titles to the hidden set, keeping obsolete titles so returning sources stay hidden.</summary>
-    public static IReadOnlyList<string> WithHidden(IEnumerable<string> hidden, IEnumerable<string> added)
-    {
-        HashSet<string> updated = new(hidden, StringComparer.OrdinalIgnoreCase);
-        foreach (string source in added)
-        {
-            updated.Add(source);
-        }
-
-        return updated.OrderBy(source => source, StringComparer.OrdinalIgnoreCase).ToList();
-    }
-
-    /// <summary>Removes titles from the hidden set, keeping obsolete titles untouched.</summary>
-    public static IReadOnlyList<string> WithoutHidden(IEnumerable<string> hidden, IEnumerable<string> removed)
-    {
-        HashSet<string> updated = new(hidden, StringComparer.OrdinalIgnoreCase);
-        foreach (string source in removed)
-        {
-            updated.Remove(source);
-        }
-
-        return updated.OrderBy(source => source, StringComparer.OrdinalIgnoreCase).ToList();
-    }
 }

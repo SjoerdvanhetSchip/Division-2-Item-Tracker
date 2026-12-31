@@ -24,13 +24,13 @@ The catalog refreshes automatically when it is older than 24 hours, and on deman
 pending removals with **Deactivate** and **Keep** buttons (keeping one marks it user-owned so a later
 refresh leaves it alone). **Add item** next to **Refresh catalog**, and the edit button beside a
 row's external link, open a modal for changing every item field; saved items are user-owned and
-survive refreshes. In **Settings**, the hidden acquisition sources listboxes let you hide items by
-how they are acquired, per browser. The 17 gear mods are fixed in code and need no refresh;
-open **Mods** to set a wanted count and add copies. **Settings** shows the app version, the catalog
-state, the source address, and the per-browser preferences, including the **Light**, **Dark**, and
-**Follow system** theme choice and the language selector (English today). The interface text comes
-from English resource files, so another language is a translation file plus one supported-culture
-entry.
+survive refreshes. In **Settings**, **Manage acquisition sources** opens a popup with three lists
+(always available, possible hidden, hidden) to hide items by how they are acquired, per browser.
+The 17 gear mods are fixed in code and need no refresh; open **Mods** to set a wanted count and add
+copies. **Settings** shows the app version, the catalog state, the source address, and the
+per-browser preferences, including the **Light**, **Dark**, and **Follow system** theme choice and
+the language selector (English today). The interface text comes from English resource files, so
+another language is a translation file plus one supported-culture entry.
 
 ## Build and test
 

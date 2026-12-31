@@ -8,6 +8,7 @@
 @inject ThemeApplier Theme
 @inject IStringLocalizer<Settings> Localizer
 @inject NavigationManager Navigation
+@implements IDisposable
 
 <PageTitle>@Localizer["Title"]</PageTitle>
 
@@ -85,53 +86,25 @@
     <h2 id="hidden-sources-heading" class="settings-heading">@Localizer["HiddenAcquisitionSources"]</h2>
     <div class="settings-card hidden-sources-card">
         <p class="form-text settings-hint">@Localizer["HiddenSourcesHint"]</p>
-        <div class="hidden-sources-lists">
-            <div class="hidden-sources-column">
-                <label class="settings-label" for="all-sources-list">@Localizer["AllSources"]</label>
-                <select id="all-sources-list" class="form-select hidden-sources-list" multiple size="@ListSize"
-                        @bind="_selectedAvailable">
-                    @foreach (string source in _allSources)
-                    {
-                        <option value="@source" @key="source">@source</option>
-                    }
-                </select>
-            </div>
-            <div class="hidden-sources-actions">
-                <button type="button" class="btn btn-outline-secondary btn-sm"
-                        aria-controls="hidden-sources-list" aria-label="@Localizer["HideSelectedLabel"]"
-                        disabled="@(_selectedAvailable is null or { Length: 0 })"
-                        @onclick="HideSelectedAsync">@Localizer["HideSelected"]</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm"
-                        aria-controls="all-sources-list" aria-label="@Localizer["ShowSelectedLabel"]"
-                        disabled="@(_selectedHidden is null or { Length: 0 })"
-                        @onclick="ShowSelectedAsync">@Localizer["ShowSelected"]</button>
-            </div>
-            <div class="hidden-sources-column">
-                <label class="settings-label" for="hidden-sources-list">@Localizer["HiddenSources"]</label>
-                <select id="hidden-sources-list" class="form-select hidden-sources-list" multiple size="@ListSize"
-                        @bind="_selectedHidden">
-                    @foreach (string source in _hiddenSources)
-                    {
-                        <option value="@source" @key="source">@source</option>
-                    }
-                </select>
-            </div>
-        </div>
+        <button type="button" class="btn btn-outline-secondary"
+                @onclick="OpenSourcesDialog">@Localizer["ManageAcquisitionSources"]</button>
     </div>
 </section>
 
-@code {
-    private const int ListSize = 10;
+@if (_isSourcesDialogOpen)
+{
+    <AcquisitionSourcesDialog CancellationToken="_sourcesCancellation.Token"
+                              OnSaved="CloseSourcesDialog" OnCancelled="CloseSourcesDialog" />
+}
 
+@code {
+    private readonly CancellationTokenSource _sourcesCancellation = new();
     private CatalogSyncState _syncState = new();
     private string _theme = ThemePreference.System;
     private string _culture = SupportedCulture.Default.Name;
     private UpdateStatus _updateStatus = UpdateStatus.Unknown;
     private Task<UpdateStatus>? _updateStatusTask;
-    private IReadOnlyList<string> _allSources = [];
-    private IReadOnlyList<string> _hiddenSources = [];
-    private string[] _selectedAvailable = [];
-    private string[] _selectedHidden = [];
+    private bool _isSourcesDialogOpen;
 
     private string AppVersion => ApplicationVersion.Display;
 
@@ -146,8 +119,6 @@
         // Start the update check without awaiting it, so a slow GitHub never delays the page.
         _updateStatusTask = UpdateCheck.GetStatusAsync(CancellationToken.None);
         _syncState = await Catalog.GetSyncStateAsync(CancellationToken.None);
-        _allSources = await Catalog.GetAcquisitionSourcesAsync(CancellationToken.None);
-        RefreshSourceLists();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -183,41 +154,13 @@
         Navigation.Refresh(forceReload: true);
     }
 
-    // The right listbox shows only hidden titles that still exist in the catalog; the cookie keeps
-    // obsolete titles so a source returning to a later catalog stays hidden.
-    private void RefreshSourceLists()
+    private void OpenSourcesDialog() => _isSourcesDialogOpen = true;
+
+    private void CloseSourcesDialog() => _isSourcesDialogOpen = false;
+
+    public void Dispose()
     {
-        HashSet<string> hidden = new(HiddenAcquisitionSources.GetHidden(PreferenceStore), StringComparer.OrdinalIgnoreCase);
-        _hiddenSources = _allSources.Where(source => hidden.Contains(source)).ToList();
-        _selectedAvailable = [];
-        _selectedHidden = [];
-    }
-
-    private async Task HideSelectedAsync()
-    {
-        string[] selected = _selectedAvailable ?? [];
-        if (selected.Length == 0)
-        {
-            return;
-        }
-
-        IReadOnlyList<string> updated = HiddenAcquisitionSources.WithHidden(
-            HiddenAcquisitionSources.GetHidden(PreferenceStore), selected);
-        await HiddenAcquisitionSources.SetHiddenAsync(PreferenceStore, updated);
-        RefreshSourceLists();
-    }
-
-    private async Task ShowSelectedAsync()
-    {
-        string[] selected = _selectedHidden ?? [];
-        if (selected.Length == 0)
-        {
-            return;
-        }
-
-        IReadOnlyList<string> updated = HiddenAcquisitionSources.WithoutHidden(
-            HiddenAcquisitionSources.GetHidden(PreferenceStore), selected);
-        await HiddenAcquisitionSources.SetHiddenAsync(PreferenceStore, updated);
-        RefreshSourceLists();
+        _sourcesCancellation.Cancel();
+        _sourcesCancellation.Dispose();
     }
 }
