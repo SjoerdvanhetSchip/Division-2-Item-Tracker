@@ -45,7 +45,7 @@
   <data name="None" xml:space="preserve">
     <value>None</value>
   </data>
-  <data name="BrandVariant" xml:space="preserve">
+  <data name="Brand" xml:space="preserve">
     <value>Brand / variant</value>
   </data>
   <data name="TalentName" xml:space="preserve">
@@ -54,14 +54,26 @@
   <data name="TalentDescription" xml:space="preserve">
     <value>Talent description</value>
   </data>
+  <data name="HasPerfectVariant" xml:space="preserve">
+    <value>Has perfect variant</value>
+  </data>
   <data name="Attributes" xml:space="preserve">
     <value>Attributes</value>
   </data>
   <data name="Acquisition" xml:space="preserve">
     <value>Acquisition</value>
   </data>
-  <data name="AcquisitionHint" xml:space="preserve">
-    <value>Separate multiple source titles with “ · ”.</value>
+  <data name="AcquisitionMultiSelectHint" xml:space="preserve">
+    <value>Select multiple sources with Ctrl (Cmd on Mac).</value>
+  </data>
+  <data name="NewSourceName" xml:space="preserve">
+    <value>New source name</value>
+  </data>
+  <data name="NewSourcePlaceholder" xml:space="preserve">
+    <value>Source title</value>
+  </data>
+  <data name="NewSource" xml:space="preserve">
+    <value>New source</value>
   </data>
   <data name="Save" xml:space="preserve">
     <value>Save</value>
@@ -92,5 +104,17 @@
   </data>
   <data name="CouldNotSave" xml:space="preserve">
     <value>Could not save the item: {0}</value>
+  </data>
+  <data name="NewSourceRequired" xml:space="preserve">
+    <value>Enter a source name.</value>
+  </data>
+  <data name="DuplicateSource" xml:space="preserve">
+    <value>Acquisition source '{0}' already exists.</value>
+  </data>
+  <data name="CouldNotAddSource" xml:space="preserve">
+    <value>Could not add the acquisition source: {0}</value>
+  </data>
+  <data name="CouldNotLoadLookups" xml:space="preserve">
+    <value>Could not load catalog selections: {0}</value>
   </data>
 </root>

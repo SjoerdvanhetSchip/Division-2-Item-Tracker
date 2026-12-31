@@ -116,6 +116,31 @@ public sealed class ItemCatalogServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetBrandLookupsAsync_StoredBrands_ReturnsSortedIdsAndKeys()
+    {
+        Guid raidersId = await SeedBrandAsync("Raiders");
+        Guid badgerId = await SeedBrandAsync("Badger Tuff");
+
+        IReadOnlyList<ItemBrand> brands = await CreateService().GetBrandLookupsAsync(CancellationToken.None);
+
+        Assert.Equal([(badgerId, "Badger Tuff"), (raidersId, "Raiders")],
+            brands.Select(brand => (brand.Id, brand.Key)));
+    }
+
+    [Fact]
+    public async Task GetAcquisitionSourceLookupsAsync_LookupRows_ReturnsSortedIdsAndTitles()
+    {
+        Guid raidId = await SeedSourceAsync("Raid");
+        Guid cachesId = await SeedSourceAsync("Exotic Caches");
+
+        IReadOnlyList<AcquisitionSource> sources =
+            await CreateService().GetAcquisitionSourceLookupsAsync(CancellationToken.None);
+
+        Assert.Equal([(cachesId, "Exotic Caches"), (raidId, "Raid")],
+            sources.Select(source => (source.Id, source.Key)));
+    }
+
+    [Fact]
     public async Task GetPendingRemovalItemsAsync_PendingActiveItems_ReturnsThemInDetectionOrder()
     {
         Guid firstId = await AddItemAsync("exotic-weapon-a", isActive: true, name: "First");
