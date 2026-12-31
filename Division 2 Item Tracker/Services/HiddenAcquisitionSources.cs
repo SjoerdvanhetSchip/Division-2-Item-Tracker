@@ -4,7 +4,8 @@ namespace Division_2_Item_Tracker.Services;
 
 /// <summary>
 /// The per-browser preference holding acquisition source titles the user wants hidden. Values are a
-/// comma-separated key set in a <c>d2it.</c> cookie, using the same snapshot as the other preferences.
+/// comma-separated set in a <c>d2it.</c> cookie, with commas and tildes escaped so a source title
+/// containing a comma still round-trips.
 /// </summary>
 public static class HiddenAcquisitionSources
 {
@@ -13,16 +14,42 @@ public static class HiddenAcquisitionSources
     public static IReadOnlyList<string> Parse(string? stored)
     {
         HashSet<string> unique = new(StringComparer.OrdinalIgnoreCase);
-        foreach (string source in ViewPreferences.ParseKeys(stored))
+        foreach (string token in ViewPreferences.ParseKeys(stored))
         {
-            unique.Add(source);
+            unique.Add(Unescape(token));
         }
 
         return unique.OrderBy(source => source, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     public static string Format(IEnumerable<string> sources) =>
-        ViewPreferences.FormatKeys(sources);
+        ViewPreferences.FormatKeys(sources.Select(Escape));
+
+    private static string Escape(string source) => source.Replace("~", "~~").Replace(",", "~C");
+
+    private static string Unescape(string token)
+    {
+        System.Text.StringBuilder builder = new(token.Length);
+        for (int index = 0; index < token.Length; index++)
+        {
+            if (token[index] == '~' && index + 1 < token.Length && token[index + 1] == '~')
+            {
+                builder.Append('~');
+                index++;
+            }
+            else if (token[index] == '~' && index + 1 < token.Length && token[index + 1] == 'C')
+            {
+                builder.Append(',');
+                index++;
+            }
+            else
+            {
+                builder.Append(token[index]);
+            }
+        }
+
+        return builder.ToString();
+    }
 
     public static IReadOnlyList<string> GetHidden(Preferences preferences) =>
         Parse(preferences.Get(CookieName, string.Empty));

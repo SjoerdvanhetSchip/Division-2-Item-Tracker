@@ -1,4 +1,6 @@
+using System.Collections;
 using Division_2_Item_Tracker.Services;
+using Microsoft.AspNetCore.Http;
 
 namespace Division_2_Item_Tracker.Tests;
 
@@ -29,7 +31,7 @@ public sealed class HiddenAcquisitionSourcesTests
     [Fact]
     public void Parse_FormattedTitles_RoundTrips()
     {
-        string[] original = ["Exotic Caches", "Raid · Dark", "Legacy"];
+        string[] original = ["Exotic Caches", "Raid · Dark", "Legacy", "Policy, Beta ~1"];
 
         Assert.Equal(original.OrderBy(s => s, StringComparer.OrdinalIgnoreCase),
             HiddenAcquisitionSources.Parse(HiddenAcquisitionSources.Format(original)));
@@ -38,11 +40,14 @@ public sealed class HiddenAcquisitionSourcesTests
     [Fact]
     public void GetHidden_MissingOrUnreadablePreference_ReturnsEmpty()
     {
-        FakeCookieStore cookies = new();
-        cookies.Values[HiddenAcquisitionSources.CookieName] = "   ";
-        Preferences preferences = new(cookies, new FakeSnapshot());
+        foreach (string raw in new[] { "   ", "%ZZ" })
+        {
+            FakeCookieStore cookies = new();
+            cookies.Values[HiddenAcquisitionSources.CookieName] = raw;
+            Preferences preferences = new(cookies, new FakeSnapshot());
 
-        Assert.Empty(HiddenAcquisitionSources.GetHidden(preferences));
+            Assert.Empty(HiddenAcquisitionSources.GetHidden(preferences));
+        }
     }
 
     [Fact]
@@ -84,7 +89,7 @@ public sealed class HiddenAcquisitionSourcesTests
     {
         public Dictionary<string, string> Values { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-        public IReadOnlyDictionary<string, string> ReadAll() => Values;
+        public IReadOnlyDictionary<string, string> ReadAll() => PreferenceCookies.ReadAll(new FakeCookies(Values));
 
         public Task WriteAsync(string name, string value, CancellationToken cancellationToken)
         {
@@ -104,5 +109,34 @@ public sealed class HiddenAcquisitionSourcesTests
         public void Persist(IReadOnlyDictionary<string, string> values)
         {
         }
+    }
+
+    private sealed class FakeCookies(string raw) : IRequestCookieCollection
+    {
+        public string? this[string key] =>
+            key == HiddenAcquisitionSources.CookieName ? raw : null;
+
+        public ICollection<string> Keys => [HiddenAcquisitionSources.CookieName];
+
+        public int Count => 1;
+
+        public bool ContainsKey(string key) => key == HiddenAcquisitionSources.CookieName;
+
+        public bool TryGetValue(string key, out string value)
+        {
+            if (key == HiddenAcquisitionSources.CookieName)
+            {
+                value = raw;
+                return true;
+            }
+
+            value = string.Empty;
+            return false;
+        }
+
+        public IEnumerator<KeyValuePair<string, string>> GetEnumerator() =>
+            new[] { new KeyValuePair<string, string>(HiddenAcquisitionSources.CookieName, raw) }.GetEnumerator();
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

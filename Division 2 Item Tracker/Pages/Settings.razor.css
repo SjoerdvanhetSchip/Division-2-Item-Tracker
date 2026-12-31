@@ -86,8 +86,6 @@
 }
 
 .hidden-sources-list {
-    background-color: var(--bs-body-bg);
-    color: var(--bs-body-color);
     margin: 0;
     max-height: 16rem;
     min-height: 10rem;

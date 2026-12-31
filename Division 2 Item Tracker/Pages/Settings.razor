@@ -98,9 +98,11 @@
             </div>
             <div class="hidden-sources-actions">
                 <button type="button" class="btn btn-outline-secondary btn-sm"
+                        aria-controls="hidden-sources-list" aria-label="@Localizer["HideSelectedLabel"]"
                         disabled="@(_selectedAvailable is null or { Length: 0 })"
                         @onclick="HideSelectedAsync">@Localizer["HideSelected"]</button>
                 <button type="button" class="btn btn-outline-secondary btn-sm"
+                        aria-controls="all-sources-list" aria-label="@Localizer["ShowSelectedLabel"]"
                         disabled="@(_selectedHidden is null or { Length: 0 })"
                         @onclick="ShowSelectedAsync">@Localizer["ShowSelected"]</button>
             </div>

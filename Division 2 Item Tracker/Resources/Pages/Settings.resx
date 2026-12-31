@@ -73,7 +73,7 @@
     <value>Hidden acquisition sources</value>
   </data>
   <data name="HiddenSourcesHint" xml:space="preserve">
-    <value>An item is hidden when every one of its acquisition sources is in the hidden list. Items without acquisition text stay visible.</value>
+    <value>An item is hidden when every one of its acquisition sources is in the hidden list. Items without acquisition text stay visible. Select multiple sources with Ctrl (Cmd on Mac).</value>
   </data>
   <data name="AllSources" xml:space="preserve">
     <value>All sources</value>
@@ -86,5 +86,11 @@
   </data>
   <data name="ShowSelected" xml:space="preserve">
     <value>Show selected</value>
+  </data>
+  <data name="HideSelectedLabel" xml:space="preserve">
+    <value>Move selected sources to the hidden sources list</value>
+  </data>
+  <data name="ShowSelectedLabel" xml:space="preserve">
+    <value>Move selected sources to the all sources list</value>
   </data>
 </root>
