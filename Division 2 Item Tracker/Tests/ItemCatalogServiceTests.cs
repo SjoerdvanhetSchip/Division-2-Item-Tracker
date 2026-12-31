@@ -76,10 +76,27 @@ public sealed class ItemCatalogServiceTests : IDisposable
         Assert.Equal("exotic-weapon-a", item.SourceId);
     }
 
-    private async Task<Guid> AddItemAsync(string sourceId, bool isActive)
+    [Fact]
+    public async Task GetAcquisitionSourcesAsync_ActiveItems_ReturnsDistinctSortedSplitTitles()
+    {
+        await AddItemAsync("a", true, " Exotic Caches · Raid · exotic caches ");
+        await AddItemAsync("b", true, "Raid · Dark");
+        await AddItemAsync("c", true, string.Empty);
+        await AddItemAsync("d", false, "Legacy Source");
+
+        IReadOnlyList<string> sources = await CreateService().GetAcquisitionSourcesAsync(CancellationToken.None);
+
+        Assert.Equal(["Dark", "Exotic Caches", "Raid"], sources);
+    }
+
+    private async Task<Guid> AddItemAsync(string sourceId, bool isActive, string acquisition = "")
     {
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
-        Item item = TestItem.Create(sourceId: sourceId, name: sourceId, isActive: isActive);
+        Item item = TestItem.Create(
+            sourceId: sourceId,
+            name: sourceId,
+            acquisition: acquisition,
+            isActive: isActive);
         db.Items.Add(item);
         await db.SaveChangesAsync();
         return item.Id;

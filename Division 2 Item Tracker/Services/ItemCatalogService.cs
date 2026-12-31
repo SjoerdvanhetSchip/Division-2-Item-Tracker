@@ -27,6 +27,30 @@ public sealed class ItemCatalogService(IDbContextFactory<ItemTrackerDbContext> d
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Returns every distinct acquisition source title from active items, ordered for display.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> GetAcquisitionSourcesAsync(CancellationToken cancellationToken)
+    {
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        List<string> acquisitions = await db.ItemDetails
+            .AsNoTracking()
+            .Where(detail => db.Items.Any(item => item.Id == detail.ItemId && item.IsActive))
+            .Select(detail => detail.Acquisition)
+            .ToListAsync(cancellationToken);
+
+        HashSet<string> sources = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string acquisition in acquisitions)
+        {
+            foreach (string source in AcquisitionSources.Split(acquisition))
+            {
+                sources.Add(source);
+            }
+        }
+
+        return sources.OrderBy(source => source, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     public async Task<CatalogSyncState> GetSyncStateAsync(CancellationToken cancellationToken)
     {
         await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
