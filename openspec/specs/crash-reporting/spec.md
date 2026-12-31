@@ -1,15 +1,15 @@
-# Spec Delta
+# crash-reporting Specification
 
 ## Purpose
 
 Turns a failure into a local report and a ready-to-submit GitHub issue, so a user can report a crash
 with its stack trace without the app holding a token or sending anything itself.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Crash report capture
 
-The application SHALL capture an unhandled startup, request, or circuit failure as a crash report
+The application SHALL capture a startup, request, or other unhandled process failure as a crash report
 containing the application version, the operating system, the UTC time, the exception type and
 message, and the full stack trace. It SHALL write the report to a file and SHALL show the user where
 the file is. The application SHALL still fail or show its error page after writing the report.

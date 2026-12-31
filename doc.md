@@ -327,6 +327,12 @@ Development, or the session is not interactive. A port that cannot be bound fail
   failure backoff keep automatic traffic low; the manual button is the escape hatch.
 - **The database is local and single-user.** There is no authentication; anyone who can reach the
   app can change checkboxes.
+- **Crash reports cover startup, request, and unhandled process failures, not individual circuits.**
+  Startup and shutdown failures write a report and print its path to the console; request failures
+  are reported on `/error`; `AppDomain.CurrentDomain.UnhandledException` and
+  `TaskScheduler.UnobservedTaskException` capture unhandled failures with the `Unhandled` context.
+  A failed interactive Blazor circuit is handled by the framework before it reaches those events,
+  so it still shows the standard `blazor-error-ui` banner in `App.razor` without a crash report.
 
 ## Spec-driven changes (OpenSpec)
 
