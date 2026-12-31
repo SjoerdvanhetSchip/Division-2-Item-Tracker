@@ -114,7 +114,9 @@ public sealed class ItemAuthoringService(IDbContextFactory<ItemTrackerDbContext>
         item.Name = fields.Name.Trim();
         item.Classification.RarityId = CatalogLookup.RarityId(fields.Rarity);
         item.Classification.CategoryId = CatalogLookup.CategoryId(fields.Category);
-        item.Classification.Slot = fields.Slot ?? string.Empty;
+        item.Classification.Slot = fields.Category == ItemCategory.Other
+            ? string.Empty
+            : fields.Slot ?? string.Empty;
         item.Classification.GearSlotId = fields.GearSlot is { } gearSlot ? CatalogLookup.GearSlotId(gearSlot) : null;
         item.Classification.WeaponTypeId = fields.WeaponType is { } weaponType ? CatalogLookup.WeaponTypeId(weaponType) : null;
         item.Details.BrandOrVariant = fields.BrandOrVariant ?? string.Empty;
@@ -122,7 +124,7 @@ public sealed class ItemAuthoringService(IDbContextFactory<ItemTrackerDbContext>
         item.Details.TalentDescription = fields.TalentDescription ?? string.Empty;
         item.Details.Attributes = fields.Attributes ?? string.Empty;
         item.Details.Acquisition = fields.Acquisition ?? string.Empty;
-        item.Details.SourceUrl = fields.SourceUrl ?? string.Empty;
+        item.Details.SourceUrl = ItemUrlBuilder.Build(fields.Rarity, fields.Category, item.Name);
     }
 
     private static void Validate(ItemFields fields)
@@ -132,17 +134,41 @@ public sealed class ItemAuthoringService(IDbContextFactory<ItemTrackerDbContext>
             throw new ArgumentException("Item name cannot be blank.", nameof(fields));
         }
 
-        if (fields.Category == ItemCategory.Weapon && fields.GearSlot is not null)
+        if (fields.Category == ItemCategory.Gear)
         {
-            throw new ArgumentException("A weapon cannot have a gear slot.", nameof(fields));
-        }
+            if (fields.WeaponType is not null)
+            {
+                throw new ArgumentException("Gear cannot have a weapon type.", nameof(fields));
+            }
 
-        if (fields.Category == ItemCategory.Gear && fields.WeaponType is not null)
+            if (fields.GearSlot is null)
+            {
+                throw new ArgumentException("Gear requires a gear slot.", nameof(fields));
+            }
+
+            if (string.IsNullOrWhiteSpace(fields.Slot))
+            {
+                throw new ArgumentException("Gear requires a raw slot.", nameof(fields));
+            }
+        }
+        else if (fields.Category == ItemCategory.Weapon)
         {
-            throw new ArgumentException("Gear cannot have a weapon type.", nameof(fields));
-        }
+            if (fields.GearSlot is not null)
+            {
+                throw new ArgumentException("A weapon cannot have a gear slot.", nameof(fields));
+            }
 
-        if (fields.Category == ItemCategory.Other && (fields.GearSlot is not null || fields.WeaponType is not null))
+            if (fields.WeaponType is null)
+            {
+                throw new ArgumentException("A weapon requires a weapon type.", nameof(fields));
+            }
+
+            if (string.IsNullOrWhiteSpace(fields.Slot))
+            {
+                throw new ArgumentException("A weapon requires a raw slot.", nameof(fields));
+            }
+        }
+        else if (fields.GearSlot is not null || fields.WeaponType is not null)
         {
             throw new ArgumentException("An item of another category cannot have a gear slot or weapon type.", nameof(fields));
         }
