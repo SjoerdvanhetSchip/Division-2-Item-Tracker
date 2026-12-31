@@ -217,6 +217,10 @@ namespace Division_2_Item_Tracker.Data.Migrations
 
             modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemBrand", b =>
                 {
+                    b.Property<string>("CategoryId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Id")
                         .HasColumnType("TEXT");
 
@@ -227,7 +231,7 @@ namespace Division_2_Item_Tracker.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Key")
+                    b.HasIndex("CategoryId", "Key")
                         .IsUnique();
 
                     b.ToTable("ItemBrands", (string)null);
@@ -504,6 +508,17 @@ namespace Division_2_Item_Tracker.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Source");
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemBrand", b =>
+                {
+                    b.HasOne("Division_2_Item_Tracker.Models.ItemCategoryLookup", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
                 });
 
             modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemClassification", b =>

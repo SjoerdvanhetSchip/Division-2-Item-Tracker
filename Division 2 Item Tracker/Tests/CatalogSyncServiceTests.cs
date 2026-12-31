@@ -453,7 +453,12 @@ public sealed class CatalogSyncServiceTests : IDisposable
         DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
         await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
-            ItemBrand brand = new() { Id = DeterministicLookupGuid.For("brand", "Custom Variant"), Key = "Custom Variant" };
+            ItemBrand brand = new()
+            {
+                Id = DeterministicLookupGuid.ForBrand("Weapon", "Custom Variant"),
+                Key = "Custom Variant",
+                CategoryId = CatalogLookup.CategoryId(ItemCategory.Weapon)
+            };
             db.ItemBrands.Add(brand);
             AcquisitionSource source = new() { Id = DeterministicLookupGuid.For("source", "Custom Cache"), Key = "Custom Cache" };
             db.AcquisitionSources.Add(source);
@@ -635,6 +640,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
         List<ItemBrand> brands = await db.ItemBrands.ToListAsync();
         ItemBrand brand = Assert.Single(brands);
         Assert.Equal("LVOA-C", brand.Key);
+        Assert.Equal(CatalogLookup.CategoryId(ItemCategory.Weapon), brand.CategoryId);
         Assert.Equal(7, brand.Id.Version);
 
         List<AcquisitionSource> sources = await db.AcquisitionSources.OrderBy(source => source.Key).ToListAsync();
@@ -649,13 +655,79 @@ public sealed class CatalogSyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SyncAsync_SameBrandTextInBothCategories_CreatesSeparateLookupRowsAndMapsEachItem()
+    {
+        CatalogSyncService service = CreateService();
+
+        await service.SyncAsync(
+            [
+                BuildEntry("named-gear-fox", "Named Chest", ItemCategory.Gear, "Chest", GearSlot.Chest,
+                    rarity: ItemRarity.Named, brandOrVariant: "Fox"),
+                BuildEntry("exotic-weapon-fox", "Custom Rifle", brandOrVariant: "Fox")
+            ],
+            CancellationToken.None);
+
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        List<ItemBrand> brands = await db.ItemBrands.Include(brand => brand.Category).ToListAsync();
+        Assert.Equal(2, brands.Count);
+        ItemBrand gearBrand = brands.Single(brand => brand.Category?.Key == "Gear");
+        ItemBrand weaponBrand = brands.Single(brand => brand.Category?.Key == "Weapon");
+        Assert.Equal("Fox", gearBrand.Key);
+        Assert.Equal("Fox", weaponBrand.Key);
+        Assert.Equal(CatalogLookup.CategoryId(ItemCategory.Gear), gearBrand.CategoryId);
+        Assert.Equal(CatalogLookup.CategoryId(ItemCategory.Weapon), weaponBrand.CategoryId);
+        Assert.NotEqual(gearBrand.Id, weaponBrand.Id);
+        Assert.Equal(7, gearBrand.Id.Version);
+        Assert.Equal(7, weaponBrand.Id.Version);
+
+        List<Item> items = await FullItems(db).ToListAsync();
+        Item gear = items.Single(item => item.SourceId == "named-gear-fox");
+        Item weapon = items.Single(item => item.SourceId == "exotic-weapon-fox");
+        Assert.Equal(gearBrand.Id, gear.Details.BrandId);
+        Assert.Equal(weaponBrand.Id, weapon.Details.BrandId);
+        Assert.Equal("Fox", gear.BrandOrVariant);
+        Assert.Equal("Fox", weapon.BrandOrVariant);
+    }
+
+    [Fact]
+    public async Task SyncAsync_UserOwnedWeaponWithBrand_GearEntryWithSameTextLeavesItUntouched()
+    {
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
+        {
+            Item owned = TestItem.Create(
+                sourceId: "exotic-weapon-a",
+                name: "Edited Rifle",
+                brandOrVariant: "Fox",
+                isUserOwned: true);
+            await TestItem.AddAsync(db, owned);
+            await db.SaveChangesAsync();
+        }
+
+        await CreateService().SyncAsync(
+            [BuildEntry("exotic-weapon-a", "Source Rifle", brandOrVariant: "Fox")],
+            CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync();
+        Assert.Equal("Edited Rifle", stored.Name);
+        Assert.Equal(DeterministicLookupGuid.ForBrand("Weapon", "Fox"), stored.Details.BrandId);
+        Assert.Equal("Fox", stored.BrandOrVariant);
+        Assert.True(stored.IsUserOwned);
+    }
+
+    [Fact]
     public async Task SyncAsync_ExistingLookupIds_AreReusedOnRefresh()
     {
-        Guid brandId = DeterministicLookupGuid.For("brand", "LVOA-C");
+        Guid brandId = DeterministicLookupGuid.ForBrand("Weapon", "LVOA-C");
         Guid sourceId = DeterministicLookupGuid.For("source", "Exotic Caches");
         await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
-            db.ItemBrands.Add(new ItemBrand { Id = brandId, Key = "LVOA-C" });
+            db.ItemBrands.Add(new ItemBrand
+            {
+                Id = brandId,
+                Key = "LVOA-C",
+                CategoryId = CatalogLookup.CategoryId(ItemCategory.Weapon)
+            });
             db.AcquisitionSources.Add(new AcquisitionSource { Id = sourceId, Key = "Exotic Caches" });
             await db.SaveChangesAsync();
         }

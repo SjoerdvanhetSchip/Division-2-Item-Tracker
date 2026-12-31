@@ -488,6 +488,64 @@ public sealed class ItemAuthoringServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AddAsync_SameBrandTextInBothCategories_PopulatesTheMatchingBrand()
+    {
+        ItemAuthoringService service = CreateService();
+        Guid gearBrandId = await SeedBrandAsync("Fox", ItemCategory.Gear);
+        Guid weaponBrandId = await SeedBrandAsync("Fox", ItemCategory.Weapon);
+        Assert.NotEqual(gearBrandId, weaponBrandId);
+
+        Item gear = await service.AddAsync(
+            BuildFields(
+                name: "Named Chest",
+                category: ItemCategory.Gear,
+                slot: "Chest",
+                gearSlot: GearSlot.Chest,
+                weaponType: null,
+                brandId: gearBrandId),
+            CancellationToken.None);
+        Item weapon = await service.AddAsync(BuildFields(name: "Custom Rifle", brandId: weaponBrandId), CancellationToken.None);
+
+        Assert.Equal("Fox", gear.BrandOrVariant);
+        Assert.Equal("Fox", weapon.BrandOrVariant);
+        Assert.Equal(gearBrandId, gear.Details.BrandId);
+        Assert.Equal(weaponBrandId, weapon.Details.BrandId);
+    }
+
+    [Fact]
+    public async Task AddAsync_BrandFromAnotherCategory_ThrowsAndSavesNothing()
+    {
+        ItemAuthoringService service = CreateService();
+        Guid gearBrandId = await SeedBrandAsync("Fox", ItemCategory.Gear);
+
+        ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => service.AddAsync(
+                BuildFields(name: "Cross-Category Weapon", brandId: gearBrandId),
+                CancellationToken.None));
+
+        Assert.Contains("Gear", exception.Message);
+        Assert.Contains("Weapon", exception.Message);
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Empty(await verify.Items.ToListAsync());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_BrandFromAnotherCategory_ThrowsAndLeavesTheItemUnchanged()
+    {
+        Guid itemId = await SeedItemAsync();
+        Guid gearBrandId = await SeedBrandAsync("Fox", ItemCategory.Gear);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => CreateService().UpdateAsync(itemId, BuildFields(brandId: gearBrandId), CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync();
+        Assert.Equal("St. Elmo's Engine", stored.Name);
+        Assert.Null(stored.Details.BrandId);
+        Assert.False(stored.IsUserOwned);
+    }
+
+    [Fact]
     public async Task AddAsync_UnknownAcquisitionSource_ThrowsAndSavesNothing()
     {
         ItemAuthoringService service = CreateService();
@@ -623,10 +681,15 @@ public sealed class ItemAuthoringServiceTests : IDisposable
             talentDescription, attributes, acquisitionSourceIds ?? [], hasPerfectVariant,
             newAcquisitionSources ?? []);
 
-    private async Task<Guid> SeedBrandAsync(string key)
+    private async Task<Guid> SeedBrandAsync(string key, ItemCategory category = ItemCategory.Weapon)
     {
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
-        ItemBrand brand = new() { Id = DeterministicLookupGuid.For("brand", key), Key = key };
+        ItemBrand brand = new()
+        {
+            Id = DeterministicLookupGuid.ForBrand(category.ToString(), key),
+            Key = key,
+            CategoryId = CatalogLookup.CategoryId(category)
+        };
         db.ItemBrands.Add(brand);
         await db.SaveChangesAsync();
         return brand.Id;

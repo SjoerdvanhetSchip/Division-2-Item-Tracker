@@ -67,9 +67,14 @@ internal static class TestItem
         if (!string.IsNullOrWhiteSpace(brandOrVariant))
         {
             string key = brandOrVariant.Trim();
-            Guid brandId = DeterministicLookupGuid.For("brand", key);
+            Guid brandId = DeterministicLookupGuid.ForBrand(category.ToString(), key);
             item.Details.BrandId = brandId;
-            item.Details.Brand = new ItemBrand { Id = brandId, Key = key };
+            item.Details.Brand = new ItemBrand
+            {
+                Id = brandId,
+                Key = key,
+                CategoryId = CatalogLookup.CategoryId(category)
+            };
         }
 
         foreach (string title in AcquisitionSources.Split(acquisition))

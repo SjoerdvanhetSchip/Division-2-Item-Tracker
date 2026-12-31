@@ -28,11 +28,24 @@ public sealed class ItemCatalogService(IDbContextFactory<ItemTrackerDbContext> d
             .ToListAsync(cancellationToken);
     }
 
-    /// <summary>Returns stored brand lookups ordered for display, with their ids for authoring.</summary>
-    public async Task<IReadOnlyList<ItemBrand>> GetBrandLookupsAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Returns stored brand lookups ordered for display, with their ids and categories for authoring.
+    /// An optional category restricts the result to the brands or weapon variants for that category;
+    /// Other has no brand values.
+    /// </summary>
+    public async Task<IReadOnlyList<ItemBrand>> GetBrandLookupsAsync(
+        CancellationToken cancellationToken,
+        ItemCategory? category = null)
     {
         await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        List<ItemBrand> brands = await db.ItemBrands.AsNoTracking().ToListAsync(cancellationToken);
+        IQueryable<ItemBrand> query = db.ItemBrands.AsNoTracking().Include(brand => brand.Category);
+        if (category is { } selected)
+        {
+            Guid categoryId = CatalogLookup.CategoryId(selected);
+            query = query.Where(brand => brand.CategoryId == categoryId);
+        }
+
+        List<ItemBrand> brands = await query.ToListAsync(cancellationToken);
         return brands.OrderBy(brand => brand.Key, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
@@ -45,9 +58,11 @@ public sealed class ItemCatalogService(IDbContextFactory<ItemTrackerDbContext> d
         return sources.OrderBy(source => source.Key, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    /// <summary>Returns every stored brand or variant key, ordered for display.</summary>
-    public async Task<IReadOnlyList<string>> GetBrandsAsync(CancellationToken cancellationToken) =>
-        (await GetBrandLookupsAsync(cancellationToken)).Select(brand => brand.Key).ToList();
+    /// <summary>Returns stored brand or variant keys ordered for display, optionally for one category.</summary>
+    public async Task<IReadOnlyList<string>> GetBrandsAsync(
+        CancellationToken cancellationToken,
+        ItemCategory? category = null) =>
+        (await GetBrandLookupsAsync(cancellationToken, category)).Select(brand => brand.Key).ToList();
 
     /// <summary>Returns every acquisition source title from the lookup table, ordered for display.</summary>
     public async Task<IReadOnlyList<string>> GetAcquisitionSourcesAsync(CancellationToken cancellationToken) =>
