@@ -204,7 +204,7 @@ database.
 | `/` | `Pages/Home.razor` | Collected/total per rarity and category, plus Other when it has items; hovering or focusing a card reveals its per-slot/type breakdown; a **Gear mods** card shows complete mods and average power; last sync, links to the checklist and to the mods page. |
 | `/items` | `Pages/Items.razor` | The checklist: search across name, talent, brand, slot, and drop location; rarity, category, and cascading slot/type filters; hide-collected and hidden acquisition-source filters; pending-removal confirmation with **Deactivate** / **Keep**; **Add item** and a per-row edit button opening `ItemEditor.razor`; grouped rows ordered by category and canonical slot/type. Each row is a responsive column layout (checkbox, rarity, name, type, brand or variant, talent, drop location, ProtoTrack link, edit button): one line with a column header above 1100px, two lines with the header below that, and stacked fields with inline labels below 700px. Long values truncate with an ellipsis and keep the full text in a tooltip. Also shows sync status and the refresh button. |
 | `/mods` | `Pages/GearMods.razor` | The gear-mod tracker: one section per group with collapsible headings, a compact header line per mod (wanted count at the right, collected/wanted counts, power percentage, complete marker), and up to three side-by-side copy editors, each with a slider and an editable value box, plus add and remove actions. Mods collapse too, and a **Sort copies by roll** button shows every mod's copies highest first. Every edit saves immediately. |
-| `/settings` | `Pages/Settings.razor` | Application information (version with the update status, catalog item count, last successful sync, and source address) and the per-browser preferences, including the **Light**, **Dark**, and **Follow system** theme choice, the language selector, and the two-listbox hidden acquisition sources setting. |
+| `/settings` | `Pages/Settings.razor` | Application information (version with the update status, catalog item count, last successful sync, and source address) and the per-browser preferences, including the **Light**, **Dark**, and **Follow system** theme choice, the language selector, and a **Manage acquisition sources** button opening the three-list popup. |
 | `/error` | `Pages/Error.razor` | Exception handler target: writes a crash report and offers a pre-filled GitHub issue link. |
 | `/not-found` | `Pages/NotFound.razor` | Router fallback. |
 
@@ -257,7 +257,8 @@ default. Preferences never touch catalog, collection, or gear-mod data. Besides 
 language, the checklist's **Hide collected** choice and the mods page's collapsed groups and mods are
 remembered this way, in `d2it.items.hideCollected`, `d2it.mods.collapsedGroups`, and
 `d2it.mods.collapsedMods`. The hidden acquisition sources are stored in
-`d2it.hiddenAcquisitionSources`.
+`d2it.hiddenAcquisitionSources`, and the always-available sources in
+`d2it.availableAcquisitionSources`.
 
 ### Appearance
 
@@ -304,11 +305,25 @@ unsupported, or unreadable cookie falls back to English. Adding a translation is
 ### Hidden acquisition sources
 
 The acquisition text on an item is a `" · "`-joined list of distinct source titles from ProtoTrack.
-The settings page shows two listboxes: all source titles found in the catalog on the left and the
-hidden ones on the right, with buttons to move selections between them. The hidden set is stored per
-browser in `d2it.hiddenAcquisitionSources`. The checklist hides an item only when it has source
-titles and every one of them is hidden, so an item obtainable from a visible source stays listed, and
-an item with no acquisition text stays visible.
+The settings page has a **Manage acquisition sources** button opening a popup with three listboxes:
+**Always available** for sources excluded from the candidate list, **Possible hidden** for the
+remaining catalog titles, and **Hidden** for sources filtered out of the checklist. Moving a title
+removes it from the list it left; changes are staged until **Save**. Both sets are stored per browser
+in `d2it.hiddenAcquisitionSources` and `d2it.availableAcquisitionSources`, with hidden taking
+precedence if a title appears in both. Titles absent from the current catalog are kept so a returning
+source restores its state without cluttering the lists. The checklist hides an item only when it has
+source titles and every one of them is hidden, so an item obtainable from a visible source stays
+listed, and an item with no acquisition text stays visible.
+
+### Editing and adding items
+
+The **Add item** button and each row's edit button open `Pages/ItemEditor.razor`. The modal shows
+classification fields only for the chosen category: Gear slot and Raw slot for Gear, Weapon type and
+Raw slot for Weapons, and neither for Other. Choosing a canonical slot or type fills Raw slot with
+its display label, which can still be overridden. There is no source URL field: `ItemUrlBuilder`
+derives it from rarity, category, and the item name in the same shape ProtoTrack uses
+(`https://prototrack.gg/exotic-gear.php#item=st-elmo-s-engine`), and `ItemAuthoringService` stores
+it on add and edit.
 
 ## Configuration
 
