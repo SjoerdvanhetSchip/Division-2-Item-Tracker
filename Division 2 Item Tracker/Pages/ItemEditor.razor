@@ -39,46 +39,58 @@
                             }
                         </select>
                     </div>
-                    <div class="col-md-4">
+                    <div class="@(_category == ItemCategory.Other ? "col-md-8" : "col-md-4")">
                         <label class="form-label" for="item-editor-category">@Localizer["Category"]</label>
                         <select id="item-editor-category" class="form-select" @bind="_category"
-                                @bind:after="OnClassificationChanged">
+                                @bind:after="OnCategoryChanged">
                             @foreach (ItemCategory category in Enum.GetValues<ItemCategory>())
                             {
                                 <option value="@category">@DisplayText.Category(category)</option>
                             }
                         </select>
                     </div>
-                    <div class="col-md-8">
-                        <label class="form-label" for="item-editor-slot">@Localizer["Slot"]</label>
-                        <input id="item-editor-slot" class="form-control" type="text" @bind="_slot"/>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label" for="item-editor-gear-slot">@Localizer["GearSlot"]</label>
-                        <select id="item-editor-gear-slot"
-                                class="form-select @(_classificationInvalid ? "is-invalid" : null)"
-                                @bind="_gearSlotKey" @bind:after="OnClassificationChanged"
-                                aria-invalid="@(_classificationInvalid ? "true" : null)">
-                            <option value="">@Localizer["None"]</option>
-                            @foreach ((GearSlot value, string _) in GearSlotVocabulary.All)
-                            {
-                                <option value="@value">@DisplayText.GearSlot(value)</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label" for="item-editor-weapon-type">@Localizer["WeaponType"]</label>
-                        <select id="item-editor-weapon-type"
-                                class="form-select @(_classificationInvalid ? "is-invalid" : null)"
-                                @bind="_weaponTypeKey" @bind:after="OnClassificationChanged"
-                                aria-invalid="@(_classificationInvalid ? "true" : null)">
-                            <option value="">@Localizer["None"]</option>
-                            @foreach ((WeaponType value, string _) in WeaponTypeVocabulary.All)
-                            {
-                                <option value="@value">@DisplayText.WeaponType(value)</option>
-                            }
-                        </select>
-                    </div>
+                    @if (_category == ItemCategory.Gear)
+                    {
+                        <div class="col-md-6">
+                            <label class="form-label" for="item-editor-gear-slot">@Localizer["GearSlot"]</label>
+                            <select id="item-editor-gear-slot"
+                                    class="form-select @(_classificationInvalid ? "is-invalid" : null)"
+                                    @bind="_gearSlotKey" @bind:after="OnGearSlotChanged"
+                                    aria-invalid="@(_classificationInvalid ? "true" : null)">
+                                <option value="">@Localizer["None"]</option>
+                                @foreach ((GearSlot value, string _) in GearSlotVocabulary.All)
+                                {
+                                    <option value="@value">@DisplayText.GearSlot(value)</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    else if (_category == ItemCategory.Weapon)
+                    {
+                        <div class="col-md-6">
+                            <label class="form-label" for="item-editor-weapon-type">@Localizer["WeaponType"]</label>
+                            <select id="item-editor-weapon-type"
+                                    class="form-select @(_classificationInvalid ? "is-invalid" : null)"
+                                    @bind="_weaponTypeKey" @bind:after="OnWeaponTypeChanged"
+                                    aria-invalid="@(_classificationInvalid ? "true" : null)">
+                                <option value="">@Localizer["None"]</option>
+                                @foreach ((WeaponType value, string _) in WeaponTypeVocabulary.All)
+                                {
+                                    <option value="@value">@DisplayText.WeaponType(value)</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    @if (_category == ItemCategory.Gear || _category == ItemCategory.Weapon)
+                    {
+                        <div class="col-md-6">
+                            <label class="form-label" for="item-editor-slot">@Localizer["Slot"]</label>
+                            <input id="item-editor-slot" class="form-control @(_slotInvalid ? "is-invalid" : null)"
+                                   type="text" @bind="_slot" @bind:after="OnSlotChanged"
+                                   aria-invalid="@(_slotInvalid ? "true" : null)"/>
+                            <div class="form-text">@Localizer["SlotHint"]</div>
+                        </div>
+                    }
                     <div class="col-md-6">
                         <label class="form-label" for="item-editor-brand">@Localizer["BrandVariant"]</label>
                         <input id="item-editor-brand" class="form-control" type="text" @bind="_brandOrVariant"/>
@@ -97,14 +109,10 @@
                         <textarea id="item-editor-attributes" class="form-control" rows="3"
                                   @bind="_attributes"></textarea>
                     </div>
-                    <div class="col-md-8">
+                    <div class="col-12">
                         <label class="form-label" for="item-editor-acquisition">@Localizer["Acquisition"]</label>
                         <input id="item-editor-acquisition" class="form-control" type="text" @bind="_acquisition"/>
                         <div class="form-text">@Localizer["AcquisitionHint"]</div>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label" for="item-editor-source-url">@Localizer["SourceUrl"]</label>
-                        <input id="item-editor-source-url" class="form-control" type="url" @bind="_sourceUrl"/>
                     </div>
                 </div>
             </div>
@@ -141,6 +149,7 @@
     private bool _isSaving;
     private bool _nameInvalid;
     private bool _classificationInvalid;
+    private bool _slotInvalid;
     private string? _validationError;
     private string? _saveError;
     private string _name = string.Empty;
@@ -154,7 +163,6 @@
     private string _talentDescription = string.Empty;
     private string _attributes = string.Empty;
     private string _acquisition = string.Empty;
-    private string _sourceUrl = string.Empty;
 
     protected override void OnParametersSet()
     {
@@ -176,9 +184,9 @@
         _talentDescription = Item?.TalentDescription ?? string.Empty;
         _attributes = Item?.Attributes ?? string.Empty;
         _acquisition = Item?.Acquisition ?? string.Empty;
-        _sourceUrl = Item?.SourceUrl ?? string.Empty;
         _nameInvalid = false;
         _classificationInvalid = false;
+        _slotInvalid = false;
         _validationError = null;
         _saveError = null;
     }
@@ -209,9 +217,49 @@
         }
     }
 
-    private void OnClassificationChanged()
+    private void OnSlotChanged()
+    {
+        if (_slotInvalid && !string.IsNullOrWhiteSpace(_slot))
+        {
+            _slotInvalid = false;
+            _validationError = null;
+        }
+    }
+
+    private void OnCategoryChanged()
+    {
+        _slot = string.Empty;
+        if (_category != ItemCategory.Gear)
+        {
+            _gearSlotKey = string.Empty;
+        }
+
+        if (_category != ItemCategory.Weapon)
+        {
+            _weaponTypeKey = string.Empty;
+        }
+
+        ClearClassificationValidation();
+    }
+
+    private void OnGearSlotChanged()
+    {
+        GearSlot? gearSlot = ParseEnum<GearSlot>(_gearSlotKey);
+        _slot = gearSlot is { } value ? GearSlotVocabulary.Label(value) : string.Empty;
+        ClearClassificationValidation();
+    }
+
+    private void OnWeaponTypeChanged()
+    {
+        WeaponType? weaponType = ParseEnum<WeaponType>(_weaponTypeKey);
+        _slot = weaponType is { } value ? WeaponTypeVocabulary.Label(value) : string.Empty;
+        ClearClassificationValidation();
+    }
+
+    private void ClearClassificationValidation()
     {
         _classificationInvalid = false;
+        _slotInvalid = false;
         _validationError = null;
     }
 
@@ -220,14 +268,13 @@
         Rarity: _rarity,
         Category: _category,
         Slot: _slot,
-        GearSlot: ParseEnum<GearSlot>(_gearSlotKey),
-        WeaponType: ParseEnum<WeaponType>(_weaponTypeKey),
+        GearSlot: _category == ItemCategory.Gear ? ParseEnum<GearSlot>(_gearSlotKey) : null,
+        WeaponType: _category == ItemCategory.Weapon ? ParseEnum<WeaponType>(_weaponTypeKey) : null,
         BrandOrVariant: _brandOrVariant,
         TalentName: _talentName,
         TalentDescription: _talentDescription,
         Attributes: _attributes,
-        Acquisition: _acquisition,
-        SourceUrl: _sourceUrl);
+        Acquisition: _acquisition);
 
     private static T? ParseEnum<T>(string key) where T : struct, Enum =>
         Enum.TryParse<T>(key, out T value) && Enum.IsDefined(value) ? value : null;
@@ -236,6 +283,7 @@
     {
         _nameInvalid = false;
         _classificationInvalid = false;
+        _slotInvalid = false;
 
         if (string.IsNullOrWhiteSpace(fields.Name))
         {
@@ -243,19 +291,47 @@
             return Localizer["NameRequired"].Value;
         }
 
-        if (fields.Category == ItemCategory.Weapon && fields.GearSlot is not null)
+        if (fields.Category == ItemCategory.Gear)
         {
-            _classificationInvalid = true;
-            return Localizer["WeaponCannotHaveGearSlot"].Value;
-        }
+            if (fields.WeaponType is not null)
+            {
+                _classificationInvalid = true;
+                return Localizer["GearCannotHaveWeaponType"].Value;
+            }
 
-        if (fields.Category == ItemCategory.Gear && fields.WeaponType is not null)
+            if (fields.GearSlot is null)
+            {
+                _classificationInvalid = true;
+                return Localizer["GearSlotRequired"].Value;
+            }
+
+            if (string.IsNullOrWhiteSpace(fields.Slot))
+            {
+                _slotInvalid = true;
+                return Localizer["RawSlotRequired"].Value;
+            }
+        }
+        else if (fields.Category == ItemCategory.Weapon)
         {
-            _classificationInvalid = true;
-            return Localizer["GearCannotHaveWeaponType"].Value;
-        }
+            if (fields.GearSlot is not null)
+            {
+                _classificationInvalid = true;
+                return Localizer["WeaponCannotHaveGearSlot"].Value;
+            }
 
-        if (fields.Category == ItemCategory.Other && (fields.GearSlot is not null || fields.WeaponType is not null))
+            if (fields.WeaponType is null)
+            {
+                _classificationInvalid = true;
+                return Localizer["WeaponTypeRequired"].Value;
+            }
+
+            if (string.IsNullOrWhiteSpace(fields.Slot))
+            {
+                _slotInvalid = true;
+                return Localizer["RawSlotRequired"].Value;
+            }
+        }
+        else if (fields.GearSlot is not null || fields.WeaponType is not null)
         {
             _classificationInvalid = true;
             return Localizer["OtherCannotHaveClassification"].Value;

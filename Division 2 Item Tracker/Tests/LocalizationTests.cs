@@ -59,6 +59,32 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void ItemEditorLocalizer_ResolvesConditionalFieldsAndValidationTexts()
+    {
+        using ServiceProvider provider = new ServiceCollection()
+            .AddLogging()
+            .AddLocalization(options => options.ResourcesPath = "Resources")
+            .BuildServiceProvider();
+
+        IStringLocalizer<ItemEditor> localizer = provider.GetRequiredService<IStringLocalizer<ItemEditor>>();
+
+        Assert.Equal("Gear slot", localizer["GearSlot"].Value);
+        Assert.Equal("Weapon type", localizer["WeaponType"].Value);
+        Assert.Equal("Raw slot", localizer["Slot"].Value);
+        Assert.Equal("Filled from the selected classification; you can edit it.", localizer["SlotHint"].Value);
+        Assert.Equal("Enter an item name.", localizer["NameRequired"].Value);
+        Assert.Equal("Choose a gear slot.", localizer["GearSlotRequired"].Value);
+        Assert.Equal("Choose a weapon type.", localizer["WeaponTypeRequired"].Value);
+        Assert.Equal("Enter a raw slot.", localizer["RawSlotRequired"].Value);
+        Assert.Equal("A weapon cannot have a gear slot.", localizer["WeaponCannotHaveGearSlot"].Value);
+        Assert.Equal("Gear cannot have a weapon type.", localizer["GearCannotHaveWeaponType"].Value);
+        Assert.Equal(
+            "An item of another category cannot have a gear slot or weapon type.",
+            localizer["OtherCannotHaveClassification"].Value);
+        Assert.True(localizer["SourceUrl"].ResourceNotFound);
+    }
+
+    [Fact]
     public void ItemsLocalizer_CatalogRefreshed_ReportsPendingRemovalsToReview()
     {
         using ServiceProvider provider = new ServiceCollection()

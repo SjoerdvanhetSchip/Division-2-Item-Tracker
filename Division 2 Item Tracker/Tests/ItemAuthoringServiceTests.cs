@@ -41,7 +41,7 @@ public sealed class ItemAuthoringServiceTests : IDisposable
         Assert.Equal("Talent description.", stored.TalentDescription);
         Assert.Equal("Weapon Damage", stored.Attributes);
         Assert.Equal("Hidden Cache", stored.Acquisition);
-        Assert.Equal("https://example.test/item", stored.SourceUrl);
+        Assert.Equal("https://prototrack.gg/exotic-gear.php#item=custom-rifle", stored.SourceUrl);
         Assert.Empty(await verify.ItemCollections.ToListAsync());
         Assert.Equal(1, await verify.ItemSyncStates.CountAsync());
     }
@@ -64,6 +64,48 @@ public sealed class ItemAuthoringServiceTests : IDisposable
         Item stored = await FullItems(verify).SingleAsync(item => item.Id == created.Id);
         Assert.Equal(GearSlot.Chest, stored.GearSlot);
         Assert.Null(stored.WeaponType);
+        Assert.Equal("https://prototrack.gg/exotic-gear.php#item=custom-chest", stored.SourceUrl);
+    }
+
+    [Fact]
+    public async Task AddAsync_NamedGear_DerivesTheNamedGearSourceUrl()
+    {
+        ItemAuthoringService service = CreateService();
+
+        Item created = await service.AddAsync(
+            BuildFields(
+                name: "Named Chest",
+                rarity: ItemRarity.Named,
+                category: ItemCategory.Gear,
+                slot: "Chest",
+                gearSlot: GearSlot.Chest,
+                weaponType: null),
+            CancellationToken.None);
+
+        Assert.Equal("https://prototrack.gg/named-gear.php#item=named-chest", created.SourceUrl);
+    }
+
+    [Fact]
+    public async Task AddAsync_OtherWithoutClassification_SavesWithAnEmptySlot()
+    {
+        ItemAuthoringService service = CreateService();
+
+        Item created = await service.AddAsync(
+            BuildFields(
+                name: "Curio",
+                rarity: ItemRarity.Named,
+                category: ItemCategory.Other,
+                slot: "Ignored",
+                gearSlot: null,
+                weaponType: null),
+            CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync(item => item.Id == created.Id);
+        Assert.Equal(string.Empty, stored.Slot);
+        Assert.Null(stored.GearSlot);
+        Assert.Null(stored.WeaponType);
+        Assert.Equal("https://prototrack.gg/named-weapons.php#item=curio", stored.SourceUrl);
     }
 
     [Fact]
@@ -140,6 +182,85 @@ public sealed class ItemAuthoringServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AddAsync_GearWithoutGearSlot_ThrowsAndSavesNothing()
+    {
+        ItemAuthoringService service = CreateService();
+        ItemFields fields = BuildFields(
+            name: "Slotless Gear",
+            category: ItemCategory.Gear,
+            slot: "Chest",
+            gearSlot: null,
+            weaponType: null);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.AddAsync(fields, CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Empty(await verify.Items.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(ItemCategory.Gear, "", GearSlot.Chest, null)]
+    [InlineData(ItemCategory.Weapon, "   ", null, WeaponType.AssaultRifle)]
+    public async Task AddAsync_CategoryWithBlankRawSlot_ThrowsAndSavesNothing(
+        ItemCategory category,
+        string slot,
+        GearSlot? gearSlot,
+        WeaponType? weaponType)
+    {
+        ItemAuthoringService service = CreateService();
+        ItemFields fields = BuildFields(
+            name: "Slotless Item",
+            category: category,
+            slot: slot,
+            gearSlot: gearSlot,
+            weaponType: weaponType);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.AddAsync(fields, CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Empty(await verify.Items.ToListAsync());
+    }
+
+    [Fact]
+    public async Task AddAsync_WeaponWithoutWeaponType_ThrowsAndSavesNothing()
+    {
+        ItemAuthoringService service = CreateService();
+        ItemFields fields = BuildFields(
+            name: "Typeless Weapon",
+            category: ItemCategory.Weapon,
+            slot: "Assault Rifle",
+            gearSlot: null,
+            weaponType: null);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.AddAsync(fields, CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Empty(await verify.Items.ToListAsync());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_MissingClassification_ThrowsAndLeavesTheItemUnchanged()
+    {
+        Guid itemId = await SeedItemAsync();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => CreateService().UpdateAsync(
+                itemId,
+                BuildFields(
+                    name: "Bad Gear",
+                    category: ItemCategory.Gear,
+                    slot: "Chest",
+                    gearSlot: null,
+                    weaponType: null),
+                CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync();
+        Assert.Equal("St. Elmo's Engine", stored.Name);
+        Assert.False(stored.IsUserOwned);
+    }
+
+    [Fact]
     public async Task UpdateAsync_ExistingItem_UpdatesFieldsAndMarksItUserOwned()
     {
         DateTime firstSeen = new DateTime(2026, 9, 1, 7, 0, 0, DateTimeKind.Utc);
@@ -157,8 +278,7 @@ public sealed class ItemAuthoringServiceTests : IDisposable
                 talentName: "Edited Talent",
                 talentDescription: "Edited description.",
                 attributes: "Edited attributes",
-                acquisition: "Edited acquisition",
-                sourceUrl: "https://example.test/edited"),
+                acquisition: "Edited acquisition"),
             CancellationToken.None);
 
         Assert.True(updated.IsUserOwned);
@@ -174,7 +294,7 @@ public sealed class ItemAuthoringServiceTests : IDisposable
         Assert.Equal("Edited description.", stored.TalentDescription);
         Assert.Equal("Edited attributes", stored.Attributes);
         Assert.Equal("Edited acquisition", stored.Acquisition);
-        Assert.Equal("https://example.test/edited", stored.SourceUrl);
+        Assert.Equal("https://prototrack.gg/named-weapons.php#item=edited-rifle", stored.SourceUrl);
         Assert.True(stored.IsActive);
     }
 
@@ -352,10 +472,9 @@ public sealed class ItemAuthoringServiceTests : IDisposable
         string talentName = "Custom Talent",
         string talentDescription = "Talent description.",
         string attributes = "Weapon Damage",
-        string acquisition = "Hidden Cache",
-        string sourceUrl = "https://example.test/item") =>
+        string acquisition = "Hidden Cache") =>
         new(name, rarity, category, slot, gearSlot, weaponType, brandOrVariant, talentName,
-            talentDescription, attributes, acquisition, sourceUrl);
+            talentDescription, attributes, acquisition);
 
     private async Task<Guid> SeedItemAsync(
         DateTime? firstSeen = null,
