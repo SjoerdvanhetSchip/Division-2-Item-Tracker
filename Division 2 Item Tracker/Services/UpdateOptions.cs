@@ -5,6 +5,9 @@ public sealed class UpdateOptions
 {
     public const string SectionName = "Updates";
 
+    /// <summary>The configuration key for <see cref="Repository"/>.</summary>
+    public const string RepositoryKey = SectionName + ":" + nameof(Repository);
+
     /// <summary>The GitHub repository as <c>owner/name</c>.</summary>
     public string Repository { get; set; } = "SjoerdvanhetSchip/Division-2-Item-Tracker";
 

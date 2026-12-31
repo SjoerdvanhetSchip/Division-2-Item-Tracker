@@ -1,7 +1,12 @@
+using System.Runtime.InteropServices;
 using Division_2_Item_Tracker.Services;
 
 namespace Division_2_Item_Tracker.Tests;
 
+[CollectionDefinition("Crash reporting", DisableParallelization = true)]
+public sealed class CrashReportingCollection;
+
+[Collection("Crash reporting")]
 public sealed class CrashReporterTests : IDisposable
 {
     private const string Repository = "SjoerdvanhetSchip/Division-2-Item-Tracker";
@@ -18,10 +23,22 @@ public sealed class CrashReporterTests : IDisposable
 
         Assert.Contains("Division 2 Item Tracker crash report", text);
         Assert.Contains($"Version: {ApplicationVersion.Display}", text);
+        Assert.Contains($"OS: {RuntimeInformation.OSDescription}", text);
+        Assert.Matches(@"Time \(UTC\): \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", text);
         Assert.Contains("Context: Startup", text);
         Assert.Contains("System.InvalidOperationException: boom", text);
         Assert.Contains("---> System.IO.IOException: inner", text);
         Assert.Contains("CaptureThrown", text);
+    }
+
+    [Fact]
+    public void Format_WithTimeProvider_UsesItsUtcTime()
+    {
+        TestTimeProvider clock = new(new DateTimeOffset(2026, 12, 31, 10, 20, 30, TimeSpan.FromHours(2)));
+
+        string text = CrashReporter.Format(new InvalidOperationException("boom"), "Unhandled", clock);
+
+        Assert.Contains("Time (UTC): 2026-12-31 08:20:30", text);
     }
 
     private static InvalidOperationException CaptureThrown()
@@ -41,11 +58,14 @@ public sealed class CrashReporterTests : IDisposable
     {
         Directory.CreateDirectory(_root);
 
-        CrashReport report = CrashReporter.Capture(new InvalidOperationException("boom"), "Startup", _root, Repository);
-        _written.Add(report.FilePath!);
+        CrashReport report = CrashReporter.Capture(
+            new InvalidOperationException("boom"), "Startup", _root, Repository);
+        Assert.NotNull(report.FilePath);
+        string path = report.FilePath;
+        _written.Add(path);
 
-        Assert.Equal(_root, Path.GetDirectoryName(report.FilePath));
-        Assert.Equal(report.Text, File.ReadAllText(report.FilePath!));
+        Assert.Equal(_root, Path.GetDirectoryName(path));
+        Assert.Equal(report.Text, File.ReadAllText(path));
         Assert.StartsWith($"https://github.com/{Repository}/issues/new?", report.IssueUrl.AbsoluteUri);
     }
 
@@ -56,26 +76,85 @@ public sealed class CrashReporterTests : IDisposable
 
         CrashReport first = CrashReporter.Capture(new InvalidOperationException("one"), "Startup", _root, Repository);
         CrashReport second = CrashReporter.Capture(new InvalidOperationException("two"), "Startup", _root, Repository);
-        _written.Add(first.FilePath!);
-        _written.Add(second.FilePath!);
+        Assert.NotNull(first.FilePath);
+        Assert.NotNull(second.FilePath);
+        string firstPath = first.FilePath;
+        string secondPath = second.FilePath;
+        _written.Add(firstPath);
+        _written.Add(secondPath);
 
-        Assert.NotEqual(first.FilePath, second.FilePath);
+        Assert.NotEqual(firstPath, secondPath);
     }
 
     [Fact]
     public void Capture_UnwritableFolder_FallsBackToTheTemporaryFolder()
     {
-        Directory.CreateDirectory(_root);
-        string blocker = Path.Combine(_root, "blocker");
-        File.WriteAllText(blocker, "a file, not a folder");
+        string blocker = CreateBlocker();
 
-        CrashReport report = CrashReporter.Capture(new InvalidOperationException("boom"), "Startup", blocker, Repository);
-        _written.Add(report.FilePath!);
+        CrashReport report = CrashReporter.Capture(
+            new InvalidOperationException("boom"), "Startup", blocker, Repository);
+        Assert.NotNull(report.FilePath);
+        string path = report.FilePath;
+        _written.Add(path);
 
         Assert.Equal(
             Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar),
-            Path.GetDirectoryName(report.FilePath));
-        Assert.True(File.Exists(report.FilePath));
+            Path.GetDirectoryName(path));
+        Assert.True(File.Exists(path));
+    }
+
+    [Theory]
+    [InlineData(" ")]
+    [InlineData("owner/name\ninjected")]
+    public void Capture_InvalidRepository_FallsBackToTheDefaultRepository(string repository)
+    {
+        Directory.CreateDirectory(_root);
+
+        CrashReport report = CrashReporter.Capture(
+            new InvalidOperationException("boom"), "Unhandled", _root, repository);
+        Assert.NotNull(report.FilePath);
+        string path = report.FilePath;
+        _written.Add(path);
+
+        Assert.StartsWith(
+            $"https://github.com/{new UpdateOptions().Repository}/issues/new?",
+            report.IssueUrl.AbsoluteUri);
+        Assert.Equal(report.Text, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Capture_BothWriteLocationsFail_ReturnsNoFileAndStillLinksTheIssue()
+    {
+        string blocker = CreateBlocker();
+        string? originalTmp = Environment.GetEnvironmentVariable("TMP");
+        string? originalTemp = Environment.GetEnvironmentVariable("TEMP");
+        Environment.SetEnvironmentVariable("TMP", blocker);
+        Environment.SetEnvironmentVariable("TEMP", blocker);
+
+        try
+        {
+            CrashReport report = CrashReporter.Capture(
+                new InvalidOperationException("boom"), "Unhandled", blocker, " ");
+
+            Assert.Null(report.FilePath);
+            Assert.Contains("System.InvalidOperationException: boom", report.Text);
+            Assert.StartsWith(
+                $"https://github.com/{new UpdateOptions().Repository}/issues/new?",
+                report.IssueUrl.AbsoluteUri);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TMP", originalTmp);
+            Environment.SetEnvironmentVariable("TEMP", originalTemp);
+        }
+    }
+
+    private string CreateBlocker()
+    {
+        Directory.CreateDirectory(_root);
+        string blocker = Path.Combine(_root, "blocker");
+        File.WriteAllText(blocker, "a file, not a folder");
+        return blocker;
     }
 
     public void Dispose()
