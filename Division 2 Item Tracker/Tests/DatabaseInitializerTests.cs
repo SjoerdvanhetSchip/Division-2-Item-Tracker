@@ -25,10 +25,13 @@ public sealed class DatabaseInitializerTests
                 Assert.Contains(
                     applied,
                     migrationId => migrationId.EndsWith("NormalizeCatalogSchema", StringComparison.Ordinal));
+                Assert.Contains(
+                    applied,
+                    migrationId => migrationId.EndsWith("AddUserOwnershipAndPendingRemovals", StringComparison.Ordinal));
             }
 
             HashSet<string> columns = await ReadItemColumnsAsync(path);
-            Assert.True(columns.SetEquals(["Id", "SourceId", "Name", "IsActive"]));
+            Assert.True(columns.SetEquals(["Id", "SourceId", "Name", "IsActive", "IsUserOwned"]));
 
             HashSet<string> tables = await ReadTableNamesAsync(path);
             Assert.Contains("GearModTargets", tables);
@@ -37,6 +40,7 @@ public sealed class DatabaseInitializerTests
             Assert.Contains("ItemClassifications", tables);
             Assert.Contains("ItemSyncStates", tables);
             Assert.Contains("ItemCollections", tables);
+            Assert.Contains("PendingItemRemovals", tables);
             Assert.Contains("ItemRarities", tables);
             Assert.Contains("ItemCategories", tables);
             Assert.Contains("GearSlots", tables);
@@ -64,8 +68,11 @@ public sealed class DatabaseInitializerTests
             HashSet<string> tables = await ReadTableNamesAsync(path);
             Assert.Contains("GearModTargets", tables);
             Assert.Contains("GearModCopies", tables);
+            Assert.Contains("PendingItemRemovals", tables);
 
             await using ItemTrackerDbContext verify = CreateContext(path);
+            Assert.All(await verify.Items.ToListAsync(), item => Assert.False(item.IsUserOwned));
+            Assert.Empty(await verify.PendingItemRemovals.ToListAsync());
             List<Item> items = await verify.Items
                 .Include(item => item.Details)
                 .Include(item => item.Classification)

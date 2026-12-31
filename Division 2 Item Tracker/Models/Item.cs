@@ -22,6 +22,12 @@ public sealed class Item
     /// </summary>
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// True when the item was added or edited in the app, or kept by the user. A refresh never
+    /// overwrites, adopts, or proposes removing a user-owned item.
+    /// </summary>
+    public bool IsUserOwned { get; set; }
+
     public ItemDetail Details { get; set; } = new();
 
     public ItemClassification Classification { get; set; } = new();

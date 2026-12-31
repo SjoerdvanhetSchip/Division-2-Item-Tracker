@@ -160,6 +160,9 @@ namespace Division_2_Item_Tracker.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsUserOwned")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -312,6 +315,20 @@ namespace Division_2_Item_Tracker.Data.Migrations
                     b.HasKey("ItemId");
 
                     b.ToTable("ItemDetails");
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.PendingItemRemoval", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasConversion<string>()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DetectedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ItemId");
+
+                    b.ToTable("PendingItemRemovals");
                 });
 
             modelBuilder.Entity("Division_2_Item_Tracker.Models.ItemRarityLookup", b =>
@@ -493,6 +510,15 @@ namespace Division_2_Item_Tracker.Data.Migrations
                     b.HasOne("Division_2_Item_Tracker.Models.Item", null)
                         .WithOne("SyncState")
                         .HasForeignKey("Division_2_Item_Tracker.Models.ItemSyncState", "ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Division_2_Item_Tracker.Models.PendingItemRemoval", b =>
+                {
+                    b.HasOne("Division_2_Item_Tracker.Models.Item", null)
+                        .WithOne()
+                        .HasForeignKey("Division_2_Item_Tracker.Models.PendingItemRemoval", "ItemId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
