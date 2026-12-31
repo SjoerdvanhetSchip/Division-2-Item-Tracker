@@ -184,7 +184,7 @@ public sealed class CatalogSyncService(
     private static async Task<List<Item>> LoadCatalogAsync(ItemTrackerDbContext db, CancellationToken cancellationToken) =>
         await db.Items
             .Include(item => item.Details).ThenInclude(detail => detail.Brand)
-            .Include(item => item.Details).ThenInclude(detail => detail.AcquisitionLinks)
+            .Include(item => item.Details).ThenInclude(detail => detail.AcquisitionLinks).ThenInclude(link => link.Source)
             .Include(item => item.Classification)
             .Include(item => item.SyncState)
             .ToListAsync(cancellationToken);

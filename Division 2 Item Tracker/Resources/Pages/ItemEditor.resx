@@ -111,9 +111,6 @@
   <data name="DuplicateSource" xml:space="preserve">
     <value>Acquisition source '{0}' already exists.</value>
   </data>
-  <data name="CouldNotAddSource" xml:space="preserve">
-    <value>Could not add the acquisition source: {0}</value>
-  </data>
   <data name="CouldNotLoadLookups" xml:space="preserve">
     <value>Could not load catalog selections: {0}</value>
   </data>

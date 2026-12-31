@@ -13,4 +13,5 @@ public sealed record ItemFields(
     string TalentDescription,
     string Attributes,
     IReadOnlyList<Guid> AcquisitionSourceIds,
-    bool HasPerfectVariant);
+    bool HasPerfectVariant,
+    IReadOnlyList<string> NewAcquisitionSources);

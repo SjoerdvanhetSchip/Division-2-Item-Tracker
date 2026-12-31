@@ -89,7 +89,6 @@ public sealed class LocalizationTests
         Assert.Equal("Source title", localizer["NewSourcePlaceholder"].Value);
         Assert.Equal("Enter a source name.", localizer["NewSourceRequired"].Value);
         Assert.Equal("Acquisition source 'Raid' already exists.", localizer["DuplicateSource", "Raid"].Value);
-        Assert.Equal("Could not add the acquisition source: error", localizer["CouldNotAddSource", "error"].Value);
         Assert.Equal("Could not load catalog selections: error", localizer["CouldNotLoadLookups", "error"].Value);
         Assert.True(localizer["SourceUrl"].ResourceNotFound);
         Assert.True(localizer["BrandVariant"].ResourceNotFound);

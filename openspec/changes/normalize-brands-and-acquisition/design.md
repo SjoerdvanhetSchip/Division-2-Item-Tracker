@@ -40,8 +40,9 @@ titles clip.
   `Acquisition` text columns are dropped.
 
 `Item.BrandOrVariant` reads `Details.Brand?.Key`; `Item.Acquisition` joins the linked source keys
-with `" · "` in case-insensitive order, matching the parser's old string. That keeps
-`ChecklistFilter`, `AcquisitionSources.Split`, `HiddenAcquisitionSources`, and dashboard code
+with `" · "` in case-insensitive order, matching `AcquisitionSources.Split`. The parser preserved
+the atlas's source order, while the new convenience member sorts case-insensitively, so
+`ChecklistFilter`, `AcquisitionSources.Split`, `HiddenAcquisitionSources`, and dashboard code keep
 working without changing their contracts.
 
 Alternative rejected: keeping the text columns alongside GUID lookups. It would duplicate the same
@@ -69,12 +70,14 @@ choice survives a refresh.
 ### Editor controls
 
 `ItemFields` replaces `BrandOrVariant` and `Acquisition` strings with `BrandId` (nullable GUID),
-`AcquisitionSourceIds` (list of GUIDs), and `HasPerfectVariant` (bool). `ItemEditor.razor` loads
-brands via `ItemCatalogService.GetBrandsAsync()` and sources via `GetAcquisitionSourcesAsync()`,
-renders a brand `<select>`, an acquisition `<select multiple>`, and a perfect-variant checkbox. A
-**New source** button prompts inline for a name (no browser `prompt()`), calls
-`ItemAuthoringService.AddAcquisitionSourceAsync`, validates blank/duplicate keys, and selects the
-new row. Cancelling the modal creates no lookup row.
+`AcquisitionSourceIds` (list of GUIDs), `HasPerfectVariant` (bool), and `NewAcquisitionSources`
+(list of staged names). `ItemEditor.razor` loads brands via `ItemCatalogService.GetBrandLookupsAsync()`
+and sources via `GetAcquisitionSourceLookupsAsync()`, renders a brand `<select>`, an acquisition
+`<select multiple>`, and a perfect-variant checkbox. A **New source** button stages a name in the
+modal (no browser `prompt()`, no database write), validates blank/duplicate keys against both
+catalog and staged sources, and selects the staged option. `ItemAuthoringService.AddAsync` and
+`UpdateAsync` create the new lookup rows and item links in the same `SaveChangesAsync`, so
+cancelling the modal creates nothing and saving is atomic.
 
 ### Readable acquisition popup
 
@@ -94,3 +97,9 @@ unchanged.
   returning sources and user selections.
 - **Three tables and four joins for a 264-item catalog** -> negligible cost, consistent with the
   project's normalized schema rules.
+- **EF Core SQLite warning 20410 during the upgrade** -> SQLite cannot change foreign-key enforcement
+  inside a transaction, so EF emits an advisory for its generated `PRAGMA foreign_keys = 0;` when
+  `DropColumn` rebuilds `ItemDetails`. The migration's own SQL runs in the transaction; marking it
+  `suppressTransaction: true` only replaces the advisory with one per script, so this is a known EF
+  SQLite advisory rather than a migration failure. The migration is verified against a populated
+  legacy database in `MigrationTests`.

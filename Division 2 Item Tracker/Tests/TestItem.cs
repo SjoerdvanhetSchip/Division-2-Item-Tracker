@@ -86,24 +86,39 @@ internal static class TestItem
         return item;
     }
 
-    /// <summary>Adds an item to a database, inserting only lookup rows that are not stored yet.</summary>
+    /// <summary>
+    /// Adds an item to a database, reusing lookup rows already stored in this context so shared
+    /// brands and sources are never inserted twice.
+    /// </summary>
     public static async Task AddAsync(
         ItemTrackerDbContext db,
         Item item,
         CancellationToken cancellationToken = default)
     {
-        if (item.Details.Brand is { } brand
-            && !await db.ItemBrands.AnyAsync(entry => entry.Id == brand.Id, cancellationToken))
+        if (item.Details.Brand is { } brand)
         {
-            db.ItemBrands.Add(brand);
+            ItemBrand? stored = db.ItemBrands.Local.FirstOrDefault(entry => entry.Id == brand.Id)
+                ?? await db.ItemBrands.FirstOrDefaultAsync(entry => entry.Id == brand.Id, cancellationToken);
+            item.Details.Brand = stored ?? brand;
+            item.Details.BrandId = item.Details.Brand.Id;
+            if (stored is null)
+            {
+                db.ItemBrands.Add(brand);
+            }
         }
 
         foreach (ItemAcquisitionSource link in item.Details.AcquisitionLinks)
         {
-            if (link.Source is { } source
-                && !await db.AcquisitionSources.AnyAsync(entry => entry.Id == source.Id, cancellationToken))
+            if (link.Source is { } source)
             {
-                db.AcquisitionSources.Add(source);
+                AcquisitionSource? stored = db.AcquisitionSources.Local.FirstOrDefault(entry => entry.Id == source.Id)
+                    ?? await db.AcquisitionSources.FirstOrDefaultAsync(entry => entry.Id == source.Id, cancellationToken);
+                link.Source = stored ?? source;
+                link.AcquisitionSourceId = link.Source.Id;
+                if (stored is null)
+                {
+                    db.AcquisitionSources.Add(source);
+                }
             }
         }
 

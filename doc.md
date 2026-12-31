@@ -315,8 +315,7 @@ The settings page has a **Manage acquisition sources** button opening a popup wi
 **Always available** for sources excluded from the candidate list, **Possible hidden** for the
 remaining catalog titles, and **Hidden** for sources filtered out of the checklist. The popup uses a
 wide modal with wide, horizontally scrollable listboxes and full-title tooltips so long source names
-stay readable. Moving a title
-removes it from the list it left; changes are staged until **Save**. Both sets are stored per browser
+stay readable. Moving a title removes it from the list it left; changes are staged until **Save**. Both sets are stored per browser
 in `d2it.hiddenAcquisitionSources` and `d2it.availableAcquisitionSources`, with hidden taking
 precedence if a title appears in both. Titles absent from the current catalog are kept so a returning
 source restores its state without cluttering the lists. The checklist hides an item only when it has
@@ -329,9 +328,10 @@ The **Add item** button and each row's edit button open `Pages/ItemEditor.razor`
 classification fields only for the chosen category: Gear slot and Raw slot for Gear, Weapon type and
 Raw slot for Weapons, and neither for Other. Choosing a canonical slot or type fills Raw slot with
 its display label, which can still be overridden. Brand or variant is a select of catalog brands,
-acquisition is a multi-selection of catalog sources with a **New source** button that adds a lookup
-row, and a **Has perfect variant** checkbox records whether the talent has a perfect variant (seeded
-from a talent name starting with `Perfect ` on insert, then user-controlled). There is no source URL
+acquisition is a multi-selection of catalog sources with a **New source** button that stages a name
+until **Save** (so **Cancel** creates no lookup row), and a **Has perfect variant** checkbox records
+whether the talent has a perfect variant (seeded from a talent name starting with `Perfect ` on
+insert, then user-controlled). There is no source URL
 field: `ItemUrlBuilder` derives it from rarity, category, and the item name in the same shape
 ProtoTrack uses (`https://prototrack.gg/exotic-gear.php#item=st-elmo-s-engine`), and
 `ItemAuthoringService` stores it on add and edit.

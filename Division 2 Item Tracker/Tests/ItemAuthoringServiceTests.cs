@@ -31,6 +31,10 @@ public sealed class ItemAuthoringServiceTests : IDisposable
         Assert.Equal(_clock.Now.UtcDateTime, created.FirstSeenUtc);
         Assert.Equal(_clock.Now.UtcDateTime, created.LastSyncedUtc);
         Assert.Null(created.Collection);
+        Assert.Equal("Custom Variant", created.BrandOrVariant);
+        Assert.Equal("Hidden Cache", created.Acquisition);
+        Assert.Equal("Custom Variant", created.Details.Brand?.Key);
+        Assert.Equal("Hidden Cache", Assert.Single(created.Details.AcquisitionLinks).Source?.Key);
 
         await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
         Item stored = await FullItems(verify).SingleAsync();
@@ -292,6 +296,10 @@ public sealed class ItemAuthoringServiceTests : IDisposable
             CancellationToken.None);
 
         Assert.True(updated.IsUserOwned);
+        Assert.Equal("Edited Model", updated.BrandOrVariant);
+        Assert.Equal("Edited acquisition", updated.Acquisition);
+        Assert.Equal("Edited Model", updated.Details.Brand?.Key);
+        Assert.Equal("Edited acquisition", Assert.Single(updated.Details.AcquisitionLinks).Source?.Key);
         await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
         Item stored = await FullItems(verify).SingleAsync();
         Assert.Equal(itemId, stored.Id);
@@ -492,44 +500,101 @@ public sealed class ItemAuthoringServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task AddAcquisitionSourceAsync_NewKey_InsertsVersion7LookupRow()
+    public async Task AddAsync_NewAcquisitionSources_CreatesLookupsAndLinksInOneSave()
     {
         ItemAuthoringService service = CreateService();
+        Guid existingId = await SeedSourceAsync("Exotic Caches");
 
-        AcquisitionSource created = await service.AddAcquisitionSourceAsync("  New Source  ", CancellationToken.None);
+        Item created = await service.AddAsync(
+            BuildFields(
+                acquisitionSourceIds: [existingId],
+                newAcquisitionSources: ["  New Source  "]),
+            CancellationToken.None);
 
-        Assert.Equal("New Source", created.Key);
-        Assert.Equal(7, created.Id.Version);
+        Assert.Equal("Exotic Caches · New Source", created.Acquisition);
+        AcquisitionSource? staged = created.Details.AcquisitionLinks
+            .Single(link => link.AcquisitionSourceId != existingId).Source;
+        Assert.NotNull(staged);
+        Assert.Equal("New Source", staged.Key);
+        Assert.Equal(7, staged.Id.Version);
+
         await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
-        Assert.Equal("New Source", (await verify.AcquisitionSources.SingleAsync()).Key);
-        Assert.Equal(created.Id, (await verify.AcquisitionSources.SingleAsync()).Id);
+        List<AcquisitionSource> sources = await verify.AcquisitionSources.ToListAsync();
+        Assert.Equal(2, sources.Count);
+        Assert.Contains(sources, source => source.Id == staged.Id && source.Key == "New Source");
+        Assert.Equal(
+            new[] { existingId, staged.Id }.OrderBy(id => id),
+            (await verify.ItemAcquisitionSources.ToListAsync())
+                .Select(link => link.AcquisitionSourceId).OrderBy(id => id));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_NewAcquisitionSources_CreatesLookupsAndLinksInOneSave()
+    {
+        Guid itemId = await SeedItemAsync();
+
+        Item updated = await CreateService().UpdateAsync(
+            itemId,
+            BuildFields(newAcquisitionSources: ["  Raid  "]),
+            CancellationToken.None);
+
+        Assert.Equal("Raid", updated.Acquisition);
+        ItemAcquisitionSource link = Assert.Single(updated.Details.AcquisitionLinks);
+        AcquisitionSource? staged = link.Source;
+        Assert.NotNull(staged);
+        Assert.Equal(link.AcquisitionSourceId, staged.Id);
+        Assert.Equal("Raid", staged.Key);
+        Assert.Equal(7, staged.Id.Version);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Equal("Raid", (await verify.AcquisitionSources.SingleAsync()).Key);
+        Assert.Equal(staged.Id, (await verify.ItemAcquisitionSources.SingleAsync()).AcquisitionSourceId);
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public async Task AddAcquisitionSourceAsync_BlankKey_ThrowsAndSavesNothing(string key)
+    public async Task AddAsync_BlankNewAcquisitionSource_ThrowsAndSavesNothing(string key)
     {
         ItemAuthoringService service = CreateService();
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => service.AddAcquisitionSourceAsync(key, CancellationToken.None));
+            () => service.AddAsync(BuildFields(newAcquisitionSources: [key]), CancellationToken.None));
 
         await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Empty(await verify.Items.ToListAsync());
         Assert.Empty(await verify.AcquisitionSources.ToListAsync());
     }
 
     [Fact]
-    public async Task AddAcquisitionSourceAsync_DuplicateKeyIgnoringCase_ThrowsAndSavesNothing()
+    public async Task AddAsync_DuplicateExistingNewAcquisitionSource_ThrowsAndSavesNothing()
     {
         ItemAuthoringService service = CreateService();
-        await SeedSourceAsync("Exotic Caches");
+        Guid existingId = await SeedSourceAsync("Exotic Caches");
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => service.AddAcquisitionSourceAsync("exotic caches", CancellationToken.None));
+            () => service.AddAsync(
+                BuildFields(newAcquisitionSources: ["exotic caches"]), CancellationToken.None));
 
         await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
-        Assert.Equal("Exotic Caches", (await verify.AcquisitionSources.SingleAsync()).Key);
+        Assert.Empty(await verify.Items.ToListAsync());
+        AcquisitionSource stored = await verify.AcquisitionSources.SingleAsync();
+        Assert.Equal(existingId, stored.Id);
+        Assert.Equal("Exotic Caches", stored.Key);
+    }
+
+    [Fact]
+    public async Task AddAsync_DuplicateStagedNewAcquisitionSource_ThrowsAndSavesNothing()
+    {
+        ItemAuthoringService service = CreateService();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => service.AddAsync(
+                BuildFields(newAcquisitionSources: ["Raid", "raid"]), CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Empty(await verify.Items.ToListAsync());
+        Assert.Empty(await verify.AcquisitionSources.ToListAsync());
     }
 
     private static IQueryable<Item> FullItems(ItemTrackerDbContext db) =>
@@ -552,9 +617,11 @@ public sealed class ItemAuthoringServiceTests : IDisposable
         string talentDescription = "Talent description.",
         string attributes = "Weapon Damage",
         IReadOnlyList<Guid>? acquisitionSourceIds = null,
-        bool hasPerfectVariant = false) =>
+        bool hasPerfectVariant = false,
+        IReadOnlyList<string>? newAcquisitionSources = null) =>
         new(name, rarity, category, slot, gearSlot, weaponType, brandId, talentName,
-            talentDescription, attributes, acquisitionSourceIds ?? [], hasPerfectVariant);
+            talentDescription, attributes, acquisitionSourceIds ?? [], hasPerfectVariant,
+            newAcquisitionSources ?? []);
 
     private async Task<Guid> SeedBrandAsync(string key)
     {
@@ -567,7 +634,10 @@ public sealed class ItemAuthoringServiceTests : IDisposable
 
     private async Task<Guid> SeedSourceAsync(string key)
     {
-        AcquisitionSource source = await CreateService().AddAcquisitionSourceAsync(key, CancellationToken.None);
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        AcquisitionSource source = new() { Id = DeterministicLookupGuid.For("source", key), Key = key };
+        db.AcquisitionSources.Add(source);
+        await db.SaveChangesAsync();
         return source.Id;
     }
 
