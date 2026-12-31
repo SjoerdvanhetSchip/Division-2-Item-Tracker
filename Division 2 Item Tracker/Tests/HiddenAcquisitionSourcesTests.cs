@@ -111,22 +111,21 @@ public sealed class HiddenAcquisitionSourcesTests
         }
     }
 
-    private sealed class FakeCookies(string raw) : IRequestCookieCollection
+    private sealed class FakeCookies(Dictionary<string, string> values) : IRequestCookieCollection
     {
-        public string? this[string key] =>
-            key == HiddenAcquisitionSources.CookieName ? raw : null;
+        public string? this[string key] => values.TryGetValue(key, out string? value) ? value : null;
 
-        public ICollection<string> Keys => [HiddenAcquisitionSources.CookieName];
+        public ICollection<string> Keys => values.Keys;
 
-        public int Count => 1;
+        public int Count => values.Count;
 
-        public bool ContainsKey(string key) => key == HiddenAcquisitionSources.CookieName;
+        public bool ContainsKey(string key) => values.ContainsKey(key);
 
         public bool TryGetValue(string key, out string value)
         {
-            if (key == HiddenAcquisitionSources.CookieName)
+            if (values.TryGetValue(key, out string? stored))
             {
-                value = raw;
+                value = stored;
                 return true;
             }
 
@@ -134,8 +133,7 @@ public sealed class HiddenAcquisitionSourcesTests
             return false;
         }
 
-        public IEnumerator<KeyValuePair<string, string>> GetEnumerator() =>
-            new[] { new KeyValuePair<string, string>(HiddenAcquisitionSources.CookieName, raw) }.GetEnumerator();
+        public IEnumerator<KeyValuePair<string, string>> GetEnumerator() => values.GetEnumerator();
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }

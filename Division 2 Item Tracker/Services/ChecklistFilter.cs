@@ -114,6 +114,12 @@ public static class ChecklistFilter
         ArgumentNullException.ThrowIfNull(filters);
 
         IEnumerable<Item> result = items.Where(item => item.IsActive);
+        IReadOnlyCollection<string> hiddenSources = filters.HiddenSources ?? [];
+
+        if (hiddenSources.Count > 0)
+        {
+            result = result.Where(item => !AcquisitionSources.IsHidden(item.Acquisition, hiddenSources));
+        }
 
         if (filters.Rarity is { } rarity)
         {

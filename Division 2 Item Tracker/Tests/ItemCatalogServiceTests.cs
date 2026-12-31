@@ -79,24 +79,51 @@ public sealed class ItemCatalogServiceTests : IDisposable
     [Fact]
     public async Task GetAcquisitionSourcesAsync_ActiveItems_ReturnsDistinctSortedSplitTitles()
     {
-        await AddItemAsync("a", true, " Exotic Caches · Raid · exotic caches ");
-        await AddItemAsync("b", true, "Raid · Dark");
-        await AddItemAsync("c", true, string.Empty);
-        await AddItemAsync("d", false, "Legacy Source");
+        await AddItemAsync("a", true, acquisition: " Exotic Caches · Raid · exotic caches ");
+        await AddItemAsync("b", true, acquisition: "Raid · Dark");
+        await AddItemAsync("c", true, acquisition: string.Empty);
+        await AddItemAsync("d", false, acquisition: "Legacy Source");
 
         IReadOnlyList<string> sources = await CreateService().GetAcquisitionSourcesAsync(CancellationToken.None);
 
         Assert.Equal(["Dark", "Exotic Caches", "Raid"], sources);
     }
 
-    private async Task<Guid> AddItemAsync(string sourceId, bool isActive, string acquisition = "")
+    [Fact]
+    public async Task GetPendingRemovalItemsAsync_PendingActiveItems_ReturnsThemInDetectionOrder()
+    {
+        Guid firstId = await AddItemAsync("exotic-weapon-a", isActive: true, name: "First");
+        Guid secondId = await AddItemAsync("named-gear-b", isActive: true, name: "Second");
+        await AddItemAsync("inactive-c", isActive: false, name: "Inactive");
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
+        {
+            db.PendingItemRemovals.Add(new PendingItemRemoval
+            {
+                ItemId = secondId,
+                DetectedUtc = new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc)
+            });
+            db.PendingItemRemovals.Add(new PendingItemRemoval
+            {
+                ItemId = firstId,
+                DetectedUtc = new DateTime(2026, 10, 2, 8, 0, 0, DateTimeKind.Utc)
+            });
+            await db.SaveChangesAsync();
+        }
+
+        IReadOnlyList<Item> pending = await CreateService().GetPendingRemovalItemsAsync(CancellationToken.None);
+
+        Assert.Equal(["Second", "First"], pending.Select(item => item.Name));
+    }
+
+    private async Task<Guid> AddItemAsync(string sourceId, bool isActive, string? name = null, string acquisition = "")
     {
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
         Item item = TestItem.Create(
             sourceId: sourceId,
-            name: sourceId,
+            name: name ?? sourceId,
             acquisition: acquisition,
             isActive: isActive);
+
         db.Items.Add(item);
         await db.SaveChangesAsync();
         return item.Id;
