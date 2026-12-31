@@ -20,7 +20,12 @@ collection timestamp, first-seen timestamp, and gear-mod copy, but it cannot be 
 copy of the database before starting a new version if you may want to return to an older one.
 
 The catalog refreshes automatically when it is older than 24 hours, and on demand with the
-**Refresh catalog** button on the Items page. The 17 gear mods are fixed in code and need no refresh;
+**Refresh catalog** button on the Items page. Items that disappear from ProtoTrack are listed as
+pending removals with **Deactivate** and **Keep** buttons (keeping one marks it user-owned so a later
+refresh leaves it alone). **Add item** next to **Refresh catalog**, and the edit button beside a
+row's external link, open a modal for changing every item field; saved items are user-owned and
+survive refreshes. In **Settings**, the hidden acquisition sources listboxes let you hide items by
+how they are acquired, per browser. The 17 gear mods are fixed in code and need no refresh;
 open **Mods** to set a wanted count and add copies. **Settings** shows the app version, the catalog
 state, the source address, and the per-browser preferences, including the **Light**, **Dark**, and
 **Follow system** theme choice and the language selector (English today). The interface text comes

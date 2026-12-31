@@ -84,12 +84,18 @@ category cannot be determined is Other rather than being dropped.
 - Only one refresh runs at a time; startup and the Items page share a semaphore.
 - A failed refresh is logged, stored in `SyncStates.LastError`, and shown on the Items page. A
   failed refresh never empties the stored catalog.
-- Items that disappear from the source are marked `IsActive = false` instead of deleted, so a
-  temporary removal does not lose collection history. They reappear automatically if the source
-  lists them again.
-- When the source changes an item's id, the sync adopts the stored row with the same normalized
-  name, category, and rarity, so its collection state moves with it. An ambiguous or absent match
-  inserts a new row; a row claimed by one entry cannot be adopted by another.
+- Items that disappear from the source are **not** deactivated automatically. The sync records them
+  in `PendingItemRemovals` and keeps them active and visible; the checklist shows them with
+  **Deactivate** and **Keep** actions. **Keep** marks the item user-owned so a later refresh never
+  proposes removing it. **Deactivate** clears the active flag while keeping the item's details and
+  collection record. This works the same for the unattended startup refresh and the manual button.
+  A pending removal clears automatically if the item returns to the source.
+- Items added or edited in the app are marked `IsUserOwned`. A refresh leaves those rows alone: their
+  catalog fields, active flag, collection record, and first-seen timestamp are preserved, and a
+  source rename does not adopt them as an existing row.
+- When the source changes an item's id, the sync adopts a single stored non-user-owned row with the
+  same normalized name, category, and rarity, so its collection state moves with it. An ambiguous or
+  absent match inserts a new row; a row claimed by one entry cannot be adopted by another.
 
 ## Gear mods
 
@@ -148,18 +154,21 @@ The old integer ids are gone.
 | Table | Purpose |
 |-------|---------|
 | `ItemRarities`, `ItemCategories`, `GearSlots`, `WeaponTypes` | Seeded lookups: fixed GUID, the C# enum name as the unique stable `Key`, and a `SortOrder`. |
-| `Items` | One row per exotic or named item: `Id` (GUID), the unique `SourceId`, `Name`, and `IsActive`. |
+| `Items` | One row per exotic or named item: `Id` (GUID), the unique `SourceId`, `Name`, `IsActive`, and `IsUserOwned`. |
 | `ItemDetails` | 1:1 with an item (`ItemId` is the primary key): brand or variant, talent name and description, attributes, acquisition, and source URL. |
 | `ItemClassifications` | 1:1 with an item: `RarityId`, `CategoryId`, raw `Slot` text, optional `GearSlotId`, and optional `WeaponTypeId`, each referencing a lookup. |
 | `ItemSyncStates` | 1:1 with an item: `FirstSeenUtc` and `LastSyncedUtc`. |
 | `ItemCollections` | 0 or 1 per item: `ItemId` is the primary key and `CollectedUtc` is required. A row exists only while the item is collected. |
+| `PendingItemRemovals` | 0 or 1 per item: `ItemId` (GUID PK/FK) and `DetectedUtc`. A row exists while the item is absent from the source and awaits a **Deactivate** / **Keep** decision. |
 | `SyncStates` | One row with the fixed `CatalogSyncState.SingletonId`: last successful sync, last attempt, last error, item count. |
 | `GearModTargets` | One row per mod the user set a wanted count for: GUID `Id`, unique `ModKey`, `WantedCount` (1-3). A missing row means 1. |
 | `GearModCopies` | One row per collected copy: GUID `Id`, indexed `ModKey`, `Value`, and `CollectedUtc`. Copies are read in `Id` order. |
 
 `SourceId` is ProtoTrack's atlas slug (for example `st-elmo-s-engine`) and is unique. It is the key
-a refresh matches on. When an id changes, a single stored row with the same normalized name, category,
-and rarity adopts the new id instead of losing its collection state.
+a refresh matches on. User-added items get a `local:<guid>` id, and `IsUserOwned` marks any item added,
+edited, or kept by the user. A refresh leaves user-owned rows untouched and never adopts them for
+another source id. For untouched rows, a single stored row with the same normalized name, category,
+and rarity adopts a changed source id instead of losing its collection state.
 
 The C# enums remain the in-app vocabulary. A classification references the matching lookup rows, and
 an unrecognized slot text leaves both slot references empty while the raw text stays in `Slot`. The
@@ -193,9 +202,9 @@ database.
 | Route | Component | Role |
 |-------|-----------|------|
 | `/` | `Pages/Home.razor` | Collected/total per rarity and category, plus Other when it has items; hovering or focusing a card reveals its per-slot/type breakdown; a **Gear mods** card shows complete mods and average power; last sync, links to the checklist and to the mods page. |
-| `/items` | `Pages/Items.razor` | The checklist: search across name, talent, brand, slot, and drop location; rarity, category, and cascading slot/type filters; hide-collected toggle; grouped rows ordered by category and canonical slot/type. Each row is a responsive column layout (checkbox, rarity, name, type, brand or variant, talent, drop location, ProtoTrack link): one line with a column header above 1100px, two lines with the header below that, and stacked fields with inline labels below 700px. Long values truncate with an ellipsis and keep the full text in a tooltip. Also shows sync status and the refresh button. |
+| `/items` | `Pages/Items.razor` | The checklist: search across name, talent, brand, slot, and drop location; rarity, category, and cascading slot/type filters; hide-collected and hidden acquisition-source filters; pending-removal confirmation with **Deactivate** / **Keep**; **Add item** and a per-row edit button opening `ItemEditor.razor`; grouped rows ordered by category and canonical slot/type. Each row is a responsive column layout (checkbox, rarity, name, type, brand or variant, talent, drop location, ProtoTrack link, edit button): one line with a column header above 1100px, two lines with the header below that, and stacked fields with inline labels below 700px. Long values truncate with an ellipsis and keep the full text in a tooltip. Also shows sync status and the refresh button. |
 | `/mods` | `Pages/GearMods.razor` | The gear-mod tracker: one section per group with collapsible headings, a compact header line per mod (wanted count at the right, collected/wanted counts, power percentage, complete marker), and up to three side-by-side copy editors, each with a slider and an editable value box, plus add and remove actions. Mods collapse too, and a **Sort copies by roll** button shows every mod's copies highest first. Every edit saves immediately. |
-| `/settings` | `Pages/Settings.razor` | Application information (version with the update status, catalog item count, last successful sync, and source address) and the per-browser preferences, including the **Light**, **Dark**, and **Follow system** theme choice. |
+| `/settings` | `Pages/Settings.razor` | Application information (version with the update status, catalog item count, last successful sync, and source address) and the per-browser preferences, including the **Light**, **Dark**, and **Follow system** theme choice, the language selector, and the two-listbox hidden acquisition sources setting. |
 | `/error` | `Pages/Error.razor` | Exception handler target: writes a crash report and offers a pre-filled GitHub issue link. |
 | `/not-found` | `Pages/NotFound.razor` | Router fallback. |
 
@@ -247,7 +256,8 @@ to every page in that browser, and a missing or unreadable cookie falls back to 
 default. Preferences never touch catalog, collection, or gear-mod data. Besides the theme and
 language, the checklist's **Hide collected** choice and the mods page's collapsed groups and mods are
 remembered this way, in `d2it.items.hideCollected`, `d2it.mods.collapsedGroups`, and
-`d2it.mods.collapsedMods`.
+`d2it.mods.collapsedMods`. The hidden acquisition sources are stored in
+`d2it.hiddenAcquisitionSources`.
 
 ### Appearance
 
@@ -290,6 +300,15 @@ active UI culture sets the document's `lang` attribute and applies to the intera
 Changing the language forces a full reload, so the static render and the circuit agree. An unknown,
 unsupported, or unreadable cookie falls back to English. Adding a translation is one
 `SupportedCulture` entry plus a resource file for that culture; no component changes are needed.
+
+### Hidden acquisition sources
+
+The acquisition text on an item is a `" · "`-joined list of distinct source titles from ProtoTrack.
+The settings page shows two listboxes: all source titles found in the catalog on the left and the
+hidden ones on the right, with buttons to move selections between them. The hidden set is stored per
+browser in `d2it.hiddenAcquisitionSources`. The checklist hides an item only when it has source
+titles and every one of them is hidden, so an item obtainable from a visible source stays listed, and
+an item with no acquisition text stays visible.
 
 ## Configuration
 

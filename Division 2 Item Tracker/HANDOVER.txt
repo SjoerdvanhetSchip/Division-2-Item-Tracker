@@ -109,6 +109,12 @@ If something does not work
   also attach the newest crash file to an issue at
   https://github.com/SjoerdvanhetSchip/Division-2-Item-Tracker/issues
 
+- Home shows how much you have collected, and Settings has the theme, the language, the version,
+  and the hidden acquisition sources listboxes.
+
+- When an item disappears from the website, it stays in your list. A notice on Items lets you
+  choose "Keep" (keeps it for good) or "Deactivate" (hides it without losing its tick).
+
 - The checklist is empty:
   there may be no internet, or the source is temporarily down. Press
   "Refresh catalog" on the Items page once you are online.
