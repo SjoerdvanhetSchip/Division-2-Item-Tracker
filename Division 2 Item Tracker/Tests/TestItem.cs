@@ -1,4 +1,7 @@
+using Division_2_Item_Tracker.Data;
 using Division_2_Item_Tracker.Models;
+using Division_2_Item_Tracker.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace Division_2_Item_Tracker.Tests;
 
@@ -18,6 +21,7 @@ internal static class TestItem
         string talentDescription = "",
         string attributes = "",
         string acquisition = "",
+        bool hasPerfectVariant = false,
         string sourceUrl = "",
         bool isActive = true,
         bool isUserOwned = false,
@@ -27,7 +31,7 @@ internal static class TestItem
         Guid? id = null)
     {
         DateTime firstSeen = firstSeenUtc ?? DateTime.UtcNow;
-        return new Item
+        Item item = new()
         {
             Id = id ?? Guid.CreateVersion7(),
             SourceId = sourceId,
@@ -36,11 +40,10 @@ internal static class TestItem
             IsUserOwned = isUserOwned,
             Details = new ItemDetail
             {
-                BrandOrVariant = brandOrVariant,
                 TalentName = talentName,
                 TalentDescription = talentDescription,
                 Attributes = attributes,
-                Acquisition = acquisition,
+                HasPerfectVariant = hasPerfectVariant,
                 SourceUrl = sourceUrl
             },
             Classification = new ItemClassification
@@ -60,5 +63,65 @@ internal static class TestItem
                 ? new ItemCollection { CollectedUtc = collected }
                 : null
         };
+
+        if (!string.IsNullOrWhiteSpace(brandOrVariant))
+        {
+            string key = brandOrVariant.Trim();
+            Guid brandId = DeterministicLookupGuid.For("brand", key);
+            item.Details.BrandId = brandId;
+            item.Details.Brand = new ItemBrand { Id = brandId, Key = key };
+        }
+
+        foreach (string title in AcquisitionSources.Split(acquisition))
+        {
+            Guid lookupId = DeterministicLookupGuid.For("source", title);
+            item.Details.AcquisitionLinks.Add(new ItemAcquisitionSource
+            {
+                ItemId = item.Id,
+                AcquisitionSourceId = lookupId,
+                Source = new AcquisitionSource { Id = lookupId, Key = title }
+            });
+        }
+
+        return item;
+    }
+
+    /// <summary>
+    /// Adds an item to a database, reusing lookup rows already stored in this context so shared
+    /// brands and sources are never inserted twice.
+    /// </summary>
+    public static async Task AddAsync(
+        ItemTrackerDbContext db,
+        Item item,
+        CancellationToken cancellationToken = default)
+    {
+        if (item.Details.Brand is { } brand)
+        {
+            ItemBrand? stored = db.ItemBrands.Local.FirstOrDefault(entry => entry.Id == brand.Id)
+                ?? await db.ItemBrands.FirstOrDefaultAsync(entry => entry.Id == brand.Id, cancellationToken);
+            item.Details.Brand = stored ?? brand;
+            item.Details.BrandId = item.Details.Brand.Id;
+            if (stored is null)
+            {
+                db.ItemBrands.Add(brand);
+            }
+        }
+
+        foreach (ItemAcquisitionSource link in item.Details.AcquisitionLinks)
+        {
+            if (link.Source is { } source)
+            {
+                AcquisitionSource? stored = db.AcquisitionSources.Local.FirstOrDefault(entry => entry.Id == source.Id)
+                    ?? await db.AcquisitionSources.FirstOrDefaultAsync(entry => entry.Id == source.Id, cancellationToken);
+                link.Source = stored ?? source;
+                link.AcquisitionSourceId = link.Source.Id;
+                if (stored is null)
+                {
+                    db.AcquisitionSources.Add(source);
+                }
+            }
+        }
+
+        db.Items.Add(item);
     }
 }

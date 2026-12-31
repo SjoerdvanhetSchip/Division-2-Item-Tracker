@@ -56,7 +56,7 @@ public sealed class Item
         : null;
 
     [NotMapped]
-    public string BrandOrVariant => Details.BrandOrVariant;
+    public string BrandOrVariant => Details.Brand?.Key ?? string.Empty;
 
     [NotMapped]
     public string TalentName => Details.TalentName;
@@ -68,7 +68,12 @@ public sealed class Item
     public string Attributes => Details.Attributes;
 
     [NotMapped]
-    public string Acquisition => Details.Acquisition;
+    public string Acquisition => string.Join(
+        " · ",
+        Details.AcquisitionLinks
+            .Select(link => link.Source?.Key)
+            .Where(key => key is not null)
+            .OrderBy(key => key, StringComparer.OrdinalIgnoreCase));
 
     [NotMapped]
     public string SourceUrl => Details.SourceUrl;

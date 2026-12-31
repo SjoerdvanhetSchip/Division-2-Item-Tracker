@@ -22,6 +22,10 @@ public sealed class CatalogSyncService(
     {
         await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
+        Dictionary<string, Guid> brandIds = await LoadBrandIdsAsync(db, cancellationToken);
+        Dictionary<string, Guid> sourceIds = await LoadSourceIdsAsync(db, cancellationToken);
+        EnsureLookups(db, entries, brandIds, sourceIds);
+
         List<Item> storedItems = await LoadCatalogAsync(db, cancellationToken);
         Dictionary<Guid, PendingItemRemoval> pendingByItem = await LoadPendingRemovalsAsync(db, cancellationToken);
         Dictionary<string, Item> byId = storedItems.ToDictionary(item => item.SourceId, StringComparer.Ordinal);
@@ -34,6 +38,11 @@ public sealed class CatalogSyncService(
         foreach (CatalogEntry entry in entries)
         {
             seen.Add(entry.SourceId);
+            Guid? brandId = Lookup(brandIds, entry.BrandOrVariant);
+            List<Guid> entrySourceIds = AcquisitionSources.Split(entry.Acquisition)
+                .Select(title => sourceIds[title])
+                .ToList();
+
             if (byId.TryGetValue(entry.SourceId, out Item? item))
             {
                 ClearPendingRemoval(db, pendingByItem, item.Id);
@@ -43,7 +52,7 @@ public sealed class CatalogSyncService(
                 }
 
                 RemoveFromNameIndex(byName, item);
-                if (Apply(item, entry, now))
+                if (Apply(item, entry, now, brandId, entrySourceIds))
                 {
                     updated++;
                 }
@@ -60,13 +69,13 @@ public sealed class CatalogSyncService(
                 candidate.SourceId = entry.SourceId;
                 byId[entry.SourceId] = candidate;
                 ClearPendingRemoval(db, pendingByItem, candidate.Id);
-                Apply(candidate, entry, now);
+                Apply(candidate, entry, now, brandId, entrySourceIds);
                 candidate.IsActive = true;
                 updated++;
                 continue;
             }
 
-            db.Items.Add(CreateItem(entry, now));
+            db.Items.Add(CreateItem(entry, now, brandId, entrySourceIds));
             added++;
         }
 
@@ -119,9 +128,63 @@ public sealed class CatalogSyncService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    private static async Task<Dictionary<string, Guid>> LoadBrandIdsAsync(
+        ItemTrackerDbContext db,
+        CancellationToken cancellationToken) =>
+        (await db.ItemBrands.AsNoTracking().ToListAsync(cancellationToken))
+        .ToDictionary(brand => brand.Key, brand => brand.Id, StringComparer.OrdinalIgnoreCase);
+
+    private static async Task<Dictionary<string, Guid>> LoadSourceIdsAsync(
+        ItemTrackerDbContext db,
+        CancellationToken cancellationToken) =>
+        (await db.AcquisitionSources.AsNoTracking().ToListAsync(cancellationToken))
+        .ToDictionary(source => source.Key, source => source.Id, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Keeps existing lookup rows (including the deterministic ids written by the migration) and
+    /// inserts rows for keys that appear for the first time. Lookup rows are never deleted when an
+    /// item stops using them, so a returning source keeps its id and hidden-source preference.
+    /// </summary>
+    private static void EnsureLookups(
+        ItemTrackerDbContext db,
+        IEnumerable<CatalogEntry> entries,
+        Dictionary<string, Guid> brandIds,
+        Dictionary<string, Guid> sourceIds)
+    {
+        foreach (CatalogEntry entry in entries)
+        {
+            if (!string.IsNullOrWhiteSpace(entry.BrandOrVariant))
+            {
+                string key = entry.BrandOrVariant.Trim();
+                if (!brandIds.ContainsKey(key))
+                {
+                    ItemBrand brand = new() { Id = Guid.CreateVersion7(), Key = key };
+                    db.ItemBrands.Add(brand);
+                    brandIds.Add(key, brand.Id);
+                }
+            }
+
+            foreach (string title in AcquisitionSources.Split(entry.Acquisition))
+            {
+                if (!sourceIds.ContainsKey(title))
+                {
+                    AcquisitionSource source = new() { Id = Guid.CreateVersion7(), Key = title };
+                    db.AcquisitionSources.Add(source);
+                    sourceIds.Add(title, source.Id);
+                }
+            }
+        }
+    }
+
+    private static Guid? Lookup(Dictionary<string, Guid> ids, string key) =>
+        !string.IsNullOrWhiteSpace(key) && ids.TryGetValue(key.Trim(), out Guid id)
+            ? id
+            : null;
+
     private static async Task<List<Item>> LoadCatalogAsync(ItemTrackerDbContext db, CancellationToken cancellationToken) =>
         await db.Items
-            .Include(item => item.Details)
+            .Include(item => item.Details).ThenInclude(detail => detail.Brand)
+            .Include(item => item.Details).ThenInclude(detail => detail.AcquisitionLinks).ThenInclude(link => link.Source)
             .Include(item => item.Classification)
             .Include(item => item.SyncState)
             .ToListAsync(cancellationToken);
@@ -143,41 +206,53 @@ public sealed class CatalogSyncService(
         }
     }
 
-    private static Item CreateItem(CatalogEntry entry, DateTime now) => new()
+    private static Item CreateItem(CatalogEntry entry, DateTime now, Guid? brandId, IReadOnlyList<Guid> sourceIds)
     {
-        SourceId = entry.SourceId,
-        Name = entry.Name,
-        IsActive = true,
-        Details = new ItemDetail
+        Item item = new()
         {
-            BrandOrVariant = entry.BrandOrVariant,
-            TalentName = entry.TalentName,
-            TalentDescription = entry.TalentDescription,
-            Attributes = entry.Attributes,
-            Acquisition = entry.Acquisition,
-            SourceUrl = entry.SourceUrl
-        },
-        Classification = new ItemClassification
-        {
-            RarityId = CatalogLookup.RarityId(entry.Rarity),
-            CategoryId = CatalogLookup.CategoryId(entry.Category),
-            Slot = entry.Slot,
-            GearSlotId = entry.GearSlot is { } gearSlot ? CatalogLookup.GearSlotId(gearSlot) : null,
-            WeaponTypeId = entry.WeaponType is { } weaponType ? CatalogLookup.WeaponTypeId(weaponType) : null
-        },
-        SyncState = new ItemSyncState
-        {
-            FirstSeenUtc = now,
-            LastSyncedUtc = now
-        }
-    };
+            SourceId = entry.SourceId,
+            Name = entry.Name,
+            IsActive = true,
+            Details = new ItemDetail
+            {
+                BrandId = brandId,
+                TalentName = entry.TalentName,
+                TalentDescription = entry.TalentDescription,
+                Attributes = entry.Attributes,
+                HasPerfectVariant = IsPerfectVariant(entry.TalentName),
+                SourceUrl = entry.SourceUrl
+            },
+            Classification = new ItemClassification
+            {
+                RarityId = CatalogLookup.RarityId(entry.Rarity),
+                CategoryId = CatalogLookup.CategoryId(entry.Category),
+                Slot = entry.Slot,
+                GearSlotId = entry.GearSlot is { } gearSlot ? CatalogLookup.GearSlotId(gearSlot) : null,
+                WeaponTypeId = entry.WeaponType is { } weaponType ? CatalogLookup.WeaponTypeId(weaponType) : null
+            },
+            SyncState = new ItemSyncState
+            {
+                FirstSeenUtc = now,
+                LastSyncedUtc = now
+            }
+        };
+        SetAcquisitionLinks(item, sourceIds);
+        return item;
+    }
 
-    private static bool Apply(Item item, CatalogEntry entry, DateTime now)
+    private static bool Apply(
+        Item item,
+        CatalogEntry entry,
+        DateTime now,
+        Guid? brandId,
+        IReadOnlyList<Guid> sourceIds)
     {
         Guid rarityId = CatalogLookup.RarityId(entry.Rarity);
         Guid categoryId = CatalogLookup.CategoryId(entry.Category);
         Guid? gearSlotId = entry.GearSlot is { } gearSlot ? CatalogLookup.GearSlotId(gearSlot) : null;
         Guid? weaponTypeId = entry.WeaponType is { } weaponType ? CatalogLookup.WeaponTypeId(weaponType) : null;
+        HashSet<Guid> desiredSources = new HashSet<Guid>(sourceIds);
+        HashSet<Guid> currentSources = new HashSet<Guid>(item.Details.AcquisitionLinks.Select(link => link.AcquisitionSourceId));
 
         bool changed = item.Name != entry.Name
                        || item.Classification.RarityId != rarityId
@@ -185,11 +260,11 @@ public sealed class CatalogSyncService(
                        || item.Slot != entry.Slot
                        || item.Classification.GearSlotId != gearSlotId
                        || item.Classification.WeaponTypeId != weaponTypeId
-                       || item.Details.BrandOrVariant != entry.BrandOrVariant
+                       || item.Details.BrandId != brandId
                        || item.Details.TalentName != entry.TalentName
                        || item.Details.TalentDescription != entry.TalentDescription
                        || item.Details.Attributes != entry.Attributes
-                       || item.Details.Acquisition != entry.Acquisition
+                       || !desiredSources.SetEquals(currentSources)
                        || item.Details.SourceUrl != entry.SourceUrl;
 
         item.Name = entry.Name;
@@ -198,16 +273,35 @@ public sealed class CatalogSyncService(
         item.Classification.Slot = entry.Slot;
         item.Classification.GearSlotId = gearSlotId;
         item.Classification.WeaponTypeId = weaponTypeId;
-        item.Details.BrandOrVariant = entry.BrandOrVariant;
+        item.Details.BrandId = brandId;
         item.Details.TalentName = entry.TalentName;
         item.Details.TalentDescription = entry.TalentDescription;
         item.Details.Attributes = entry.Attributes;
-        item.Details.Acquisition = entry.Acquisition;
         item.Details.SourceUrl = entry.SourceUrl;
         item.SyncState.LastSyncedUtc = now;
+        if (!desiredSources.SetEquals(currentSources))
+        {
+            SetAcquisitionLinks(item, sourceIds);
+        }
 
         return changed;
     }
+
+    private static void SetAcquisitionLinks(Item item, IReadOnlyList<Guid> sourceIds)
+    {
+        item.Details.AcquisitionLinks.Clear();
+        foreach (Guid sourceId in sourceIds.Distinct())
+        {
+            item.Details.AcquisitionLinks.Add(new ItemAcquisitionSource
+            {
+                ItemId = item.Id,
+                AcquisitionSourceId = sourceId
+            });
+        }
+    }
+
+    private static bool IsPerfectVariant(string talentName) =>
+        talentName.StartsWith("Perfect ", StringComparison.OrdinalIgnoreCase);
 
     private static Dictionary<NameKey, List<Item>> BuildNameIndex(IEnumerable<Item> items)
     {
