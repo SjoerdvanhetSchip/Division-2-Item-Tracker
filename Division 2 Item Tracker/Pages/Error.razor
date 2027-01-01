@@ -15,11 +15,11 @@
 @if (_report is not null)
 {
     <p>
-        @Localizer["ReportHint"]
         <a href="@_report.IssueUrl.AbsoluteUri" target="_blank" rel="noreferrer">@Localizer["ReportLink"]</a>
     </p>
     @if (_report.FilePath is not null)
     {
+        <p>@Localizer["ReportHint"]</p>
         <p class="form-text">@Localizer["ReportFile", _report.FilePath]</p>
     }
 }
@@ -36,7 +36,8 @@
                 error,
                 "Request",
                 Path.GetDirectoryName(Database.DataSourcePath),
-                UpdateSettings.Value.Repository);
+                UpdateSettings.Value.Repository,
+                TimeProvider.System);
         }
     }
 

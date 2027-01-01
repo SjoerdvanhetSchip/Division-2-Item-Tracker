@@ -10,6 +10,48 @@ using Microsoft.Extensions.Options;
 
 DatabaseLocation? database = null;
 WebApplicationBuilder? builder = null;
+Exception? reported = null;
+string context = "Startup";
+
+void CaptureUnhandled(Exception exception, string unhandledContext)
+{
+    if (ReferenceEquals(exception, reported))
+    {
+        return;
+    }
+
+    try
+    {
+        string repository = builder?.Configuration.GetValue<string>(UpdateOptions.RepositoryKey)
+            ?? new UpdateOptions().Repository;
+        CrashReport report = CrashReporter.Capture(
+            exception,
+            unhandledContext,
+            database is null ? null : Path.GetDirectoryName(database.DataSourcePath),
+            repository,
+            TimeProvider.System);
+
+        Console.Error.WriteLine("Division 2 Item Tracker encountered an unhandled failure.");
+        Console.Error.WriteLine($"Report: {report.FilePath ?? "(could not be written)"}");
+        Console.Error.WriteLine($"Report this on GitHub: {report.IssueUrl}");
+    }
+    catch (Exception)
+    {
+        // A crash handler must never replace the original failure.
+    }
+}
+
+AppDomain.CurrentDomain.UnhandledException += (_, eventArgs) =>
+{
+    Exception exception = eventArgs.ExceptionObject as Exception
+        ?? new InvalidOperationException("An unhandled non-exception object was thrown.");
+    CaptureUnhandled(exception, "Unhandled");
+};
+TaskScheduler.UnobservedTaskException += (_, eventArgs) =>
+{
+    CaptureUnhandled(eventArgs.Exception, "Unhandled");
+    eventArgs.SetObserved();
+};
 
 try
 {
@@ -130,20 +172,26 @@ try
         }
     }
 
+    context = "Shutdown";
     await app.WaitForShutdownAsync();
 }
 catch (Exception exception)
 {
-    string repository = builder?.Configuration["Updates:Repository"] ?? new UpdateOptions().Repository;
+    string repository = builder?.Configuration.GetValue<string>(UpdateOptions.RepositoryKey)
+        ?? new UpdateOptions().Repository;
     CrashReport report = CrashReporter.Capture(
         exception,
-        "Startup",
+        context,
         database is null ? null : Path.GetDirectoryName(database.DataSourcePath),
-        repository);
+        repository,
+        TimeProvider.System);
 
-    Console.Error.WriteLine("Division 2 Item Tracker could not start.");
+    Console.Error.WriteLine(context == "Startup"
+        ? "Division 2 Item Tracker could not start."
+        : "Division 2 Item Tracker stopped with an error.");
     Console.Error.WriteLine($"Report: {report.FilePath ?? "(could not be written)"}");
     Console.Error.WriteLine($"Report this on GitHub: {report.IssueUrl}");
 
+    reported = exception;
     throw;
 }

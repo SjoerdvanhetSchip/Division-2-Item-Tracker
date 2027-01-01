@@ -104,9 +104,10 @@ If something does not work
 
 - The app shows an error page or closes right away:
   a crash report was saved as a "crash-....log" file in your data folder
-  (see "Your data" above). The error page has a "Report this on GitHub"
-  link that opens an issue with the details already filled in. You can
-  also attach the newest crash file to an issue at
+  (see "Your data" above), or in the Windows temporary folder when your
+  data folder could not be written. The error page has a "Report this on
+  GitHub" link that opens an issue with the details already filled in.
+  You can also attach the newest crash file to an issue at
   https://github.com/SjoerdvanhetSchip/Division-2-Item-Tracker/issues
 
 - The checklist is empty:

@@ -16,6 +16,13 @@ public static class GitHubIssueLink
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ArgumentNullException.ThrowIfNull(body);
 
+        string[] parts = repository.Split('/');
+        if (parts.Length != 2 || parts.Any(part => part.Length == 0 ||
+            part.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('.' or '_' or '-'))))
+        {
+            throw new ArgumentException("Repository must be in 'owner/name' form.", nameof(repository));
+        }
+
         string bounded = body.Length > MaximumBodyLength
             ? string.Concat(body.AsSpan(0, MaximumBodyLength), "\n... (truncated)")
             : body;

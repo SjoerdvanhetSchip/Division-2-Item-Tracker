@@ -42,9 +42,15 @@ public sealed class GitHubIssueLinkTests
     }
 
     [Fact]
-    public void Build_RepositoryWithoutCommentsUrl_Throws()
+    public void Build_BlankRepository_Throws()
     {
         Assert.Throws<ArgumentException>(() => GitHubIssueLink.Build(" ", "Crash", "body"));
+    }
+
+    [Fact]
+    public void Build_MalformedRepository_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => GitHubIssueLink.Build("owner/name\ninjected", "Crash", "body"));
     }
 
     private static (string Title, string Body) ReadParameters(Uri url)
