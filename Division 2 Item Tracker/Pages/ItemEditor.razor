@@ -212,6 +212,7 @@
     private List<Guid> _selectedSourceIds = [];
     private List<string> _stagedNewSources = [];
     private IReadOnlyList<ItemBrand> _brands = [];
+    private ItemCategory? _brandsCategory;
     private IReadOnlyList<AcquisitionSource> _sources = [];
 
     private int AcquisitionCount => _selectedSourceIds.Count + _stagedNewSources.Count;
@@ -230,7 +231,7 @@
         }
     }
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
         if (_isInitialized && ReferenceEquals(_loadedItem, Item))
         {
@@ -245,6 +246,20 @@
         _slot = Item?.Slot ?? string.Empty;
         _gearSlotKey = Item?.GearSlot?.ToString() ?? string.Empty;
         _weaponTypeKey = Item?.WeaponType?.ToString() ?? string.Empty;
+        if (_brandsCategory != _category)
+        {
+            _brandLoadError = null;
+            try
+            {
+                await LoadBrandsAsync();
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                _brands = [];
+                _brandLoadError = Localizer["CouldNotLoadLookups", exception.Message].Value;
+            }
+        }
+
         _brandKey = BrandValue(Item?.BrandOrVariant ?? string.Empty);
         _hasPerfectVariant = Item?.Details.HasPerfectVariant ?? false;
         _talentName = Item?.TalentName ?? string.Empty;
@@ -275,9 +290,16 @@
 
     private async Task LoadBrandsAsync()
     {
-        _brands = _category == ItemCategory.Other
-            ? []
-            : await Catalog.GetBrandLookupsAsync(CancellationToken, _category);
+        try
+        {
+            _brands = _category == ItemCategory.Other
+                ? []
+                : await Catalog.GetBrandLookupsAsync(CancellationToken, _category);
+        }
+        finally
+        {
+            _brandsCategory = _category;
+        }
     }
 
     private string BrandValue(string key) =>
@@ -315,7 +337,7 @@
 
     private async Task OnKeyDownAsync(KeyboardEventArgs args)
     {
-        if (args.Key == "Escape")
+        if (args.Key == "Escape" && !_isPickerOpen)
         {
             await CancelAsync();
         }

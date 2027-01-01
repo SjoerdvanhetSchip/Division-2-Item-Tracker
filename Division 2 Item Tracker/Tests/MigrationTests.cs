@@ -327,6 +327,48 @@ public sealed class MigrationTests
     }
 
     [Fact]
+    public async Task Migrate_OtherCategoryItemWithLegacyBrand_ClearsItsBrandAndKeepsGearBrands()
+    {
+        string path = CreateTempPath();
+        try
+        {
+            await CreateOtherCategoryBrandDatabaseAsync(path);
+
+            await using (ItemTrackerDbContext db = CreateContext(path))
+            {
+                await DatabaseInitializer.InitializeAsync(db);
+            }
+
+            await using (ItemTrackerDbContext verify = CreateContext(path))
+            {
+                List<ItemBrand> brands = await verify.ItemBrands.ToListAsync();
+                Assert.Equal(2, brands.Count);
+                Assert.All(brands, brand => Assert.Equal(CatalogLookup.CategoryId(ItemCategory.Gear), brand.CategoryId));
+                Assert.Equal(
+                    DeterministicLookupGuid.ForBrand("Gear", "Fox"),
+                    brands.Single(brand => brand.Key == "Fox").Id);
+                Assert.Equal(
+                    DeterministicLookupGuid.ForBrand("Gear", "Orphan"),
+                    brands.Single(brand => brand.Key == "Orphan").Id);
+
+                Item gear = await verify.Items
+                    .Include(item => item.Details)
+                    .SingleAsync(item => item.SourceId == "other-gear-fox");
+                Assert.Equal(DeterministicLookupGuid.ForBrand("Gear", "Fox"), gear.Details.BrandId);
+
+                Dictionary<string, string> brandByItem = await ReadItemBrandIdsAsync(path);
+                KeyValuePair<string, string> mapped = Assert.Single(brandByItem);
+                Assert.Equal(gear.Id.ToString("D"), mapped.Key);
+                Assert.Equal(DeterministicLookupGuid.ForBrand("Gear", "Fox").ToString("D"), mapped.Value);
+            }
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task Migrate_FreshDatabase_EnforcesCategoryScopedBrandUniquenessAndDeterministicIds()
     {
         string path = CreateTempPath();
@@ -603,6 +645,52 @@ public sealed class MigrationTests
                 ('00000001-0000-7000-8000-000000000003', '2026-09-01 07:00:00', '2026-10-01 08:00:00');
             INSERT INTO "ItemCollections" ("ItemId", "CollectedUtc") VALUES
                 ('00000001-0000-7000-8000-000000000001', '2026-10-01 08:30:00');
+            """;
+        await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
+    /// Creates the schema immediately before category-keyed brands with Other-category items that
+    /// still carry a legacy BrandId, one sharing a brand with a Gear item and one using an
+    /// otherwise unreferenced brand.
+    /// </summary>
+    private static async Task CreateOtherCategoryBrandDatabaseAsync(string path)
+    {
+        await using (ItemTrackerDbContext db = CreateContext(path))
+        {
+            await db.Database.MigrateAsync("20261231210000_NormalizeBrandsAndAcquisition");
+        }
+
+        string foxId = DeterministicLookupGuid.For("brand", "Fox").ToString("D");
+        string orphanId = DeterministicLookupGuid.For("brand", "Orphan").ToString("D");
+        await using SqliteConnection connection = new SqliteConnection($"Data Source={path};Pooling=False");
+        await connection.OpenAsync();
+        await using SqliteCommand command = connection.CreateCommand();
+        command.CommandText =
+            $"""
+            INSERT INTO "ItemBrands" ("Id", "Key") VALUES
+                ('{foxId}', 'Fox'),
+                ('{orphanId}', 'Orphan');
+            INSERT INTO "Items" ("Id", "SourceId", "Name", "IsActive", "IsUserOwned") VALUES
+                ('00000001-0000-7000-8000-000000000001', 'other-gear-fox', 'Gear Fox', 1, 0),
+                ('00000001-0000-7000-8000-000000000002', 'other-legacy-fox', 'Other Fox', 1, 0),
+                ('00000001-0000-7000-8000-000000000003', 'other-legacy-orphan', 'Other Orphan', 1, 0);
+            INSERT INTO "ItemDetails" ("ItemId", "BrandId", "TalentName", "TalentDescription",
+                "Attributes", "HasPerfectVariant", "SourceUrl") VALUES
+                ('00000001-0000-7000-8000-000000000001', '{foxId}', '', '', '', 0, ''),
+                ('00000001-0000-7000-8000-000000000002', '{foxId}', '', '', '', 0, ''),
+                ('00000001-0000-7000-8000-000000000003', '{orphanId}', '', '', '', 0, '');
+            INSERT INTO "ItemClassifications" ("ItemId", "RarityId", "CategoryId", "Slot", "GearSlotId", "WeaponTypeId") VALUES
+                ('00000001-0000-7000-8000-000000000001', '01000001-0000-7000-8000-000000000001',
+                 '01000002-0000-7000-8000-000000000000', 'Chest', '01000003-0000-7000-8000-000000000002', NULL),
+                ('00000001-0000-7000-8000-000000000002', '01000001-0000-7000-8000-000000000001',
+                 '01000002-0000-7000-8000-000000000002', 'Crossbow', NULL, NULL),
+                ('00000001-0000-7000-8000-000000000003', '01000001-0000-7000-8000-000000000001',
+                 '01000002-0000-7000-8000-000000000002', 'Crossbow', NULL, NULL);
+            INSERT INTO "ItemSyncStates" ("ItemId", "FirstSeenUtc", "LastSyncedUtc") VALUES
+                ('00000001-0000-7000-8000-000000000001', '2026-09-01 07:00:00', '2026-10-01 08:00:00'),
+                ('00000001-0000-7000-8000-000000000002', '2026-09-01 07:00:00', '2026-10-01 08:00:00'),
+                ('00000001-0000-7000-8000-000000000003', '2026-09-01 07:00:00', '2026-10-01 08:00:00');
             """;
         await command.ExecuteNonQueryAsync();
     }

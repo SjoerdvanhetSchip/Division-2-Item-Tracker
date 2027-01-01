@@ -35,12 +35,12 @@ namespace Division_2_Item_Tracker.Data.Migrations
 
                 WITH used AS (
                     SELECT d."BrandId",
-                           MAX(CASE WHEN c."Key" IN ('Gear', 'Other') THEN 1 ELSE 0 END) AS "HasGear",
+                           MAX(CASE WHEN c."Key" = 'Gear' THEN 1 ELSE 0 END) AS "HasGear",
                            MAX(CASE WHEN c."Key" = 'Weapon' THEN 1 ELSE 0 END) AS "HasWeapon"
                     FROM "ItemDetails" AS d
                     JOIN "ItemClassifications" AS cl ON cl."ItemId" = d."ItemId"
                     JOIN "ItemCategories" AS c ON c."Id" = cl."CategoryId"
-                    WHERE d."BrandId" IS NOT NULL
+                    WHERE d."BrandId" IS NOT NULL AND c."Key" <> 'Other'
                     GROUP BY d."BrandId"
                 ),
                 targets AS (
@@ -76,7 +76,12 @@ namespace Division_2_Item_Tracker.Data.Migrations
                             FROM "d2it_BrandTargets" AS s
                             WHERE s."BrandId" = d."BrandId" AND s."CategoryKey" = 'Gear'))
                 FROM "ItemDetails" AS d
-                WHERE d."BrandId" IS NOT NULL;
+                WHERE d."BrandId" IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM "ItemClassifications" AS cl
+                      JOIN "ItemCategories" AS c ON c."Id" = cl."CategoryId"
+                      WHERE cl."ItemId" = d."ItemId" AND c."Key" = 'Other');
 
                 UPDATE "ItemDetails" SET "BrandId" = NULL;
 
@@ -98,6 +103,14 @@ namespace Division_2_Item_Tracker.Data.Migrations
                 UPDATE "ItemDetails"
                 SET "BrandId" = (SELECT "NewId" FROM "d2it_ItemBrandMap" WHERE "ItemId" = "ItemDetails"."ItemId")
                 WHERE "ItemId" IN (SELECT "ItemId" FROM "d2it_ItemBrandMap");
+
+                UPDATE "ItemDetails"
+                SET "BrandId" = NULL
+                WHERE "ItemId" IN (
+                    SELECT cl."ItemId"
+                    FROM "ItemClassifications" AS cl
+                    JOIN "ItemCategories" AS c ON c."Id" = cl."CategoryId"
+                    WHERE c."Key" = 'Other');
 
                 DROP TABLE "d2it_BrandTargets";
                 DROP TABLE "d2it_ItemBrandMap";
