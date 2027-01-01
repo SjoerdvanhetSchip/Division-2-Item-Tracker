@@ -1,0 +1,201 @@
+@inject IStringLocalizer<AcquisitionPicker> Localizer
+
+<div @onkeydown:stopPropagation="true">
+    <div class="modal-backdrop picker-backdrop show"></div>
+    <div class="modal picker-modal show d-block" tabindex="-1" role="dialog" aria-modal="true"
+         aria-labelledby="acquisition-picker-title" @onkeydown="OnKeyDownAsync">
+        <div class="modal-dialog modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="acquisition-picker-title">@Localizer["Title"]</h2>
+                    <button type="button" class="btn-close" aria-label="@Localizer["Close"]"
+                            @onclick="CancelAsync"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label" for="acquisition-picker-sources">@Localizer["Sources"]</label>
+                    <select id="acquisition-picker-sources" class="form-select picker-sources-list" multiple size="10"
+                            @bind="_selectedSourceIds" @ref="_sourcesList">
+                        @foreach (AcquisitionSource source in AvailableSources)
+                        {
+                            <option value="@source.Id" @key="source.Id" title="@source.Key">@source.Key</option>
+                        }
+                    </select>
+                    <p class="form-text">@Localizer["MultiSelectHint"]</p>
+
+                    @if (_stagedNames.Count > 0)
+                    {
+                        <div class="staged-sources">
+                            <span class="form-label">@Localizer["StagedSources"]</span>
+                            <ul class="staged-sources-list">
+                                @foreach (string staged in _stagedNames)
+                                {
+                                    <li class="staged-source" @key="staged">
+                                        <span class="staged-source-name" title="@staged">@staged</span>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                                title="@Localizer["RemoveStaged", staged]"
+                                                aria-label="@Localizer["RemoveStaged", staged]"
+                                                @onclick="() => RemoveStaged(staged)">@Localizer["Remove"]</button>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+
+                    @if (_newSourceError is not null)
+                    {
+                        <div class="text-danger small mt-1" role="alert">@_newSourceError</div>
+                    }
+                    <div class="new-source">
+                        <label class="form-label" for="acquisition-picker-new-source">@Localizer["NewSourceName"]</label>
+                        <div class="input-group input-group-sm">
+                            <input id="acquisition-picker-new-source"
+                                   class="form-control @(_newSourceInvalid ? "is-invalid" : null)"
+                                   type="text" placeholder="@Localizer["NewSourcePlaceholder"]"
+                                   value="@_newSourceName" @oninput="OnNewSourceInput"
+                                   @onkeydown="OnNewSourceKeyDown"
+                                   aria-invalid="@(_newSourceInvalid ? "true" : null)"/>
+                            <button type="button" class="btn btn-outline-secondary"
+                                    @onclick="AddSource">@Localizer["NewSource"]</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CancelAsync">
+                        @Localizer["Cancel"]
+                    </button>
+                    <button type="button" class="btn btn-primary" @onclick="ConfirmAsync">
+                        @Localizer["Ok"]
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>The confirmed acquisition choices returned to the item editor.</summary>
+    public sealed record Selection(
+        IReadOnlyList<Guid> SourceIds,
+        IReadOnlyList<string> NewSources);
+
+    /// <summary>Available catalog acquisition sources shown in the multi-select.</summary>
+    [Parameter]
+    public IReadOnlyList<AcquisitionSource> AvailableSources { get; set; } = [];
+
+    /// <summary>Catalog acquisition source ids initially selected.</summary>
+    [Parameter]
+    public IReadOnlyList<Guid> SelectedSourceIds { get; set; } = [];
+
+    /// <summary>New source names staged in the item editor before opening the picker.</summary>
+    [Parameter]
+    public IReadOnlyList<string> StagedNewSources { get; set; } = [];
+
+    /// <summary>Raised with the chosen ids and staged names when the user confirms.</summary>
+    [Parameter]
+    public EventCallback<Selection> OnConfirmed { get; set; }
+
+    /// <summary>Raised when the user closes the picker without applying changes.</summary>
+    [Parameter]
+    public EventCallback OnCancelled { get; set; }
+
+    private ElementReference _sourcesList;
+    private bool _newSourceInvalid;
+    private string? _newSourceError;
+    private string _newSourceName = string.Empty;
+    private string[] _selectedSourceIds = [];
+    private readonly List<string> _stagedNames = [];
+
+    protected override void OnInitialized()
+    {
+        _selectedSourceIds = SelectedSourceIds.Select(id => id.ToString()).ToArray();
+        _stagedNames.AddRange(StagedNewSources);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _sourcesList.FocusAsync();
+        }
+    }
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            await CancelAsync();
+        }
+    }
+
+    private void OnNewSourceInput(ChangeEventArgs args)
+    {
+        _newSourceName = args.Value?.ToString() ?? string.Empty;
+        if (_newSourceInvalid)
+        {
+            _newSourceInvalid = false;
+            _newSourceError = null;
+        }
+    }
+
+    private void OnNewSourceKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+        {
+            AddSource();
+        }
+    }
+
+    private bool SourcesContain(string key) =>
+        AvailableSources.Any(source => string.Equals(source.Key, key, StringComparison.OrdinalIgnoreCase))
+        || _stagedNames.Any(staged => string.Equals(staged, key, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Stages a new source name locally; only confirming the picker returns it to the editor.</summary>
+    private void AddSource()
+    {
+        _newSourceInvalid = false;
+        _newSourceError = null;
+        string trimmed = _newSourceName.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            _newSourceInvalid = true;
+            _newSourceError = Localizer["NewSourceRequired"].Value;
+            return;
+        }
+
+        if (SourcesContain(trimmed))
+        {
+            _newSourceInvalid = true;
+            _newSourceError = Localizer["DuplicateSource", trimmed].Value;
+            return;
+        }
+
+        _stagedNames.Add(trimmed);
+        _newSourceName = string.Empty;
+    }
+
+    private void RemoveStaged(string staged) => _stagedNames.Remove(staged);
+
+    private static List<Guid> ParseSourceIds(IEnumerable<string> values)
+    {
+        List<Guid> ids = [];
+        foreach (string value in values)
+        {
+            if (Guid.TryParse(value, out Guid id) && !ids.Contains(id))
+            {
+                ids.Add(id);
+            }
+        }
+
+        return ids;
+    }
+
+    private async Task ConfirmAsync()
+    {
+        await OnConfirmed.InvokeAsync(new Selection(ParseSourceIds(_selectedSourceIds), [.. _stagedNames]));
+    }
+
+    private async Task CancelAsync()
+    {
+        await OnCancelled.InvokeAsync();
+    }
+}

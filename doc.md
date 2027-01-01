@@ -154,7 +154,8 @@ The old integer ids are gone.
 | Table | Purpose |
 |-------|---------|
 | `ItemRarities`, `ItemCategories`, `GearSlots`, `WeaponTypes` | Seeded lookups: fixed GUID, the C# enum name as the unique stable `Key`, and a `SortOrder`. |
-| `ItemBrands`, `AcquisitionSources` | Lookup tables populated from ProtoTrack: GUID `Id` and unique `Key` for brand or variant values and acquisition source titles. |
+| `ItemBrands` | Category-keyed brand/variant lookup populated from ProtoTrack: GUID `Id`, `CategoryId` (Gear or Weapon), and a unique `(CategoryId, Key)` pair. |
+| `AcquisitionSources` | Lookup table populated from ProtoTrack: GUID `Id` and unique `Key` for acquisition source titles. |
 | `Items` | One row per exotic or named item: `Id` (GUID), the unique `SourceId`, `Name`, `IsActive`, and `IsUserOwned`. |
 | `ItemDetails` | 1:1 with an item (`ItemId` is the primary key): nullable `BrandId` FK to `ItemBrands`, `HasPerfectVariant`, talent name and description, attributes, and source URL. |
 | `ItemAcquisitionSources` | GUID `Id` with `ItemId` and `AcquisitionSourceId` FKs and a unique pair: links an item to each of its acquisition sources. |
@@ -327,9 +328,12 @@ listed, and an item with no acquisition text stays visible.
 The **Add item** button and each row's edit button open `Pages/ItemEditor.razor`. The modal shows
 classification fields only for the chosen category: Gear slot and Raw slot for Gear, Weapon type and
 Raw slot for Weapons, and neither for Other. Choosing a canonical slot or type fills Raw slot with
-its display label, which can still be overridden. Brand or variant is a select of catalog brands,
-acquisition is a multi-selection of catalog sources with a **New source** button that stages a name
-until **Save** (so **Cancel** creates no lookup row), and a **Has perfect variant** checkbox records
+its display label, which can still be overridden. Brand or variant is a select filtered by the
+chosen category (Gear brands, Weapon variants, none for Other; changing category clears it).
+Acquisition is chosen in a dedicated **Acquisition sources** modal opened from the editor by a
+button showing the current selection count: it offers a multi-select of catalog sources and a
+**New source** button that stages a name until **Save** (so **Cancel** creates no lookup row).
+A **Has perfect variant** checkbox records
 whether the talent has a perfect variant (seeded from a talent name starting with `Perfect ` on
 insert, then user-controlled). There is no source URL
 field: `ItemUrlBuilder` derives it from rarity, category, and the item name in the same shape
@@ -482,7 +486,7 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.404, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 390 tests covering the atlas locator, JSON
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 402 tests covering the atlas locator, JSON
   parser classification, the page guard, sync upsert/deactivation/classification and source-id
   adoption, the checklist filters (including the search-triggered reveal of collected items) and
   group ordering, the hover-detail attribute splitting and wiki URL encoding, the dashboard summary

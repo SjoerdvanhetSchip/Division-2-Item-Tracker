@@ -101,7 +101,12 @@ public sealed class ItemTrackerDbContext : DbContext
         brand.ToTable("ItemBrands");
         brand.Property(lookup => lookup.Id).HasConversion<string>().HasColumnType("TEXT").ValueGeneratedNever();
         brand.Property(lookup => lookup.Key).HasMaxLength(200).IsRequired();
-        brand.HasIndex(lookup => lookup.Key).IsUnique();
+        brand.Property(lookup => lookup.CategoryId).HasConversion<string>().HasColumnType("TEXT");
+        brand.HasIndex(lookup => new { lookup.CategoryId, lookup.Key }).IsUnique();
+        brand.HasOne(lookup => lookup.Category)
+            .WithMany()
+            .HasForeignKey(lookup => lookup.CategoryId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         EntityTypeBuilder<AcquisitionSource> acquisitionSource = modelBuilder.Entity<AcquisitionSource>();
         acquisitionSource.ToTable("AcquisitionSources");

@@ -22,7 +22,7 @@ public sealed class CatalogSyncService(
     {
         await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
-        Dictionary<string, Guid> brandIds = await LoadBrandIdsAsync(db, cancellationToken);
+        Dictionary<Guid, Dictionary<string, Guid>> brandIds = await LoadBrandIdsAsync(db, cancellationToken);
         Dictionary<string, Guid> sourceIds = await LoadSourceIdsAsync(db, cancellationToken);
         EnsureLookups(db, entries, brandIds, sourceIds);
 
@@ -38,7 +38,7 @@ public sealed class CatalogSyncService(
         foreach (CatalogEntry entry in entries)
         {
             seen.Add(entry.SourceId);
-            Guid? brandId = Lookup(brandIds, entry.BrandOrVariant);
+            Guid? brandId = LookupBrand(brandIds, entry.Category, entry.BrandOrVariant);
             List<Guid> entrySourceIds = AcquisitionSources.Split(entry.Acquisition)
                 .Select(title => sourceIds[title])
                 .ToList();
@@ -128,11 +128,24 @@ public sealed class CatalogSyncService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private static async Task<Dictionary<string, Guid>> LoadBrandIdsAsync(
+    private static async Task<Dictionary<Guid, Dictionary<string, Guid>>> LoadBrandIdsAsync(
         ItemTrackerDbContext db,
-        CancellationToken cancellationToken) =>
-        (await db.ItemBrands.AsNoTracking().ToListAsync(cancellationToken))
-        .ToDictionary(brand => brand.Key, brand => brand.Id, StringComparer.OrdinalIgnoreCase);
+        CancellationToken cancellationToken)
+    {
+        Dictionary<Guid, Dictionary<string, Guid>> byCategory = [];
+        foreach (ItemBrand brand in await db.ItemBrands.AsNoTracking().ToListAsync(cancellationToken))
+        {
+            if (!byCategory.TryGetValue(brand.CategoryId, out Dictionary<string, Guid>? byKey))
+            {
+                byKey = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+                byCategory.Add(brand.CategoryId, byKey);
+            }
+
+            byKey[brand.Key] = brand.Id;
+        }
+
+        return byCategory;
+    }
 
     private static async Task<Dictionary<string, Guid>> LoadSourceIdsAsync(
         ItemTrackerDbContext db,
@@ -142,25 +155,40 @@ public sealed class CatalogSyncService(
 
     /// <summary>
     /// Keeps existing lookup rows (including the deterministic ids written by the migration) and
-    /// inserts rows for keys that appear for the first time. Lookup rows are never deleted when an
-    /// item stops using them, so a returning source keeps its id and hidden-source preference.
+    /// inserts rows for keys that appear for the first time. Brands are scoped to the Gear or Weapon
+    /// category of the entry, so the same text in both categories gets separate rows. Lookup rows
+    /// are never deleted when an item stops using them, so a returning source keeps its id and
+    /// hidden-source preference.
     /// </summary>
     private static void EnsureLookups(
         ItemTrackerDbContext db,
         IEnumerable<CatalogEntry> entries,
-        Dictionary<string, Guid> brandIds,
+        Dictionary<Guid, Dictionary<string, Guid>> brandIds,
         Dictionary<string, Guid> sourceIds)
     {
         foreach (CatalogEntry entry in entries)
         {
-            if (!string.IsNullOrWhiteSpace(entry.BrandOrVariant))
+            if (entry.Category is ItemCategory.Gear or ItemCategory.Weapon
+                && !string.IsNullOrWhiteSpace(entry.BrandOrVariant))
             {
-                string key = entry.BrandOrVariant.Trim();
-                if (!brandIds.ContainsKey(key))
+                Guid categoryId = CatalogLookup.CategoryId(entry.Category);
+                if (!brandIds.TryGetValue(categoryId, out Dictionary<string, Guid>? byKey))
                 {
-                    ItemBrand brand = new() { Id = Guid.CreateVersion7(), Key = key };
+                    byKey = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+                    brandIds.Add(categoryId, byKey);
+                }
+
+                string key = entry.BrandOrVariant.Trim();
+                if (!byKey.ContainsKey(key))
+                {
+                    ItemBrand brand = new()
+                    {
+                        Id = Guid.CreateVersion7(),
+                        Key = key,
+                        CategoryId = categoryId
+                    };
                     db.ItemBrands.Add(brand);
-                    brandIds.Add(key, brand.Id);
+                    byKey.Add(key, brand.Id);
                 }
             }
 
@@ -176,8 +204,14 @@ public sealed class CatalogSyncService(
         }
     }
 
-    private static Guid? Lookup(Dictionary<string, Guid> ids, string key) =>
-        !string.IsNullOrWhiteSpace(key) && ids.TryGetValue(key.Trim(), out Guid id)
+    private static Guid? LookupBrand(
+        Dictionary<Guid, Dictionary<string, Guid>> brandIds,
+        ItemCategory category,
+        string key) =>
+        category is ItemCategory.Gear or ItemCategory.Weapon
+        && !string.IsNullOrWhiteSpace(key)
+        && brandIds.TryGetValue(CatalogLookup.CategoryId(category), out Dictionary<string, Guid>? byKey)
+        && byKey.TryGetValue(key.Trim(), out Guid id)
             ? id
             : null;
 

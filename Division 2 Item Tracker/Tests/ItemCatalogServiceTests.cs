@@ -125,6 +125,50 @@ public sealed class ItemCatalogServiceTests : IDisposable
 
         Assert.Equal([(badgerId, "Badger Tuff"), (raidersId, "Raiders")],
             brands.Select(brand => (brand.Id, brand.Key)));
+        Assert.All(brands, brand =>
+        {
+            Assert.Equal(CatalogLookup.CategoryId(ItemCategory.Weapon), brand.CategoryId);
+            Assert.Equal("Weapon", brand.Category?.Key);
+        });
+    }
+
+    [Fact]
+    public async Task GetBrandLookupsAsync_CategoryFilter_ReturnsOnlyThatCategoryIncludingCategoryLookup()
+    {
+        Guid gearFoxId = await SeedBrandAsync("Fox", ItemCategory.Gear);
+        Guid weaponFoxId = await SeedBrandAsync("Fox", ItemCategory.Weapon);
+        await SeedBrandAsync("Raiders", ItemCategory.Weapon);
+
+        IReadOnlyList<ItemBrand> gear = await CreateService()
+            .GetBrandLookupsAsync(CancellationToken.None, ItemCategory.Gear);
+        IReadOnlyList<ItemBrand> weapon = await CreateService()
+            .GetBrandLookupsAsync(CancellationToken.None, ItemCategory.Weapon);
+
+        ItemBrand gearBrand = Assert.Single(gear);
+        Assert.Equal(gearFoxId, gearBrand.Id);
+        Assert.Equal("Fox", gearBrand.Key);
+        Assert.Equal(CatalogLookup.CategoryId(ItemCategory.Gear), gearBrand.CategoryId);
+        Assert.Equal("Gear", gearBrand.Category?.Key);
+        Assert.Equal(["Fox", "Raiders"], weapon.Select(brand => brand.Key));
+        Assert.Contains(weapon, brand => brand.Id == weaponFoxId);
+    }
+
+    [Fact]
+    public async Task GetBrandsAsync_SameTextInBothCategories_ReturnsBothForAllAndOneWhenFiltered()
+    {
+        Guid gearId = await SeedBrandAsync("Fox", ItemCategory.Gear);
+        Guid weaponId = await SeedBrandAsync("Fox", ItemCategory.Weapon);
+        Assert.NotEqual(gearId, weaponId);
+
+        IReadOnlyList<string> all = await CreateService().GetBrandsAsync(CancellationToken.None);
+        IReadOnlyList<string> gear = await CreateService().GetBrandsAsync(CancellationToken.None, ItemCategory.Gear);
+        IReadOnlyList<string> weapon = await CreateService().GetBrandsAsync(CancellationToken.None, ItemCategory.Weapon);
+        IReadOnlyList<string> other = await CreateService().GetBrandsAsync(CancellationToken.None, ItemCategory.Other);
+
+        Assert.Equal(["Fox", "Fox"], all);
+        Assert.Equal(["Fox"], gear);
+        Assert.Equal(["Fox"], weapon);
+        Assert.Empty(other);
     }
 
     [Fact]
@@ -188,10 +232,15 @@ public sealed class ItemCatalogServiceTests : IDisposable
         return item.Id;
     }
 
-    private async Task<Guid> SeedBrandAsync(string key)
+    private async Task<Guid> SeedBrandAsync(string key, ItemCategory category = ItemCategory.Weapon)
     {
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
-        ItemBrand brand = new() { Id = DeterministicLookupGuid.For("brand", key), Key = key };
+        ItemBrand brand = new()
+        {
+            Id = DeterministicLookupGuid.ForBrand(category.ToString(), key),
+            Key = key,
+            CategoryId = CatalogLookup.CategoryId(category)
+        };
         db.ItemBrands.Add(brand);
         await db.SaveChangesAsync();
         return brand.Id;

@@ -83,16 +83,44 @@ public sealed class LocalizationTests
             localizer["OtherCannotHaveClassification"].Value);
         Assert.Equal("Brand / variant", localizer["Brand"].Value);
         Assert.Equal("Has perfect variant", localizer["HasPerfectVariant"].Value);
-        Assert.Equal("Select multiple sources with Ctrl (Cmd on Mac).", localizer["AcquisitionMultiSelectHint"].Value);
-        Assert.Equal("New source", localizer["NewSource"].Value);
-        Assert.Equal("New source name", localizer["NewSourceName"].Value);
-        Assert.Equal("Source title", localizer["NewSourcePlaceholder"].Value);
-        Assert.Equal("Enter a source name.", localizer["NewSourceRequired"].Value);
-        Assert.Equal("Acquisition source 'Raid' already exists.", localizer["DuplicateSource", "Raid"].Value);
+        Assert.Equal("Acquisition", localizer["Acquisition"].Value);
+        Assert.Equal("Acquisition sources (2)", localizer["AcquisitionSources", 2].Value);
         Assert.Equal("Could not load catalog selections: error", localizer["CouldNotLoadLookups", "error"].Value);
         Assert.True(localizer["SourceUrl"].ResourceNotFound);
         Assert.True(localizer["BrandVariant"].ResourceNotFound);
         Assert.True(localizer["AcquisitionHint"].ResourceNotFound);
+        Assert.True(localizer["AcquisitionMultiSelectHint"].ResourceNotFound);
+        Assert.True(localizer["NewSource"].ResourceNotFound);
+        Assert.True(localizer["NewSourceName"].ResourceNotFound);
+        Assert.True(localizer["NewSourcePlaceholder"].ResourceNotFound);
+        Assert.True(localizer["NewSourceRequired"].ResourceNotFound);
+        Assert.True(localizer["DuplicateSource"].ResourceNotFound);
+    }
+
+    [Fact]
+    public void AcquisitionPickerLocalizer_ResolvesThePickerTexts()
+    {
+        using ServiceProvider provider = new ServiceCollection()
+            .AddLogging()
+            .AddLocalization(options => options.ResourcesPath = "Resources")
+            .BuildServiceProvider();
+
+        IStringLocalizer<AcquisitionPicker> localizer = provider.GetRequiredService<IStringLocalizer<AcquisitionPicker>>();
+
+        Assert.Equal("Acquisition sources", localizer["Title"].Value);
+        Assert.Equal("Close", localizer["Close"].Value);
+        Assert.Equal("Sources", localizer["Sources"].Value);
+        Assert.Equal("Select multiple sources with Ctrl (Cmd on Mac).", localizer["MultiSelectHint"].Value);
+        Assert.Equal("Staged new sources", localizer["StagedSources"].Value);
+        Assert.Equal("New source name", localizer["NewSourceName"].Value);
+        Assert.Equal("Source title", localizer["NewSourcePlaceholder"].Value);
+        Assert.Equal("New source", localizer["NewSource"].Value);
+        Assert.Equal("Enter a source name.", localizer["NewSourceRequired"].Value);
+        Assert.Equal("Acquisition source 'Raid' already exists.", localizer["DuplicateSource", "Raid"].Value);
+        Assert.Equal("Remove", localizer["Remove"].Value);
+        Assert.Equal("Remove staged acquisition source 'Raid'", localizer["RemoveStaged", "Raid"].Value);
+        Assert.Equal("OK", localizer["Ok"].Value);
+        Assert.Equal("Cancel", localizer["Cancel"].Value);
     }
 
     [Fact]

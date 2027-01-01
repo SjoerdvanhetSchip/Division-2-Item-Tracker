@@ -24,9 +24,13 @@ The catalog refreshes automatically when it is older than 24 hours, and on deman
 pending removals with **Deactivate** and **Keep** buttons (keeping one marks it user-owned so a later
 refresh leaves it alone). **Add item** next to **Refresh catalog**, and the edit button beside a
 row's external link, open a modal for changing every item field; saved items are user-owned and
-survive refreshes. Brands and acquisition sources live in GUID-keyed lookup tables linked to items,
-so the editor offers a brand select and a multi-source select; **New source** stages a name and
-creates its lookup row only when you **Save**, so **Cancel** writes nothing. In **Settings**,
+survive refreshes. Brands and acquisition sources live in GUID-keyed lookup tables linked to items.
+The editor's **Brand / variant** select is filtered by the chosen category (Gear brands, Weapon
+variants, no select for **Other**; changing the category clears it). **Acquisition sources (N)**
+shows the current selection count and opens a dedicated picker modal with a multi-select of catalog
+sources and a **New source** input that stages names without writing them; confirming the picker
+updates the editor, and only item **Save** creates staged lookup rows and saves the item atomically,
+so **Cancel** writes nothing. In **Settings**,
 **Manage acquisition sources** opens a wide popup with horizontally scrollable, full-title listboxes
 and three lists (always available, possible hidden, hidden) to hide items by how they are acquired,
 per browser.

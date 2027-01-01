@@ -160,6 +160,13 @@ public sealed class ItemAuthoringService(IDbContextFactory<ItemTrackerDbContext>
             throw new ArgumentException($"Brand '{fields.BrandId}' is not in the lookup table.", nameof(fields));
         }
 
+        if (brand is not null && brand.CategoryId != CatalogLookup.CategoryId(fields.Category))
+        {
+            throw new ArgumentException(
+                $"Brand '{brand.Key}' belongs to {CatalogLookup.ParseCategory(brand.CategoryId)}, not {fields.Category}.",
+                nameof(fields));
+        }
+
         List<AcquisitionSource> existingSources = await db.AcquisitionSources.ToListAsync(cancellationToken);
         Dictionary<Guid, AcquisitionSource> byId = existingSources.ToDictionary(source => source.Id);
         HashSet<string> keys = new HashSet<string>(
