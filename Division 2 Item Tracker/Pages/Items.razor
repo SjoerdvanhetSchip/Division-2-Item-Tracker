@@ -1,5 +1,6 @@
 @page "/items"
 @inject ItemCatalogService Catalog
+@inject ItemAuthoringService Authoring
 @inject CatalogSyncRunner SyncRunner
 @inject TimeProvider Clock
 @inject Preferences PreferenceStore
@@ -23,9 +24,14 @@
             <span>@SyncStatusText</span>
         }
     </div>
-    <button class="btn btn-outline-primary btn-sm" @onclick="RefreshCatalogAsync" disabled="@_isSyncing">
-        @Localizer["RefreshCatalog"]
-    </button>
+    <div class="sync-actions">
+        <button class="btn btn-outline-primary btn-sm" @onclick="RefreshCatalogAsync" disabled="@_isSyncing">
+            @Localizer["RefreshCatalog"]
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" @onclick="OpenAddEditor">
+            @Localizer["AddItem"]
+        </button>
+    </div>
 </div>
 
 @if (!string.IsNullOrWhiteSpace(_message))
@@ -38,6 +44,32 @@
     <div class="alert alert-danger py-2" role="alert">
         <strong>@Localizer["CatalogProblem"]</strong> @_error
     </div>
+}
+
+@if (_pendingItems.Count > 0)
+{
+    <section class="pending-removals" aria-labelledby="pending-removals-heading">
+        <h2 id="pending-removals-heading">@Localizer["PendingRemovalsHeading"]</h2>
+        <p class="pending-removals-hint">@Localizer["PendingRemovalsHint"]</p>
+        <ul class="pending-removals-list">
+            @foreach (Item pending in _pendingItems)
+            {
+                <li class="pending-removals-row" @key="pending.Id">
+                    <span class="pending-removals-name">@pending.Name</span>
+                    <div class="pending-removals-actions">
+                        <button type="button" class="btn btn-outline-danger btn-sm"
+                                @onclick="() => DeactivatePendingAsync(pending)">
+                            @Localizer["Deactivate"]
+                        </button>
+                        <button type="button" class="btn btn-outline-primary btn-sm"
+                                @onclick="() => KeepPendingAsync(pending)">
+                            @Localizer["Keep"]
+                        </button>
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
 }
 
 @if (_items is null)
@@ -129,7 +161,7 @@ else
                 <span class="item-brand">@Localizer["BrandVariant"]</span>
                 <span class="item-talent">@Localizer["Talent"]</span>
                 <span class="item-drop">@Localizer["DropLocation"]</span>
-                <span class="item-link"></span>
+                <span class="item-actions"></span>
             </div>
 
             @foreach (ChecklistGroup group in VisibleGroups)
@@ -166,8 +198,13 @@ else
                                 }
                             </span>
                             <span class="@FieldClass("item-drop", item.Acquisition)" data-label="@Localizer["DropLocation"]" title="@FieldTitle(item.Acquisition)">@FieldText(item.Acquisition)</span>
-                            <a class="item-link" href="@item.SourceUrl" target="_blank" rel="noopener noreferrer"
-                               title="@Localizer["OpenOnProtoTrack", item.Name]">↗</a>
+                            <span class="item-actions">
+                                <button type="button" class="item-edit" title="@Localizer["EditItem", item.Name]"
+                                        aria-label="@Localizer["EditItem", item.Name]"
+                                        @onclick="() => OpenEditEditor(item)">✎</button>
+                                <a class="item-link" href="@item.SourceUrl" target="_blank" rel="noopener noreferrer"
+                                   title="@Localizer["OpenOnProtoTrack", item.Name]">↗</a>
+                            </span>
                             <span class="item-stats">
                                 @if (ItemDetails.HasAttributes(item.Attributes))
                                 {
@@ -206,9 +243,17 @@ else
     }
 }
 
+@if (_isEditorOpen)
+{
+    <ItemEditor Item="_editorItem" CancellationToken="_cancellation.Token"
+                OnSaved="OnEditorSavedAsync" OnCancelled="CloseEditor"/>
+}
+
 @code {
     private readonly CancellationTokenSource _cancellation = new();
     private IReadOnlyList<Item>? _items;
+    private IReadOnlyList<Item> _pendingItems = [];
+    private IReadOnlyList<string> _hiddenSources = [];
     private CatalogSyncState _syncState = new();
     private bool _isSyncing;
     private string? _error;
@@ -219,11 +264,16 @@ else
     private string _typeKey = string.Empty;
     private bool _hideCollected;
     private bool _hideCollectedClearedForSearch;
+    private bool _isEditorOpen;
+    private Item? _editorItem;
     private IJSObjectReference? _itemHoverModule;
 
-    private IReadOnlyList<ItemTypeOption> TypeOptions => _items is null
-        ? []
-        : ChecklistFilter.GetTypeOptions(_items, _category);
+    private IReadOnlyList<Item> VisibleCatalogItems => ChecklistFilter.Apply(
+        _items ?? [],
+        new ItemFilters(HiddenSources: _hiddenSources));
+
+    private IReadOnlyList<ItemTypeOption> TypeOptions =>
+        ChecklistFilter.GetTypeOptions(VisibleCatalogItems, _category);
 
     private bool HasMultipleTypeCategories =>
         TypeOptions.Select(option => option.Category).Distinct().Count() > 1;
@@ -239,9 +289,10 @@ else
         Category: _category,
         Type: SelectedType,
         HideCollected: _hideCollected,
-        Search: _search);
+        Search: _search,
+        HiddenSources: _hiddenSources);
 
-    private IReadOnlyList<Item> FilteredItems => ChecklistFilter.Apply(_items ?? [], CurrentFilters);
+    private IReadOnlyList<Item> FilteredItems => ChecklistFilter.Apply(VisibleCatalogItems, CurrentFilters);
 
     private IReadOnlyList<ChecklistGroup> VisibleGroups => ChecklistGrouping.Group(FilteredItems);
 
@@ -263,6 +314,7 @@ else
     {
         _hideCollected = ViewPreferences.ParseFlag(
             PreferenceStore.Get(ViewPreferences.HideCollectedCookieName, "false"));
+        _hiddenSources = HiddenAcquisitionSources.GetHidden(PreferenceStore);
         _syncState = await Catalog.GetSyncStateAsync(_cancellation.Token);
         await EnsureFreshAsync();
         await ReloadItemsAsync();
@@ -296,7 +348,7 @@ else
         {
             SyncResult result = await SyncRunner.RefreshAsync(_cancellation.Token);
             await ReloadItemsAsync();
-            _message = Localizer["CatalogRefreshed", result.Added, result.Updated, result.Deactivated,
+            _message = Localizer["CatalogRefreshed", result.Added, result.Updated, result.PendingRemovalCount,
                 DisplayText.ItemCount(result.ItemCount)].Value;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -313,6 +365,7 @@ else
     private async Task ReloadItemsAsync()
     {
         _items = await Catalog.GetItemsAsync(_cancellation.Token);
+        _pendingItems = await Catalog.GetPendingRemovalItemsAsync(_cancellation.Token);
         _syncState = await Catalog.GetSyncStateAsync(_cancellation.Token);
         NormalizeTypeAfterCategoryChange();
     }
@@ -320,7 +373,7 @@ else
     private void NormalizeTypeAfterCategoryChange()
     {
         _typeKey = ChecklistFilter
-            .NormalizeType(SelectedType, _items ?? [], _category)?
+            .NormalizeType(SelectedType, VisibleCatalogItems, _category)?
             .Key ?? string.Empty;
     }
 
@@ -365,6 +418,68 @@ else
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _error = Localizer["CouldNotSave", item.Name, exception.Message].Value;
+        }
+    }
+
+    private async Task DeactivatePendingAsync(Item item) => await ResolvePendingAsync(item, keep: false);
+
+    private async Task KeepPendingAsync(Item item) => await ResolvePendingAsync(item, keep: true);
+
+    private async Task ResolvePendingAsync(Item item, bool keep)
+    {
+        _error = null;
+        _message = null;
+        try
+        {
+            if (keep)
+            {
+                await Authoring.KeepPendingAsync(item.Id, _cancellation.Token);
+            }
+            else
+            {
+                await Authoring.DeactivatePendingAsync(item.Id, _cancellation.Token);
+            }
+
+            await ReloadItemsAsync();
+            _message = (keep ? Localizer["KeptPending", item.Name] : Localizer["DeactivatedPending", item.Name]).Value;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = Localizer["CouldNotSave", item.Name, exception.Message].Value;
+        }
+    }
+
+    private void OpenAddEditor()
+    {
+        _editorItem = null;
+        _isEditorOpen = true;
+    }
+
+    private void OpenEditEditor(Item item)
+    {
+        _editorItem = item;
+        _isEditorOpen = true;
+    }
+
+    private void CloseEditor()
+    {
+        _isEditorOpen = false;
+        _editorItem = null;
+    }
+
+    private async Task OnEditorSavedAsync(Item saved)
+    {
+        CloseEditor();
+        _error = null;
+        _message = null;
+        try
+        {
+            await ReloadItemsAsync();
+            _message = Localizer["ItemSaved", saved.Name].Value;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = Localizer["CouldNotSave", saved.Name, exception.Message].Value;
         }
     }
 

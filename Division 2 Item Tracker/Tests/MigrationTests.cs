@@ -55,6 +55,7 @@ public sealed class MigrationTests
             Assert.Equal("Exotic Caches", weapon.Acquisition);
             Assert.Equal("https://prototrack.gg/exotic-gear.php?item=exotic-weapon-a", weapon.SourceUrl);
             Assert.True(weapon.IsActive);
+            Assert.False(weapon.IsUserOwned);
             Assert.Equal(new DateTime(2026, 9, 1, 7, 0, 0), weapon.FirstSeenUtc);
             Assert.Equal(new DateTime(2026, 10, 1, 8, 0, 0), weapon.LastSyncedUtc);
             Assert.Equal(new DateTime(2026, 10, 1, 8, 30, 0), weapon.CollectedUtc);
@@ -73,6 +74,7 @@ public sealed class MigrationTests
 
             Assert.Equal(2, await verify.ItemCollections.CountAsync());
             Assert.Equal(3, await verify.ItemSyncStates.CountAsync());
+            Assert.Empty(await verify.PendingItemRemovals.ToListAsync());
 
             CatalogSyncState state = await verify.SyncStates.SingleAsync();
             Assert.Equal(CatalogSyncState.SingletonId, state.Id);
@@ -117,7 +119,7 @@ public sealed class MigrationTests
                      {
                          "Items", "ItemDetails", "ItemClassifications", "ItemSyncStates", "ItemCollections",
                          "ItemRarities", "ItemCategories", "GearSlots", "WeaponTypes", "SyncStates",
-                         "GearModTargets", "GearModCopies"
+                         "GearModTargets", "GearModCopies", "PendingItemRemovals"
                      })
             {
                 Assert.All(await ReadPrimaryKeyTypesAsync(path, table), type => Assert.Equal("TEXT", type));

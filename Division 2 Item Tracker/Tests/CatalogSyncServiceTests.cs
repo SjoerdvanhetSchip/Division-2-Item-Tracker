@@ -59,34 +59,60 @@ public sealed class CatalogSyncServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task SyncAsync_ItemMissingFromSource_DeactivatesWithoutDeleting()
+    public async Task SyncAsync_ItemMissingFromSource_RecordsPendingRemovalAndKeepsItActive()
     {
         CatalogSyncService service = CreateService();
         await service.SyncAsync(
             [BuildEntry("exotic-weapon-a", "St. Elmo's Engine"), BuildEntry("named-gear-b", "Ammo Dump")],
             CancellationToken.None);
 
+        _clock.Now = _clock.Now.AddDays(1);
         SyncResult result = await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
 
-        Assert.Equal(1, result.Deactivated);
+        Assert.Equal(0, result.Deactivated);
+        Assert.Equal(1, result.PendingRemovalCount);
+        Assert.True(result.HasChanges);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
-        Item inactive = await FullItems(db).SingleAsync(item => item.SourceId == "named-gear-b");
-        Assert.False(inactive.IsActive);
+        Item pending = await FullItems(db).SingleAsync(item => item.SourceId == "named-gear-b");
+        Assert.True(pending.IsActive);
         Assert.Equal(2, await db.Items.CountAsync());
+        PendingItemRemoval removal = await db.PendingItemRemovals.SingleAsync();
+        Assert.Equal(pending.Id, removal.ItemId);
+        Assert.Equal(_clock.Now.UtcDateTime, removal.DetectedUtc);
     }
 
     [Fact]
-    public async Task SyncAsync_ItemReturnsToSource_ReactivatesIt()
+    public async Task SyncAsync_ItemMissingFromTwoConsecutiveRefreshes_KeepsTheOriginalDetectionTime()
+    {
+        CatalogSyncService service = CreateService();
+        await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
+
+        await service.SyncAsync([], CancellationToken.None);
+        DateTime detectedAt = _clock.Now.UtcDateTime;
+        _clock.Now = _clock.Now.AddDays(2);
+        SyncResult second = await service.SyncAsync([], CancellationToken.None);
+
+        Assert.Equal(1, second.PendingRemovalCount);
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        PendingItemRemoval removal = await db.PendingItemRemovals.SingleAsync();
+        Assert.Equal(detectedAt, removal.DetectedUtc);
+    }
+
+    [Fact]
+    public async Task SyncAsync_ItemReturnsToSource_ClearsPendingRemoval()
     {
         CatalogSyncService service = CreateService();
         await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
         await service.SyncAsync([], CancellationToken.None);
 
-        await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
+        SyncResult result = await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
+
+        Assert.Equal(0, result.PendingRemovalCount);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
         Assert.True((await FullItems(db).SingleAsync()).IsActive);
+        Assert.Empty(await db.PendingItemRemovals.ToListAsync());
     }
 
     [Fact]
@@ -240,6 +266,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(0, result.Added);
         Assert.Equal(1, result.Updated);
         Assert.Equal(0, result.Deactivated);
+        Assert.Equal(0, result.PendingRemovalCount);
 
         await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
         Item stored = await FullItems(verify).SingleAsync();
@@ -294,6 +321,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(0, result.Added);
         Assert.Equal(1, result.Updated);
         Assert.Equal(0, result.Deactivated);
+        Assert.Equal(0, result.PendingRemovalCount);
 
         await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
         Item stored = await FullItems(verify).SingleAsync();
@@ -338,7 +366,8 @@ public sealed class CatalogSyncServiceTests : IDisposable
 
         Assert.Equal(1, result.Added);
         Assert.Equal(0, result.Updated);
-        Assert.Equal(2, result.Deactivated);
+        Assert.Equal(0, result.Deactivated);
+        Assert.Equal(2, result.PendingRemovalCount);
 
         await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
         Assert.Equal(3, await verify.Items.CountAsync());
@@ -346,8 +375,9 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.True(inserted.IsActive);
         Assert.Null(inserted.CollectedUtc);
         Item seeded = await FullItems(verify).SingleAsync(item => item.SourceId == "named-gear-dup-a");
-        Assert.False(seeded.IsActive);
+        Assert.True(seeded.IsActive);
         Assert.Equal(collectedAt, seeded.CollectedUtc);
+        Assert.Equal(2, await verify.PendingItemRemovals.CountAsync());
     }
 
     [Fact]
@@ -360,10 +390,12 @@ public sealed class CatalogSyncServiceTests : IDisposable
 
         Assert.Equal(1, result.Added);
         Assert.Equal(0, result.Updated);
-        Assert.Equal(1, result.Deactivated);
+        Assert.Equal(0, result.Deactivated);
+        Assert.Equal(1, result.PendingRemovalCount);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
         Assert.Equal(2, await db.Items.CountAsync());
+        Assert.Equal(1, await db.PendingItemRemovals.CountAsync());
     }
 
     [Fact]
@@ -380,10 +412,12 @@ public sealed class CatalogSyncServiceTests : IDisposable
 
         Assert.Equal(1, result.Added);
         Assert.Equal(0, result.Updated);
-        Assert.Equal(1, result.Deactivated);
+        Assert.Equal(0, result.Deactivated);
+        Assert.Equal(1, result.PendingRemovalCount);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
         Assert.Equal(2, await db.Items.CountAsync());
+        Assert.Equal(1, await db.PendingItemRemovals.CountAsync());
     }
 
     [Fact]
@@ -402,12 +436,154 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(1, result.Added);
         Assert.Equal(1, result.Updated);
         Assert.Equal(0, result.Deactivated);
+        Assert.Equal(0, result.PendingRemovalCount);
 
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
         List<string> ids = await db.Items.Select(item => item.SourceId).ToListAsync();
         Assert.Contains("st-elmo-s-engine", ids);
         Assert.Contains("st-elmo-clone", ids);
         Assert.DoesNotContain("exotic-weapon-old", ids);
+    }
+
+    [Fact]
+    public async Task SyncAsync_UserOwnedItemInSource_LeavesCatalogFieldsAndTimestampsUntouched()
+    {
+        CatalogSyncService service = CreateService();
+        DateTime firstSeen = _clock.Now.UtcDateTime;
+        DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
+        {
+            db.Items.Add(TestItem.Create(
+                sourceId: "exotic-weapon-a",
+                name: "Edited Name",
+                brandOrVariant: "Custom Variant",
+                firstSeenUtc: firstSeen,
+                collectedUtc: collectedAt,
+                isUserOwned: true));
+            await db.SaveChangesAsync();
+        }
+
+        _clock.Now = _clock.Now.AddDays(1);
+        SyncResult result = await service.SyncAsync(
+            [BuildEntry("exotic-weapon-a", "Source Name")],
+            CancellationToken.None);
+
+        Assert.Equal(0, result.Added);
+        Assert.Equal(0, result.Updated);
+        Assert.Equal(0, result.PendingRemovalCount);
+        Assert.False(result.HasChanges);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync();
+        Assert.True(stored.IsUserOwned);
+        Assert.True(stored.IsActive);
+        Assert.Equal("Edited Name", stored.Name);
+        Assert.Equal("Custom Variant", stored.BrandOrVariant);
+        Assert.Equal(firstSeen, stored.FirstSeenUtc);
+        Assert.Equal(firstSeen, stored.LastSyncedUtc);
+        Assert.Equal(collectedAt, stored.CollectedUtc);
+        Assert.Empty(await verify.PendingItemRemovals.ToListAsync());
+    }
+
+    [Fact]
+    public async Task SyncAsync_UserOwnedItemMissingFromSource_DoesNotProposeRemoval()
+    {
+        CatalogSyncService service = CreateService();
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
+        {
+            db.Items.Add(TestItem.Create(sourceId: "exotic-weapon-a", name: "Kept Item", isUserOwned: true));
+            await db.SaveChangesAsync();
+        }
+
+        SyncResult result = await service.SyncAsync([BuildEntry("named-gear-b", "Ammo Dump")], CancellationToken.None);
+
+        Assert.Equal(0, result.PendingRemovalCount);
+        Assert.Equal(1, result.Added);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item kept = await FullItems(verify).SingleAsync(item => item.SourceId == "exotic-weapon-a");
+        Assert.True(kept.IsActive);
+        Assert.True(kept.IsUserOwned);
+        Assert.Empty(await verify.PendingItemRemovals.ToListAsync());
+    }
+
+    [Fact]
+    public async Task SyncAsync_SourceRenamesUserOwnedItem_DoesNotAdoptItAndInsertsNewRow()
+    {
+        CatalogSyncService service = CreateService();
+        DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
+        {
+            db.Items.Add(TestItem.Create(
+                sourceId: "exotic-weapon-old",
+                name: "St. Elmo's Engine",
+                collectedUtc: collectedAt,
+                isUserOwned: true));
+            await db.SaveChangesAsync();
+        }
+
+        SyncResult result = await service.SyncAsync(
+            [BuildEntry("st-elmo-s-engine", "St. Elmo's Engine")],
+            CancellationToken.None);
+
+        Assert.Equal(1, result.Added);
+        Assert.Equal(0, result.Updated);
+        Assert.Equal(0, result.PendingRemovalCount);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        List<Item> items = await FullItems(verify).ToListAsync();
+        Assert.Equal(2, items.Count);
+        Item owned = items.Single(item => item.SourceId == "exotic-weapon-old");
+        Assert.True(owned.IsUserOwned);
+        Assert.True(owned.IsActive);
+        Assert.Equal(collectedAt, owned.CollectedUtc);
+        Item incoming = items.Single(item => item.SourceId == "st-elmo-s-engine");
+        Assert.False(incoming.IsUserOwned);
+        Assert.True(incoming.IsActive);
+    }
+
+    [Fact]
+    public async Task SyncAsync_InactiveItemWithPendingRemovalReturns_ReactivatesAndClearsPending()
+    {
+        CatalogSyncService service = CreateService();
+        await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
+        await service.SyncAsync([], CancellationToken.None);
+
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
+        {
+            Item item = await FullItems(db).SingleAsync();
+            item.IsActive = false;
+            await db.SaveChangesAsync();
+        }
+
+        await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.True((await FullItems(verify).SingleAsync()).IsActive);
+        Assert.Empty(await verify.PendingItemRemovals.ToListAsync());
+    }
+
+    [Fact]
+    public async Task SyncAsync_PendingRemoval_KeepsCollectionState()
+    {
+        CatalogSyncService service = CreateService();
+        await service.SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
+
+        DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
+        {
+            Item item = await FullItems(db).SingleAsync();
+            item.Collection = new ItemCollection { ItemId = item.Id, CollectedUtc = collectedAt };
+            await db.SaveChangesAsync();
+        }
+
+        await service.SyncAsync([], CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync();
+        Assert.True(stored.IsActive);
+        Assert.Equal(collectedAt, stored.CollectedUtc);
+        Assert.Single(await verify.PendingItemRemovals.ToListAsync());
     }
 
     [Fact]

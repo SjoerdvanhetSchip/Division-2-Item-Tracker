@@ -13,6 +13,56 @@
     gap: 0.5rem;
 }
 
+.sync-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.pending-removals {
+    background-color: var(--app-surface);
+    border: 1px solid var(--app-border);
+    border-radius: 0.5rem;
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+}
+
+.pending-removals h2 {
+    font-size: 1rem;
+    margin-bottom: 0.25rem;
+}
+
+.pending-removals-hint {
+    color: var(--app-text-muted);
+    font-size: 0.85rem;
+    margin-bottom: 0.5rem;
+}
+
+.pending-removals-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.pending-removals-row {
+    align-items: center;
+    border-top: 1px solid var(--app-border-subtle);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    justify-content: space-between;
+    padding: 0.4rem 0;
+}
+
+.pending-removals-name {
+    font-weight: 600;
+}
+
+.pending-removals-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
 .filters {
     align-items: center;
     display: grid;
@@ -48,7 +98,7 @@
 }
 
 .item-list {
-    --item-row-columns: 1.5rem 5.5rem minmax(0, 2fr) 7rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) 1.5rem;
+    --item-row-columns: 1.5rem 5.5rem minmax(0, 2fr) 7rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) 3.25rem;
     --item-row-areas: "check rarity name type brand talent drop link";
     --rarity-exotic: var(--app-rarity-exotic);
     --rarity-named: var(--app-rarity-named);
@@ -132,8 +182,27 @@
     grid-area: drop;
 }
 
-.item-link {
+.item-actions {
+    align-items: center;
+    display: flex;
+    gap: 0.25rem;
     grid-area: link;
+    justify-content: flex-end;
+}
+
+.item-edit {
+    background: none;
+    border: 0;
+    color: var(--app-text-muted);
+    cursor: pointer;
+    font-size: 0.9rem;
+    line-height: 1;
+    padding: 0.1rem 0.15rem;
+}
+
+.item-edit:hover,
+.item-edit:focus-visible {
+    color: var(--app-link);
 }
 
 .item-row .item-check {
@@ -321,7 +390,7 @@
 
 @media (max-width: 1100px) {
     .item-list {
-        --item-row-columns: 1.5rem 5rem minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 1.5rem;
+        --item-row-columns: 1.5rem 5rem minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 3.25rem;
         --item-row-areas:
             "check rarity name name type link"
             ". . brand talent drop .";

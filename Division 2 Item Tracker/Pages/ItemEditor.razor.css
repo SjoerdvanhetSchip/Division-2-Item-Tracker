@@ -1,0 +1,7 @@
+.modal.show.d-block {
+    overflow-y: auto;
+}
+
+.modal-content {
+    border-color: var(--app-border-strong);
+}

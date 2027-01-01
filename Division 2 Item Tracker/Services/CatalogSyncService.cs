@@ -7,9 +7,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Division_2_Item_Tracker.Services;
 
 /// <summary>
-/// Writes a freshly read catalog into the database. Catalog columns are overwritten; collection
-/// state and the first-seen timestamp are never touched by a refresh. When the source renames its
-/// ids, a stored row with the same normalized name, category, and rarity is adopted in place.
+/// Writes a freshly read catalog into the database. Catalog columns are overwritten only on
+/// non-user-owned items; collection state and the first-seen timestamp are never touched by a
+/// refresh. When the source renames its ids, a stored non-user-owned row with the same normalized
+/// name, category, and rarity is adopted in place. Items missing from the source stay active and
+/// are recorded as pending removals for the user to confirm.
 /// </summary>
 public sealed class CatalogSyncService(
     IDbContextFactory<ItemTrackerDbContext> dbFactory,
@@ -21,8 +23,9 @@ public sealed class CatalogSyncService(
         await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         List<Item> storedItems = await LoadCatalogAsync(db, cancellationToken);
+        Dictionary<Guid, PendingItemRemoval> pendingByItem = await LoadPendingRemovalsAsync(db, cancellationToken);
         Dictionary<string, Item> byId = storedItems.ToDictionary(item => item.SourceId, StringComparer.Ordinal);
-        Dictionary<NameKey, List<Item>> byName = BuildNameIndex(storedItems);
+        Dictionary<NameKey, List<Item>> byName = BuildNameIndex(storedItems.Where(item => !item.IsUserOwned));
 
         HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
         int added = 0;
@@ -33,6 +36,12 @@ public sealed class CatalogSyncService(
             seen.Add(entry.SourceId);
             if (byId.TryGetValue(entry.SourceId, out Item? item))
             {
+                ClearPendingRemoval(db, pendingByItem, item.Id);
+                if (item.IsUserOwned)
+                {
+                    continue;
+                }
+
                 RemoveFromNameIndex(byName, item);
                 if (Apply(item, entry, now))
                 {
@@ -50,6 +59,7 @@ public sealed class CatalogSyncService(
                 byId.Remove(candidate.SourceId);
                 candidate.SourceId = entry.SourceId;
                 byId[entry.SourceId] = candidate;
+                ClearPendingRemoval(db, pendingByItem, candidate.Id);
                 Apply(candidate, entry, now);
                 candidate.IsActive = true;
                 updated++;
@@ -60,11 +70,17 @@ public sealed class CatalogSyncService(
             added++;
         }
 
-        int deactivated = 0;
-        foreach (Item? item in storedItems.Where(item => item.IsActive && !seen.Contains(item.SourceId)))
+        int pendingRemovals = 0;
+        foreach (Item item in storedItems.Where(item => item.IsActive && !item.IsUserOwned && !seen.Contains(item.SourceId)))
         {
-            item.IsActive = false;
-            deactivated++;
+            if (!pendingByItem.ContainsKey(item.Id))
+            {
+                PendingItemRemoval pending = new() { ItemId = item.Id, DetectedUtc = now };
+                db.PendingItemRemovals.Add(pending);
+                pendingByItem.Add(item.Id, pending);
+            }
+
+            pendingRemovals++;
         }
 
         CatalogSyncState? state = await db.SyncStates.FindAsync(new object[] { CatalogSyncState.SingletonId }, cancellationToken);
@@ -81,10 +97,10 @@ public sealed class CatalogSyncService(
 
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation(
-            "Catalog synced: {Added} added, {Updated} updated, {Deactivated} deactivated, {Total} total.",
-            added, updated, deactivated, entries.Count);
+            "Catalog synced: {Added} added, {Updated} updated, {PendingRemovals} pending removals, {Total} total.",
+            added, updated, pendingRemovals, entries.Count);
 
-        return new SyncResult(added, updated, deactivated, entries.Count, now);
+        return new SyncResult(added, updated, 0, entries.Count, now, pendingRemovals);
     }
 
     /// <summary>Stores the reason a refresh failed so the UI can show it after a restart.</summary>
@@ -109,6 +125,23 @@ public sealed class CatalogSyncService(
             .Include(item => item.Classification)
             .Include(item => item.SyncState)
             .ToListAsync(cancellationToken);
+
+    private static async Task<Dictionary<Guid, PendingItemRemoval>> LoadPendingRemovalsAsync(
+        ItemTrackerDbContext db,
+        CancellationToken cancellationToken) =>
+        (await db.PendingItemRemovals.ToListAsync(cancellationToken))
+        .ToDictionary(pending => pending.ItemId);
+
+    private static void ClearPendingRemoval(
+        ItemTrackerDbContext db,
+        Dictionary<Guid, PendingItemRemoval> pendingByItem,
+        Guid itemId)
+    {
+        if (pendingByItem.Remove(itemId, out PendingItemRemoval? pending))
+        {
+            db.PendingItemRemovals.Remove(pending);
+        }
+    }
 
     private static Item CreateItem(CatalogEntry entry, DateTime now) => new()
     {

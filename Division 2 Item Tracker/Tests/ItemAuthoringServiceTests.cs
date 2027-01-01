@@ -1,0 +1,392 @@
+using Division_2_Item_Tracker.Data;
+using Division_2_Item_Tracker.Models;
+using Division_2_Item_Tracker.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Division_2_Item_Tracker.Tests;
+
+public sealed class ItemAuthoringServiceTests : IDisposable
+{
+    private readonly SqliteTestDatabase _database = new();
+    private readonly TestTimeProvider _clock = new(new DateTimeOffset(2026, 10, 23, 12, 0, 0, TimeSpan.Zero));
+
+    private ItemAuthoringService CreateService() => new(_database.Factory, _clock);
+
+    [Fact]
+    public async Task AddAsync_ValidFields_CreatesUserOwnedItemWithLocalSourceId()
+    {
+        ItemAuthoringService service = CreateService();
+
+        Item created = await service.AddAsync(BuildFields(name: "  Custom Rifle  "), CancellationToken.None);
+
+        Assert.True(created.IsActive);
+        Assert.True(created.IsUserOwned);
+        Assert.StartsWith("local:", created.SourceId, StringComparison.Ordinal);
+        Assert.True(Guid.TryParse(created.SourceId["local:".Length..], out _));
+        Assert.Equal(_clock.Now.UtcDateTime, created.FirstSeenUtc);
+        Assert.Equal(_clock.Now.UtcDateTime, created.LastSyncedUtc);
+        Assert.Null(created.Collection);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync();
+        Assert.Equal(created.Id, stored.Id);
+        Assert.Equal("Custom Rifle", stored.Name);
+        Assert.Equal(ItemRarity.Exotic, stored.Rarity);
+        Assert.Equal(ItemCategory.Weapon, stored.Category);
+        Assert.Equal(WeaponType.AssaultRifle, stored.WeaponType);
+        Assert.Null(stored.GearSlot);
+        Assert.Equal("Custom Variant", stored.BrandOrVariant);
+        Assert.Equal("Custom Talent", stored.TalentName);
+        Assert.Equal("Talent description.", stored.TalentDescription);
+        Assert.Equal("Weapon Damage", stored.Attributes);
+        Assert.Equal("Hidden Cache", stored.Acquisition);
+        Assert.Equal("https://example.test/item", stored.SourceUrl);
+        Assert.Empty(await verify.ItemCollections.ToListAsync());
+        Assert.Equal(1, await verify.ItemSyncStates.CountAsync());
+    }
+
+    [Fact]
+    public async Task AddAsync_GearFields_StoresGearSlotAndNoWeaponType()
+    {
+        ItemAuthoringService service = CreateService();
+
+        Item created = await service.AddAsync(
+            BuildFields(
+                name: "Custom Chest",
+                category: ItemCategory.Gear,
+                slot: "Chest",
+                gearSlot: GearSlot.Chest,
+                weaponType: null),
+            CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync(item => item.Id == created.Id);
+        Assert.Equal(GearSlot.Chest, stored.GearSlot);
+        Assert.Null(stored.WeaponType);
+    }
+
+    [Fact]
+    public async Task AddAsync_TwoItems_AssignsDistinctLocalSourceIds()
+    {
+        ItemAuthoringService service = CreateService();
+
+        Item first = await service.AddAsync(BuildFields(name: "First"), CancellationToken.None);
+        Item second = await service.AddAsync(BuildFields(name: "Second"), CancellationToken.None);
+
+        Assert.NotEqual(first.SourceId, second.SourceId);
+        Assert.NotEqual(first.Id, second.Id);
+    }
+
+    [Fact]
+    public async Task AddAsync_BlankName_ThrowsAndSavesNothing()
+    {
+        ItemAuthoringService service = CreateService();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => service.AddAsync(BuildFields(name: "   "), CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Empty(await verify.Items.ToListAsync());
+        Assert.Empty(await verify.ItemDetails.ToListAsync());
+        Assert.Empty(await verify.ItemClassifications.ToListAsync());
+        Assert.Empty(await verify.ItemSyncStates.ToListAsync());
+    }
+
+    [Fact]
+    public async Task AddAsync_GearSlotOnWeapon_ThrowsAndSavesNothing()
+    {
+        ItemAuthoringService service = CreateService();
+        ItemFields fields = BuildFields(name: "Broken Weapon", gearSlot: GearSlot.Chest);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.AddAsync(fields, CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Empty(await verify.Items.ToListAsync());
+    }
+
+    [Fact]
+    public async Task AddAsync_WeaponTypeOnGear_ThrowsAndSavesNothing()
+    {
+        ItemAuthoringService service = CreateService();
+        ItemFields fields = BuildFields(
+            name: "Broken Gear",
+            category: ItemCategory.Gear,
+            slot: "Chest",
+            gearSlot: GearSlot.Chest,
+            weaponType: WeaponType.AssaultRifle);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.AddAsync(fields, CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Empty(await verify.Items.ToListAsync());
+    }
+
+    [Fact]
+    public async Task AddAsync_ClassificationOnOther_ThrowsAndSavesNothing()
+    {
+        ItemAuthoringService service = CreateService();
+        ItemFields fields = BuildFields(
+            name: "Broken Other",
+            category: ItemCategory.Other,
+            slot: "Curio",
+            gearSlot: GearSlot.Mask,
+            weaponType: null);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.AddAsync(fields, CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.Empty(await verify.Items.ToListAsync());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ExistingItem_UpdatesFieldsAndMarksItUserOwned()
+    {
+        DateTime firstSeen = new DateTime(2026, 9, 1, 7, 0, 0, DateTimeKind.Utc);
+        DateTime lastSynced = new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc);
+        Guid itemId = await SeedItemAsync(firstSeen: firstSeen, lastSynced: lastSynced);
+
+        Item updated = await CreateService().UpdateAsync(
+            itemId,
+            BuildFields(
+                name: "Edited Rifle",
+                rarity: ItemRarity.Named,
+                slot: "Marksman Rifle",
+                weaponType: WeaponType.MarksmanRifle,
+                brandOrVariant: "Edited Model",
+                talentName: "Edited Talent",
+                talentDescription: "Edited description.",
+                attributes: "Edited attributes",
+                acquisition: "Edited acquisition",
+                sourceUrl: "https://example.test/edited"),
+            CancellationToken.None);
+
+        Assert.True(updated.IsUserOwned);
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync();
+        Assert.Equal(itemId, stored.Id);
+        Assert.Equal("exotic-weapon-a", stored.SourceId);
+        Assert.Equal("Edited Rifle", stored.Name);
+        Assert.Equal(ItemRarity.Named, stored.Rarity);
+        Assert.Equal(WeaponType.MarksmanRifle, stored.WeaponType);
+        Assert.Equal("Edited Model", stored.BrandOrVariant);
+        Assert.Equal("Edited Talent", stored.TalentName);
+        Assert.Equal("Edited description.", stored.TalentDescription);
+        Assert.Equal("Edited attributes", stored.Attributes);
+        Assert.Equal("Edited acquisition", stored.Acquisition);
+        Assert.Equal("https://example.test/edited", stored.SourceUrl);
+        Assert.True(stored.IsActive);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_CollectedItem_PreservesCollectionAndSyncState()
+    {
+        DateTime firstSeen = new DateTime(2026, 9, 1, 7, 0, 0, DateTimeKind.Utc);
+        DateTime lastSynced = new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc);
+        DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        Guid itemId = await SeedItemAsync(
+            firstSeen: firstSeen,
+            lastSynced: lastSynced,
+            collectedAt: collectedAt);
+
+        _clock.Now = _clock.Now.AddDays(1);
+        await CreateService().UpdateAsync(itemId, BuildFields(name: "Edited Name"), CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync();
+        Assert.Equal("Edited Name", stored.Name);
+        Assert.Equal(collectedAt, stored.CollectedUtc);
+        Assert.Equal(firstSeen, stored.FirstSeenUtc);
+        Assert.Equal(lastSynced, stored.LastSyncedUtc);
+        Assert.Equal(1, await verify.ItemCollections.CountAsync());
+        Assert.Equal(1, await verify.ItemSyncStates.CountAsync());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_InvalidFields_ThrowsAndLeavesTheItemUnchanged()
+    {
+        Guid itemId = await SeedItemAsync();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => CreateService().UpdateAsync(
+                itemId,
+                BuildFields(name: "Bad", gearSlot: GearSlot.Chest),
+                CancellationToken.None));
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync();
+        Assert.Equal("St. Elmo's Engine", stored.Name);
+        Assert.False(stored.IsUserOwned);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_UnknownItem_Throws()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => CreateService().UpdateAsync(Guid.CreateVersion7(), BuildFields(name: "Any"), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task DeactivatePendingAsync_PendingItem_DeactivatesAndClearsPendingRow()
+    {
+        DateTime firstSeen = new DateTime(2026, 9, 1, 7, 0, 0, DateTimeKind.Utc);
+        DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        Guid itemId = await SeedItemAsync(firstSeen: firstSeen, collectedAt: collectedAt, pending: true);
+
+        await CreateService().DeactivatePendingAsync(itemId, CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync();
+        Assert.False(stored.IsActive);
+        Assert.False(stored.IsUserOwned);
+        Assert.Equal("St. Elmo's Engine", stored.Name);
+        Assert.Equal(collectedAt, stored.CollectedUtc);
+        Assert.Equal(firstSeen, stored.FirstSeenUtc);
+        Assert.Empty(await verify.PendingItemRemovals.ToListAsync());
+        Assert.Equal(1, await verify.ItemCollections.CountAsync());
+        Assert.Equal(1, await verify.ItemSyncStates.CountAsync());
+    }
+
+    [Fact]
+    public async Task DeactivatePendingAsync_NoPendingRow_DoesNothing()
+    {
+        Guid itemId = await SeedItemAsync();
+
+        await CreateService().DeactivatePendingAsync(itemId, CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.True((await FullItems(verify).SingleAsync()).IsActive);
+    }
+
+    [Fact]
+    public async Task KeepPendingAsync_PendingItem_MarksItUserOwnedAndClearsPendingRow()
+    {
+        DateTime firstSeen = new DateTime(2026, 9, 1, 7, 0, 0, DateTimeKind.Utc);
+        DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        Guid itemId = await SeedItemAsync(firstSeen: firstSeen, collectedAt: collectedAt, pending: true);
+
+        await CreateService().KeepPendingAsync(itemId, CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync();
+        Assert.True(stored.IsActive);
+        Assert.True(stored.IsUserOwned);
+        Assert.Equal(collectedAt, stored.CollectedUtc);
+        Assert.Equal(firstSeen, stored.FirstSeenUtc);
+        Assert.Empty(await verify.PendingItemRemovals.ToListAsync());
+        Assert.Equal(1, await verify.ItemCollections.CountAsync());
+        Assert.Equal(1, await verify.ItemSyncStates.CountAsync());
+    }
+
+    [Fact]
+    public async Task KeepPendingAsync_NoPendingRow_DoesNothing()
+    {
+        Guid itemId = await SeedItemAsync();
+
+        await CreateService().KeepPendingAsync(itemId, CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.False((await FullItems(verify).SingleAsync()).IsUserOwned);
+    }
+
+    [Fact]
+    public async Task AddAndUpdate_ItemSurvivesRefreshWithItsFieldsAndCollectionState()
+    {
+        DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
+        Guid itemId = await SeedItemAsync(collectedAt: collectedAt);
+        await CreateService().UpdateAsync(itemId, BuildFields(name: "Hand Corrected Name"), CancellationToken.None);
+
+        Item added = await CreateService().AddAsync(BuildFields(name: "Local Only Item"), CancellationToken.None);
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
+        {
+            Item item = await FullItems(db).SingleAsync(stored => stored.Id == itemId);
+            item.Collection = new ItemCollection { ItemId = item.Id, CollectedUtc = collectedAt };
+            await db.SaveChangesAsync();
+        }
+
+        CatalogSyncService sync = new(_database.Factory, _clock, NullLogger<CatalogSyncService>.Instance);
+        await sync.SyncAsync(
+            [new CatalogEntry(
+                "exotic-weapon-a",
+                "Source Name",
+                ItemRarity.Exotic,
+                ItemCategory.Weapon,
+                "Assault Rifle",
+                null,
+                WeaponType.AssaultRifle,
+                "Source Variant",
+                "Source Talent",
+                "Source description.",
+                "Source attributes",
+                "Source Acquisition",
+                "https://prototrack.gg/source")],
+            CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        List<Item> items = await FullItems(verify).ToListAsync();
+        Assert.Equal(2, items.Count);
+        Item edited = items.Single(item => item.Id == itemId);
+        Assert.Equal("Hand Corrected Name", edited.Name);
+        Assert.Equal(collectedAt, edited.CollectedUtc);
+        Item local = items.Single(item => item.Id == added.Id);
+        Assert.Equal("Local Only Item", local.Name);
+        Assert.True(local.IsActive);
+        Assert.Empty(await verify.PendingItemRemovals.ToListAsync());
+    }
+
+    private static IQueryable<Item> FullItems(ItemTrackerDbContext db) =>
+        db.Items
+            .Include(item => item.Details)
+            .Include(item => item.Classification)
+            .Include(item => item.SyncState)
+            .Include(item => item.Collection);
+
+    private static ItemFields BuildFields(
+        string name = "Custom Rifle",
+        ItemRarity rarity = ItemRarity.Exotic,
+        ItemCategory category = ItemCategory.Weapon,
+        string slot = "Assault Rifle",
+        GearSlot? gearSlot = null,
+        WeaponType? weaponType = WeaponType.AssaultRifle,
+        string brandOrVariant = "Custom Variant",
+        string talentName = "Custom Talent",
+        string talentDescription = "Talent description.",
+        string attributes = "Weapon Damage",
+        string acquisition = "Hidden Cache",
+        string sourceUrl = "https://example.test/item") =>
+        new(name, rarity, category, slot, gearSlot, weaponType, brandOrVariant, talentName,
+            talentDescription, attributes, acquisition, sourceUrl);
+
+    private async Task<Guid> SeedItemAsync(
+        DateTime? firstSeen = null,
+        DateTime? lastSynced = null,
+        DateTime? collectedAt = null,
+        bool pending = false)
+    {
+        DateTime seededAt = firstSeen ?? new DateTime(2026, 9, 1, 7, 0, 0, DateTimeKind.Utc);
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        Item item = TestItem.Create(
+            sourceId: "exotic-weapon-a",
+            name: "St. Elmo's Engine",
+            firstSeenUtc: seededAt,
+            lastSyncedUtc: lastSynced,
+            collectedUtc: collectedAt);
+        db.Items.Add(item);
+        if (pending)
+        {
+            db.PendingItemRemovals.Add(new PendingItemRemoval
+            {
+                ItemId = item.Id,
+                DetectedUtc = _clock.Now.UtcDateTime
+            });
+        }
+
+        await db.SaveChangesAsync();
+        return item.Id;
+    }
+
+    public void Dispose()
+    {
+        _database.Dispose();
+    }
+}

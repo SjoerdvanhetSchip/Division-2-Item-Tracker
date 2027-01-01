@@ -8,4 +8,5 @@ public sealed record ItemFilters(
     ItemCategory? Category = null,
     ItemTypeOption? Type = null,
     bool HideCollected = false,
-    string Search = "");
+    string Search = "",
+    IReadOnlyCollection<string>? HiddenSources = null);

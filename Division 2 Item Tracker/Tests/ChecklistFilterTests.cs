@@ -310,6 +310,54 @@ public sealed class ChecklistFilterTests
         Assert.False(result);
     }
 
+    [Fact]
+    public void Apply_SingleHiddenSource_HidesOnlyItemsAcquiredSolelyFromIt()
+    {
+        Item[] items = new[]
+        {
+            BuildItem(1, ItemCategory.Gear, name: "Exotic caches only", acquisition: "Exotic Caches"),
+            BuildItem(2, ItemCategory.Gear, name: "Caches and raid", acquisition: "Exotic Caches · Raid"),
+            BuildItem(3, ItemCategory.Gear, name: "Raid only", acquisition: "Raid")
+        };
+
+        IReadOnlyList<Item> result = ChecklistFilter.Apply(items, new ItemFilters(HiddenSources: ["exotic caches"]));
+
+        Assert.Equal(["Caches and raid", "Raid only"], result.Select(item => item.Name));
+    }
+
+    [Fact]
+    public void Apply_MultipleHiddenSources_HidesItemsWhoseEverySourceIsHidden()
+    {
+        Item[] items = new[]
+        {
+            BuildItem(1, ItemCategory.Gear, name: "Caches and raid", acquisition: "Exotic Caches · Raid"),
+            BuildItem(2, ItemCategory.Gear, name: "Caches and summit", acquisition: "Exotic Caches · The Summit"),
+            BuildItem(3, ItemCategory.Gear, name: "Summit only", acquisition: "The Summit")
+        };
+        string[] hiddenSources = ["Exotic Caches", "Raid"];
+
+        IReadOnlyList<Item> result = ChecklistFilter.Apply(items, new ItemFilters(HiddenSources: hiddenSources));
+
+        Assert.Equal(["Caches and summit", "Summit only"], result.Select(item => item.Name));
+    }
+
+    [Fact]
+    public void Apply_EmptyAcquisition_KeepsTheItemEvenWhenSourcesAreHidden()
+    {
+        Item[] items = new[]
+        {
+            BuildItem(1, ItemCategory.Gear, name: "Custom item", acquisition: ""),
+            BuildItem(2, ItemCategory.Gear, name: "Hidden source", acquisition: "Exotic Caches")
+        };
+
+        IReadOnlyList<Item> result = ChecklistFilter.Apply(
+            items,
+            new ItemFilters(HiddenSources: ["Exotic Caches"]));
+
+        Item item = Assert.Single(result);
+        Assert.Equal("Custom item", item.Name);
+    }
+
     private static Item BuildItem(
         int id,
         ItemCategory category,

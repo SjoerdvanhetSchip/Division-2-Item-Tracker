@@ -2,8 +2,8 @@
 
 Guidance for AI agents (and humans) working in the **Division 2 Item Tracker** project.
 
-This file **extends** [../AGENTS.md](../AGENTS.md) (the repository-level rules). Where this file is
-silent, those apply. It only adds what is specific to this project.
+This file **extends** [../AGENTS.md](../AGENTS.md) with what is specific to this project. Where the
+two disagree, the repository-level rules lead.
 
 ## What this project is
 
@@ -34,7 +34,7 @@ It targets **.NET 10** (`net10.0`), with nullable reference types and implicit u
   Core context, the ProtoTrack atlas locator, source and parser, the item/gear-mod services, the
   localization support, and the per-browser preference store, theme applier, and language choice.
 - `Resources/` holds the English resource files for the shell, the pages, and display-only labels.
-- `Tests/` holds the xUnit tests (291 at the time of writing).
+- `Tests/` holds the xUnit tests (335 at the time of writing).
 
 There is no authentication and no per-user server state; the only per-browser state is the
 preference cookies. The schema is upgraded with EF Core migrations, including a baseline for
@@ -92,7 +92,7 @@ adding test folders.
 
 - `dotnet build "Division 2 Item Tracker.slnx"` from the repository root succeeds on this machine
   (.NET SDK 10.0.404, 0 warnings, 0 errors as of the last check).
-- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (291 tests passing at the time of
+- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (335 tests passing at the time of
   writing). Never present a build as test evidence.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The database lives at
@@ -118,9 +118,10 @@ The repository is published at
 (remote `origin`, branch `main`). The repository root is this folder — the solution folder, not the
 web project. Everything here is versioned: the docs, the `.slnx`, `.gitignore`, `openspec/`,
 `.opencode/`, and the web and test projects. Only build output, `*.db`, and `.idea/` are ignored.
-The repository-level rules apply unchanged: never commit; stage changes and suggest a Conventional
-Commit subject of 50 characters or fewer. The README is the public entry point, so keep it
-consistent with [`doc.md`](doc.md).
+Follow the repository-level Git and OpenSpec change-branch workflow: work on
+`change/<change-name>`, commit each phase there with a Conventional Commit subject of 50 characters
+or fewer, merge through a reviewed Pull Request, and keep `main` runnable. The README is the public
+entry point, so keep it consistent with [`doc.md`](doc.md).
 
 ## Project gotchas
 
@@ -133,10 +134,12 @@ consistent with [`doc.md`](doc.md).
   `AtlasLocator` reads the link and `ProtoTrackItemParser` maps the atlas. If a page or atlas stops
   yielding items, the refresh fails loudly with the page URL rather than storing an empty catalog.
   Update the locator, parser, and fixtures together.
-- **Refreshes must not touch collection state.** `CatalogSyncService` overwrites catalog columns only;
-  `CollectedUtc` and `FirstSeenUtc` are preserved. A new atlas id adopts a single stored row with the
-  same normalized name, category, and rarity, so a source rename does not orphan a checkmark. Items
-  that disappear are deactivated, not deleted.
+- **Refreshes must not touch collection state.** `CatalogSyncService` overwrites catalog columns only
+  for untouched ProtoTrack rows; `CollectedUtc` and `FirstSeenUtc` are preserved. A new atlas id
+  adopts a single stored non-user-owned row with the same normalized name, category, and rarity, so a
+  source rename does not orphan a checkmark. Rows added, edited, or kept by the user are
+  `IsUserOwned` and skipped by a refresh. Items that disappear from the source are recorded in
+  `PendingItemRemovals` for the user to **Deactivate** or **Keep**, never deactivated automatically.
 - **One refresh at a time.** Startup and the Items page share `CatalogSyncRunner`'s semaphore. Keep
   it a singleton; do not register a second runner or call the source directly from a page.
 - **Gear mods are a code catalog.** `GearModCatalog` holds the 17 definitions; nothing fetches or
