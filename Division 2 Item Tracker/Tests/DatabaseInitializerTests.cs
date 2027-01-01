@@ -28,6 +28,9 @@ public sealed class DatabaseInitializerTests
                 Assert.Contains(
                     applied,
                     migrationId => migrationId.EndsWith("AddUserOwnershipAndPendingRemovals", StringComparison.Ordinal));
+                Assert.Contains(
+                    applied,
+                    migrationId => migrationId.EndsWith("NormalizeBrandsAndAcquisition", StringComparison.Ordinal));
             }
 
             HashSet<string> columns = await ReadItemColumnsAsync(path);
@@ -45,6 +48,9 @@ public sealed class DatabaseInitializerTests
             Assert.Contains("ItemCategories", tables);
             Assert.Contains("GearSlots", tables);
             Assert.Contains("WeaponTypes", tables);
+            Assert.Contains("ItemBrands", tables);
+            Assert.Contains("AcquisitionSources", tables);
+            Assert.Contains("ItemAcquisitionSources", tables);
         }
         finally
         {
@@ -74,15 +80,18 @@ public sealed class DatabaseInitializerTests
             Assert.All(await verify.Items.ToListAsync(), item => Assert.False(item.IsUserOwned));
             Assert.Empty(await verify.PendingItemRemovals.ToListAsync());
             List<Item> items = await verify.Items
-                .Include(item => item.Details)
+                .Include(item => item.Details).ThenInclude(detail => detail.Brand)
+                .Include(item => item.Details).ThenInclude(detail => detail.AcquisitionLinks).ThenInclude(link => link.Source)
                 .Include(item => item.Classification)
                 .Include(item => item.SyncState)
                 .Include(item => item.Collection)
                 .OrderBy(item => item.Id)
                 .ToListAsync();
             Assert.Equal(3, items.Count);
+            Assert.Equal(["Brand", "Variant"], await verify.ItemBrands.Select(brand => brand.Key).OrderBy(key => key).ToListAsync());
 
             Item gear = items.Single(item => item.SourceId == "named-gear-chest");
+            Assert.Equal("Brand", gear.BrandOrVariant);
             Assert.Equal(ItemCategory.Gear, gear.Category);
             Assert.Equal(GearSlot.Chest, gear.GearSlot);
             Assert.Null(gear.WeaponType);

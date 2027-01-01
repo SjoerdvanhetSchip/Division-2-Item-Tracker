@@ -30,7 +30,8 @@ public sealed class MigrationTests
 
             await using ItemTrackerDbContext verify = CreateContext(path);
             List<Item> items = await verify.Items
-                .Include(item => item.Details)
+                .Include(item => item.Details).ThenInclude(detail => detail.Brand)
+                .Include(item => item.Details).ThenInclude(detail => detail.AcquisitionLinks).ThenInclude(link => link.Source)
                 .Include(item => item.Classification)
                 .Include(item => item.SyncState)
                 .Include(item => item.Collection)
@@ -48,8 +49,10 @@ public sealed class MigrationTests
             Assert.Equal("Assault Rifle", weapon.Slot);
             Assert.Null(weapon.GearSlot);
             Assert.Equal(WeaponType.AssaultRifle, weapon.WeaponType);
+            Assert.Equal(DeterministicLookupGuid.For("brand", "LVOA-C"), weapon.Details.BrandId);
             Assert.Equal("LVOA-C", weapon.BrandOrVariant);
             Assert.Equal("Actum Est", weapon.TalentName);
+            Assert.False(weapon.Details.HasPerfectVariant);
             Assert.Equal("Shock ammo.", weapon.TalentDescription);
             Assert.Equal("AR Damage", weapon.Attributes);
             Assert.Equal("Exotic Caches", weapon.Acquisition);
@@ -119,7 +122,8 @@ public sealed class MigrationTests
                      {
                          "Items", "ItemDetails", "ItemClassifications", "ItemSyncStates", "ItemCollections",
                          "ItemRarities", "ItemCategories", "GearSlots", "WeaponTypes", "SyncStates",
-                         "GearModTargets", "GearModCopies", "PendingItemRemovals"
+                         "GearModTargets", "GearModCopies", "PendingItemRemovals",
+                         "ItemBrands", "AcquisitionSources", "ItemAcquisitionSources"
                      })
             {
                 Assert.All(await ReadPrimaryKeyTypesAsync(path, table), type => Assert.Equal("TEXT", type));
@@ -150,6 +154,115 @@ public sealed class MigrationTests
         {
             Delete(path);
         }
+    }
+
+    [Fact]
+    public async Task Migrate_LegacyBrandAndMultiSourceRows_CreatesDeterministicLookupsLinksAndPerfectFlag()
+    {
+        string path = CreateTempPath();
+        try
+        {
+            await using (ItemTrackerDbContext db = CreateContext(path))
+            {
+                await db.Database.MigrateAsync("20261231200000_AddUserOwnershipAndPendingRemovals");
+            }
+
+            await using (SqliteConnection connection = new SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                await connection.OpenAsync();
+                await using SqliteCommand command = connection.CreateCommand();
+                command.CommandText =
+                    """
+                    INSERT INTO "Items" ("Id", "SourceId", "Name", "IsActive", "IsUserOwned") VALUES
+                        ('00000001-0000-7000-8000-000000000001', 'a', 'A', 1, 0),
+                        ('00000001-0000-7000-8000-000000000002', 'b', 'B', 1, 0);
+                    INSERT INTO "ItemDetails" ("ItemId", "BrandOrVariant", "TalentName", "TalentDescription",
+                        "Attributes", "Acquisition", "SourceUrl") VALUES
+                        ('00000001-0000-7000-8000-000000000001', 'Badger Tuff', 'Perfect Skill Haste', '', '',
+                         'Exotic Caches · Raid · exotic caches', ''),
+                        ('00000001-0000-7000-8000-000000000002', 'Badger Tuff', 'Skill Haste', '', '',
+                         'Raid', '');
+                    INSERT INTO "ItemClassifications" ("ItemId", "RarityId", "CategoryId", "Slot", "GearSlotId", "WeaponTypeId") VALUES
+                        ('00000001-0000-7000-8000-000000000001', '01000001-0000-7000-8000-000000000000',
+                         '01000002-0000-7000-8000-000000000001', 'Assault Rifle', NULL, '01000004-0000-7000-8000-000000000001'),
+                        ('00000001-0000-7000-8000-000000000002', '01000001-0000-7000-8000-000000000000',
+                         '01000002-0000-7000-8000-000000000001', 'Assault Rifle', NULL, '01000004-0000-7000-8000-000000000001');
+                    INSERT INTO "ItemSyncStates" ("ItemId", "FirstSeenUtc", "LastSyncedUtc") VALUES
+                        ('00000001-0000-7000-8000-000000000001', '2026-09-01 07:00:00', '2026-10-01 08:00:00'),
+                        ('00000001-0000-7000-8000-000000000002', '2026-09-01 07:00:00', '2026-10-01 08:00:00');
+                    """;
+                await command.ExecuteNonQueryAsync();
+            }
+
+            await using (ItemTrackerDbContext db = CreateContext(path))
+            {
+                await DatabaseInitializer.InitializeAsync(db);
+            }
+
+            await using ItemTrackerDbContext verify = CreateContext(path);
+            ItemBrand brand = await verify.ItemBrands.SingleAsync();
+            Assert.Equal("Badger Tuff", brand.Key);
+            Assert.Equal(DeterministicLookupGuid.For("brand", "Badger Tuff"), brand.Id);
+            Assert.Equal(7, brand.Id.Version);
+
+            List<AcquisitionSource> sources = await verify.AcquisitionSources.OrderBy(source => source.Key).ToListAsync();
+            Assert.Equal(["Exotic Caches", "Raid"], sources.Select(source => source.Key));
+            Assert.Equal(DeterministicLookupGuid.For("source", "Exotic Caches"), sources[0].Id);
+            Assert.Equal(DeterministicLookupGuid.For("source", "Raid"), sources[1].Id);
+            Assert.Equal(3, await verify.ItemAcquisitionSources.CountAsync());
+
+            List<Item> items = await verify.Items
+                .Include(item => item.Details).ThenInclude(detail => detail.Brand)
+                .Include(item => item.Details).ThenInclude(detail => detail.AcquisitionLinks).ThenInclude(link => link.Source)
+                .OrderBy(item => item.SourceId)
+                .ToListAsync();
+            Assert.All(items, item => Assert.Equal(brand.Id, item.Details.BrandId));
+            Assert.Equal("Exotic Caches · Raid", items[0].Acquisition);
+            Assert.True(items[0].Details.HasPerfectVariant);
+            Assert.Equal("Raid", items[1].Acquisition);
+            Assert.False(items[1].Details.HasPerfectVariant);
+
+            IMigrator migrator = verify.GetService<IMigrator>();
+            await migrator.MigrateAsync("20261231200000_AddUserOwnershipAndPendingRemovals");
+
+            HashSet<string> columns = await ReadColumnsAsync(path, "ItemDetails");
+            Assert.Contains("BrandOrVariant", columns);
+            Assert.Contains("Acquisition", columns);
+            Assert.DoesNotContain("BrandId", columns);
+            Assert.DoesNotContain("HasPerfectVariant", columns);
+            await using SqliteConnection check = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
+            await check.OpenAsync();
+            await using SqliteCommand select = check.CreateCommand();
+            select.CommandText =
+                """
+                SELECT "BrandOrVariant", "Acquisition" FROM "ItemDetails"
+                WHERE "ItemId" = '00000001-0000-7000-8000-000000000001';
+                """;
+            await using SqliteDataReader reader = await select.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal("Badger Tuff", reader.GetString(0));
+            Assert.Equal("Exotic Caches · Raid", reader.GetString(1));
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    private static async Task<HashSet<string>> ReadColumnsAsync(string path, string table)
+    {
+        await using SqliteConnection connection = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
+        await connection.OpenAsync();
+        await using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = $"PRAGMA table_info(\"{table}\");";
+        HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using SqliteDataReader reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            names.Add(reader.GetString(1));
+        }
+
+        return names;
     }
 
     private static string CreateTempPath() =>

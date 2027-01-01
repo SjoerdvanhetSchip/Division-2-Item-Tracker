@@ -12,7 +12,8 @@ public sealed class ItemCatalogService(IDbContextFactory<ItemTrackerDbContext> d
         await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await db.Items
             .AsNoTracking()
-            .Include(item => item.Details)
+            .Include(item => item.Details).ThenInclude(detail => detail.Brand)
+            .Include(item => item.Details).ThenInclude(detail => detail.AcquisitionLinks).ThenInclude(link => link.Source)
             .Include(item => item.Classification).ThenInclude(classification => classification.Rarity)
             .Include(item => item.Classification).ThenInclude(classification => classification.Category)
             .Include(item => item.Classification).ThenInclude(classification => classification.GearSlot)
@@ -27,29 +28,30 @@ public sealed class ItemCatalogService(IDbContextFactory<ItemTrackerDbContext> d
             .ToListAsync(cancellationToken);
     }
 
-    /// <summary>
-    /// Returns every distinct acquisition source title from active items, ordered for display.
-    /// </summary>
-    public async Task<IReadOnlyList<string>> GetAcquisitionSourcesAsync(CancellationToken cancellationToken)
+    /// <summary>Returns stored brand lookups ordered for display, with their ids for authoring.</summary>
+    public async Task<IReadOnlyList<ItemBrand>> GetBrandLookupsAsync(CancellationToken cancellationToken)
     {
         await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        List<string> acquisitions = await db.ItemDetails
-            .AsNoTracking()
-            .Where(detail => db.Items.Any(item => item.Id == detail.ItemId && item.IsActive))
-            .Select(detail => detail.Acquisition)
-            .ToListAsync(cancellationToken);
-
-        HashSet<string> sources = new(StringComparer.OrdinalIgnoreCase);
-        foreach (string acquisition in acquisitions)
-        {
-            foreach (string source in AcquisitionSources.Split(acquisition))
-            {
-                sources.Add(source);
-            }
-        }
-
-        return sources.OrderBy(source => source, StringComparer.OrdinalIgnoreCase).ToList();
+        List<ItemBrand> brands = await db.ItemBrands.AsNoTracking().ToListAsync(cancellationToken);
+        return brands.OrderBy(brand => brand.Key, StringComparer.OrdinalIgnoreCase).ToList();
     }
+
+    /// <summary>Returns stored acquisition source lookups ordered for display, with their ids for authoring.</summary>
+    public async Task<IReadOnlyList<AcquisitionSource>> GetAcquisitionSourceLookupsAsync(
+        CancellationToken cancellationToken)
+    {
+        await using ItemTrackerDbContext db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        List<AcquisitionSource> sources = await db.AcquisitionSources.AsNoTracking().ToListAsync(cancellationToken);
+        return sources.OrderBy(source => source.Key, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Returns every stored brand or variant key, ordered for display.</summary>
+    public async Task<IReadOnlyList<string>> GetBrandsAsync(CancellationToken cancellationToken) =>
+        (await GetBrandLookupsAsync(cancellationToken)).Select(brand => brand.Key).ToList();
+
+    /// <summary>Returns every acquisition source title from the lookup table, ordered for display.</summary>
+    public async Task<IReadOnlyList<string>> GetAcquisitionSourcesAsync(CancellationToken cancellationToken) =>
+        (await GetAcquisitionSourceLookupsAsync(cancellationToken)).Select(source => source.Key).ToList();
 
     /// <summary>Active items whose removal from the source awaits a user decision, oldest detection first.</summary>
     public async Task<IReadOnlyList<Item>> GetPendingRemovalItemsAsync(CancellationToken cancellationToken)

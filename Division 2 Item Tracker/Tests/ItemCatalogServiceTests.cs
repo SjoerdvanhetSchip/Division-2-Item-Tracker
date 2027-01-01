@@ -77,16 +77,67 @@ public sealed class ItemCatalogServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetAcquisitionSourcesAsync_ActiveItems_ReturnsDistinctSortedSplitTitles()
+    public async Task GetItemsAsync_LoadsBrandAndAcquisitionLinks()
     {
-        await AddItemAsync("a", true, acquisition: " Exotic Caches · Raid · exotic caches ");
-        await AddItemAsync("b", true, acquisition: "Raid · Dark");
-        await AddItemAsync("c", true, acquisition: string.Empty);
-        await AddItemAsync("d", false, acquisition: "Legacy Source");
+        Guid brandId = await SeedBrandAsync("LVOA-C");
+        Guid sourceId = await SeedSourceAsync("Exotic Caches");
+        await AddItemAsync("a", true, brandId: brandId, acquisitionSourceIds: [sourceId]);
+
+        IReadOnlyList<Item> items = await CreateService().GetItemsAsync(CancellationToken.None);
+
+        Item item = Assert.Single(items);
+        Assert.Equal(brandId, item.Details.BrandId);
+        Assert.Equal("LVOA-C", item.BrandOrVariant);
+        Assert.Equal("Exotic Caches", item.Acquisition);
+    }
+
+    [Fact]
+    public async Task GetBrandsAsync_StoredBrands_ReturnsDistinctSortedKeys()
+    {
+        await SeedBrandAsync("Raiders");
+        await SeedBrandAsync("Badger Tuff");
+        await SeedBrandAsync("golan gear ltd");
+
+        IReadOnlyList<string> brands = await CreateService().GetBrandsAsync(CancellationToken.None);
+
+        Assert.Equal(["Badger Tuff", "golan gear ltd", "Raiders"], brands);
+    }
+
+    [Fact]
+    public async Task GetAcquisitionSourcesAsync_LookupRows_ReturnsSortedTitles()
+    {
+        await SeedSourceAsync("Raid");
+        await SeedSourceAsync("Exotic Caches");
+        await SeedSourceAsync("Dark");
 
         IReadOnlyList<string> sources = await CreateService().GetAcquisitionSourcesAsync(CancellationToken.None);
 
         Assert.Equal(["Dark", "Exotic Caches", "Raid"], sources);
+    }
+
+    [Fact]
+    public async Task GetBrandLookupsAsync_StoredBrands_ReturnsSortedIdsAndKeys()
+    {
+        Guid raidersId = await SeedBrandAsync("Raiders");
+        Guid badgerId = await SeedBrandAsync("Badger Tuff");
+
+        IReadOnlyList<ItemBrand> brands = await CreateService().GetBrandLookupsAsync(CancellationToken.None);
+
+        Assert.Equal([(badgerId, "Badger Tuff"), (raidersId, "Raiders")],
+            brands.Select(brand => (brand.Id, brand.Key)));
+    }
+
+    [Fact]
+    public async Task GetAcquisitionSourceLookupsAsync_LookupRows_ReturnsSortedIdsAndTitles()
+    {
+        Guid raidId = await SeedSourceAsync("Raid");
+        Guid cachesId = await SeedSourceAsync("Exotic Caches");
+
+        IReadOnlyList<AcquisitionSource> sources =
+            await CreateService().GetAcquisitionSourceLookupsAsync(CancellationToken.None);
+
+        Assert.Equal([(cachesId, "Exotic Caches"), (raidId, "Raid")],
+            sources.Select(source => (source.Id, source.Key)));
     }
 
     [Fact]
@@ -115,18 +166,44 @@ public sealed class ItemCatalogServiceTests : IDisposable
         Assert.Equal(["Second", "First"], pending.Select(item => item.Name));
     }
 
-    private async Task<Guid> AddItemAsync(string sourceId, bool isActive, string? name = null, string acquisition = "")
+    private async Task<Guid> AddItemAsync(
+        string sourceId,
+        bool isActive,
+        string? name = null,
+        Guid? brandId = null,
+        IReadOnlyList<Guid>? acquisitionSourceIds = null)
     {
         await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
         Item item = TestItem.Create(
             sourceId: sourceId,
             name: name ?? sourceId,
-            acquisition: acquisition,
             isActive: isActive);
+        item.Details.BrandId = brandId;
+        item.Details.AcquisitionLinks = acquisitionSourceIds?
+            .Select(id => new ItemAcquisitionSource { ItemId = item.Id, AcquisitionSourceId = id })
+            .ToList() ?? [];
 
-        db.Items.Add(item);
+        await TestItem.AddAsync(db, item);
         await db.SaveChangesAsync();
         return item.Id;
+    }
+
+    private async Task<Guid> SeedBrandAsync(string key)
+    {
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        ItemBrand brand = new() { Id = DeterministicLookupGuid.For("brand", key), Key = key };
+        db.ItemBrands.Add(brand);
+        await db.SaveChangesAsync();
+        return brand.Id;
+    }
+
+    private async Task<Guid> SeedSourceAsync(string key)
+    {
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        AcquisitionSource source = new() { Id = DeterministicLookupGuid.For("source", key), Key = key };
+        db.AcquisitionSources.Add(source);
+        await db.SaveChangesAsync();
+        return source.Id;
     }
 
     [Fact]

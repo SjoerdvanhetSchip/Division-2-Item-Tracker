@@ -154,8 +154,10 @@ The old integer ids are gone.
 | Table | Purpose |
 |-------|---------|
 | `ItemRarities`, `ItemCategories`, `GearSlots`, `WeaponTypes` | Seeded lookups: fixed GUID, the C# enum name as the unique stable `Key`, and a `SortOrder`. |
+| `ItemBrands`, `AcquisitionSources` | Lookup tables populated from ProtoTrack: GUID `Id` and unique `Key` for brand or variant values and acquisition source titles. |
 | `Items` | One row per exotic or named item: `Id` (GUID), the unique `SourceId`, `Name`, `IsActive`, and `IsUserOwned`. |
-| `ItemDetails` | 1:1 with an item (`ItemId` is the primary key): brand or variant, talent name and description, attributes, acquisition, and source URL. |
+| `ItemDetails` | 1:1 with an item (`ItemId` is the primary key): nullable `BrandId` FK to `ItemBrands`, `HasPerfectVariant`, talent name and description, attributes, and source URL. |
+| `ItemAcquisitionSources` | GUID `Id` with `ItemId` and `AcquisitionSourceId` FKs and a unique pair: links an item to each of its acquisition sources. |
 | `ItemClassifications` | 1:1 with an item: `RarityId`, `CategoryId`, raw `Slot` text, optional `GearSlotId`, and optional `WeaponTypeId`, each referencing a lookup. |
 | `ItemSyncStates` | 1:1 with an item: `FirstSeenUtc` and `LastSyncedUtc`. |
 | `ItemCollections` | 0 or 1 per item: `ItemId` is the primary key and `CollectedUtc` is required. A row exists only while the item is collected. |
@@ -163,6 +165,10 @@ The old integer ids are gone.
 | `SyncStates` | One row with the fixed `CatalogSyncState.SingletonId`: last successful sync, last attempt, last error, item count. |
 | `GearModTargets` | One row per mod the user set a wanted count for: GUID `Id`, unique `ModKey`, `WantedCount` (1-3). A missing row means 1. |
 | `GearModCopies` | One row per collected copy: GUID `Id`, indexed `ModKey`, `Value`, and `CollectedUtc`. Copies are read in `Id` order. |
+
+`Item.BrandOrVariant` and `Item.Acquisition` are read-only convenience members over those lookup
+references (the latter joining source keys with `" · "`), so display, search, filtering, and hidden
+sources keep working on the item aggregate.
 
 `SourceId` is ProtoTrack's atlas slug (for example `st-elmo-s-engine`) and is unique. It is the key
 a refresh matches on. User-added items get a `local:<guid>` id, and `IsUserOwned` marks any item added,
@@ -307,8 +313,9 @@ unsupported, or unreadable cookie falls back to English. Adding a translation is
 The acquisition text on an item is a `" · "`-joined list of distinct source titles from ProtoTrack.
 The settings page has a **Manage acquisition sources** button opening a popup with three listboxes:
 **Always available** for sources excluded from the candidate list, **Possible hidden** for the
-remaining catalog titles, and **Hidden** for sources filtered out of the checklist. Moving a title
-removes it from the list it left; changes are staged until **Save**. Both sets are stored per browser
+remaining catalog titles, and **Hidden** for sources filtered out of the checklist. The popup uses a
+wide modal with wide, horizontally scrollable listboxes and full-title tooltips so long source names
+stay readable. Moving a title removes it from the list it left; changes are staged until **Save**. Both sets are stored per browser
 in `d2it.hiddenAcquisitionSources` and `d2it.availableAcquisitionSources`, with hidden taking
 precedence if a title appears in both. Titles absent from the current catalog are kept so a returning
 source restores its state without cluttering the lists. The checklist hides an item only when it has
@@ -320,10 +327,14 @@ listed, and an item with no acquisition text stays visible.
 The **Add item** button and each row's edit button open `Pages/ItemEditor.razor`. The modal shows
 classification fields only for the chosen category: Gear slot and Raw slot for Gear, Weapon type and
 Raw slot for Weapons, and neither for Other. Choosing a canonical slot or type fills Raw slot with
-its display label, which can still be overridden. There is no source URL field: `ItemUrlBuilder`
-derives it from rarity, category, and the item name in the same shape ProtoTrack uses
-(`https://prototrack.gg/exotic-gear.php#item=st-elmo-s-engine`), and `ItemAuthoringService` stores
-it on add and edit.
+its display label, which can still be overridden. Brand or variant is a select of catalog brands,
+acquisition is a multi-selection of catalog sources with a **New source** button that stages a name
+until **Save** (so **Cancel** creates no lookup row), and a **Has perfect variant** checkbox records
+whether the talent has a perfect variant (seeded from a talent name starting with `Perfect ` on
+insert, then user-controlled). There is no source URL
+field: `ItemUrlBuilder` derives it from rarity, category, and the item name in the same shape
+ProtoTrack uses (`https://prototrack.gg/exotic-gear.php#item=st-elmo-s-engine`), and
+`ItemAuthoringService` stores it on add and edit.
 
 ## Configuration
 
@@ -471,7 +482,7 @@ These are deliberate gaps, not accidents. Ask before settling one.
 ## Verification
 
 - `dotnet build "Division 2 Item Tracker.slnx"` succeeds with .NET SDK 10.0.404, 0 warnings.
-- `dotnet test "Division 2 Item Tracker.slnx"` runs 368 tests covering the atlas locator, JSON
+- `dotnet test "Division 2 Item Tracker.slnx"` runs 390 tests covering the atlas locator, JSON
   parser classification, the page guard, sync upsert/deactivation/classification and source-id
   adoption, the checklist filters (including the search-triggered reveal of collected items) and
   group ordering, the hover-detail attribute splitting and wiki URL encoding, the dashboard summary

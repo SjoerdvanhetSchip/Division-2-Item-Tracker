@@ -34,7 +34,7 @@ It targets **.NET 10** (`net10.0`), with nullable reference types and implicit u
   Core context, the ProtoTrack atlas locator, source and parser, the item/gear-mod services, the
   localization support, and the per-browser preference store, theme applier, and language choice.
 - `Resources/` holds the English resource files for the shell, the pages, and display-only labels.
-- `Tests/` holds the xUnit tests (368 at the time of writing).
+- `Tests/` holds the xUnit tests (390 at the time of writing).
 
 There is no authentication and no per-user server state; the only per-browser state is the
 preference cookies. The schema is upgraded with EF Core migrations, including a baseline for
@@ -92,7 +92,7 @@ adding test folders.
 
 - `dotnet build "Division 2 Item Tracker.slnx"` from the repository root succeeds on this machine
   (.NET SDK 10.0.404, 0 warnings, 0 errors as of the last check).
-- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (368 tests passing at the time of
+- `dotnet test "Division 2 Item Tracker.slnx"` runs the xUnit suite (390 tests passing at the time of
   writing). Never present a build as test evidence.
 - Manual check: `dotnet run --project "Division 2 Item Tracker"` and open the printed URL (launch
   settings use `http://localhost:5034` and `https://localhost:7047`). The database lives at
@@ -135,7 +135,9 @@ entry point, so keep it consistent with [`doc.md`](doc.md).
   yielding items, the refresh fails loudly with the page URL rather than storing an empty catalog.
   Update the locator, parser, and fixtures together.
 - **Refreshes must not touch collection state.** `CatalogSyncService` overwrites catalog columns only
-  for untouched ProtoTrack rows; `CollectedUtc` and `FirstSeenUtc` are preserved. A new atlas id
+  for untouched ProtoTrack rows; `CollectedUtc` and `FirstSeenUtc` are preserved. Brand and
+  acquisition values are GUID-keyed lookup tables linked to items; `HasPerfectVariant` is initialized
+  from the talent name on insert and then left to the user. A new atlas id
   adopts a single stored non-user-owned row with the same normalized name, category, and rarity, so a
   source rename does not orphan a checkmark. Rows added, edited, or kept by the user are
   `IsUserOwned` and skipped by a refresh. Items that disappear from the source are recorded in

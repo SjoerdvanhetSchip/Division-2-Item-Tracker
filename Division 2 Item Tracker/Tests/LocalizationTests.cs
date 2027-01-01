@@ -81,7 +81,18 @@ public sealed class LocalizationTests
         Assert.Equal(
             "An item of another category cannot have a gear slot or weapon type.",
             localizer["OtherCannotHaveClassification"].Value);
+        Assert.Equal("Brand / variant", localizer["Brand"].Value);
+        Assert.Equal("Has perfect variant", localizer["HasPerfectVariant"].Value);
+        Assert.Equal("Select multiple sources with Ctrl (Cmd on Mac).", localizer["AcquisitionMultiSelectHint"].Value);
+        Assert.Equal("New source", localizer["NewSource"].Value);
+        Assert.Equal("New source name", localizer["NewSourceName"].Value);
+        Assert.Equal("Source title", localizer["NewSourcePlaceholder"].Value);
+        Assert.Equal("Enter a source name.", localizer["NewSourceRequired"].Value);
+        Assert.Equal("Acquisition source 'Raid' already exists.", localizer["DuplicateSource", "Raid"].Value);
+        Assert.Equal("Could not load catalog selections: error", localizer["CouldNotLoadLookups", "error"].Value);
         Assert.True(localizer["SourceUrl"].ResourceNotFound);
+        Assert.True(localizer["BrandVariant"].ResourceNotFound);
+        Assert.True(localizer["AcquisitionHint"].ResourceNotFound);
     }
 
     [Fact]

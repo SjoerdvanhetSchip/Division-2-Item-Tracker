@@ -453,13 +453,25 @@ public sealed class CatalogSyncServiceTests : IDisposable
         DateTime collectedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc);
         await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
         {
-            db.Items.Add(TestItem.Create(
+            ItemBrand brand = new() { Id = DeterministicLookupGuid.For("brand", "Custom Variant"), Key = "Custom Variant" };
+            db.ItemBrands.Add(brand);
+            AcquisitionSource source = new() { Id = DeterministicLookupGuid.For("source", "Custom Cache"), Key = "Custom Cache" };
+            db.AcquisitionSources.Add(source);
+            Item owned = TestItem.Create(
                 sourceId: "exotic-weapon-a",
                 name: "Edited Name",
-                brandOrVariant: "Custom Variant",
                 firstSeenUtc: firstSeen,
                 collectedUtc: collectedAt,
-                isUserOwned: true));
+                isUserOwned: true,
+                hasPerfectVariant: true);
+            owned.Details.BrandId = brand.Id;
+            owned.Details.AcquisitionLinks.Add(new ItemAcquisitionSource
+            {
+                ItemId = owned.Id,
+                AcquisitionSourceId = source.Id,
+                Source = source
+            });
+            db.Items.Add(owned);
             await db.SaveChangesAsync();
         }
 
@@ -479,6 +491,8 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.True(stored.IsActive);
         Assert.Equal("Edited Name", stored.Name);
         Assert.Equal("Custom Variant", stored.BrandOrVariant);
+        Assert.Equal("Custom Cache", stored.Acquisition);
+        Assert.True(stored.Details.HasPerfectVariant);
         Assert.Equal(firstSeen, stored.FirstSeenUtc);
         Assert.Equal(firstSeen, stored.LastSyncedUtc);
         Assert.Equal(collectedAt, stored.CollectedUtc);
@@ -603,9 +617,142 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.Equal(_clock.Now.UtcDateTime, state.LastAttemptUtc);
     }
 
+    [Fact]
+    public async Task SyncAsync_NewBrandAndSources_CreatesSharedLookupRowsAndLinks()
+    {
+        CatalogSyncService service = CreateService();
+
+        await service.SyncAsync(
+            [
+                BuildEntry("exotic-weapon-a", "St. Elmo's Engine", brandOrVariant: "LVOA-C",
+                    acquisition: "Exotic Caches · Raid"),
+                BuildEntry("exotic-weapon-b", "Backfire", brandOrVariant: "LVOA-C",
+                    acquisition: "Raid")
+            ],
+            CancellationToken.None);
+
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        List<ItemBrand> brands = await db.ItemBrands.ToListAsync();
+        ItemBrand brand = Assert.Single(brands);
+        Assert.Equal("LVOA-C", brand.Key);
+        Assert.Equal(7, brand.Id.Version);
+
+        List<AcquisitionSource> sources = await db.AcquisitionSources.OrderBy(source => source.Key).ToListAsync();
+        Assert.Equal(["Exotic Caches", "Raid"], sources.Select(source => source.Key));
+        Assert.All(sources, source => Assert.Equal(7, source.Id.Version));
+
+        List<Item> items = await FullItems(db).ToListAsync();
+        Assert.All(items, item => Assert.Equal(brand.Id, item.Details.BrandId));
+        Assert.Equal("Exotic Caches · Raid", items.Single(item => item.SourceId == "exotic-weapon-a").Acquisition);
+        Assert.Equal("Raid", items.Single(item => item.SourceId == "exotic-weapon-b").Acquisition);
+        Assert.Equal(3, await db.ItemAcquisitionSources.CountAsync());
+    }
+
+    [Fact]
+    public async Task SyncAsync_ExistingLookupIds_AreReusedOnRefresh()
+    {
+        Guid brandId = DeterministicLookupGuid.For("brand", "LVOA-C");
+        Guid sourceId = DeterministicLookupGuid.For("source", "Exotic Caches");
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
+        {
+            db.ItemBrands.Add(new ItemBrand { Id = brandId, Key = "LVOA-C" });
+            db.AcquisitionSources.Add(new AcquisitionSource { Id = sourceId, Key = "Exotic Caches" });
+            await db.SaveChangesAsync();
+        }
+
+        await CreateService().SyncAsync([BuildEntry("exotic-weapon-a", "St. Elmo's Engine")], CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(verify).SingleAsync();
+        Assert.Equal(brandId, stored.Details.BrandId);
+        Assert.Equal([sourceId], stored.Details.AcquisitionLinks.Select(link => link.AcquisitionSourceId));
+        Assert.Equal(1, await verify.ItemBrands.CountAsync());
+        Assert.Equal(1, await verify.AcquisitionSources.CountAsync());
+    }
+
+    [Fact]
+    public async Task SyncAsync_ItemDropsASource_RemovesItsLinkAndKeepsTheLookupRow()
+    {
+        CatalogSyncService service = CreateService();
+        await service.SyncAsync(
+            [BuildEntry("exotic-weapon-a", "St. Elmo's Engine", acquisition: "Exotic Caches · Raid")],
+            CancellationToken.None);
+
+        SyncResult result = await service.SyncAsync(
+            [BuildEntry("exotic-weapon-a", "St. Elmo's Engine", acquisition: "Raid")],
+            CancellationToken.None);
+
+        Assert.Equal(1, result.Updated);
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(db).SingleAsync();
+        Assert.Equal("Raid", stored.Acquisition);
+        Assert.Single(stored.Details.AcquisitionLinks);
+        Assert.Equal(["Exotic Caches", "Raid"], await db.AcquisitionSources.Select(source => source.Key).OrderBy(key => key).ToListAsync());
+    }
+
+    [Theory]
+    [InlineData("Perfect Skill Haste", true)]
+    [InlineData("perfect skill haste", true)]
+    [InlineData("Skill Haste", false)]
+    public async Task SyncAsync_PerfectTalentOnInsert_SeedsTheFlag(string talentName, bool expected)
+    {
+        await CreateService().SyncAsync(
+            [BuildEntry("exotic-weapon-a", "St. Elmo's Engine", talentName: talentName)],
+            CancellationToken.None);
+
+        await using ItemTrackerDbContext db = _database.Factory.CreateDbContext();
+        Item stored = await FullItems(db).SingleAsync();
+        Assert.Equal(expected, stored.Details.HasPerfectVariant);
+    }
+
+    [Fact]
+    public async Task SyncAsync_RefreshAfterUserChangesPerfectFlag_DoesNotOverwriteIt()
+    {
+        CatalogSyncService service = CreateService();
+        await service.SyncAsync(
+            [BuildEntry("exotic-weapon-a", "St. Elmo's Engine", talentName: "Skill Haste")],
+            CancellationToken.None);
+
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
+        {
+            Item item = await FullItems(db).SingleAsync();
+            item.Details.HasPerfectVariant = true;
+            await db.SaveChangesAsync();
+        }
+
+        await service.SyncAsync(
+            [BuildEntry("exotic-weapon-a", "St. Elmo's Engine", talentName: "Skill Haste")],
+            CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.True((await FullItems(verify).SingleAsync()).Details.HasPerfectVariant);
+    }
+
+    [Fact]
+    public async Task SyncAsync_UserOwnedItemWithPerfectTalent_KeepsItsOwnFlag()
+    {
+        await using (ItemTrackerDbContext db = _database.Factory.CreateDbContext())
+        {
+            await TestItem.AddAsync(db, TestItem.Create(
+                sourceId: "exotic-weapon-a",
+                name: "Edited Name",
+                hasPerfectVariant: false,
+                isUserOwned: true));
+            await db.SaveChangesAsync();
+        }
+
+        await CreateService().SyncAsync(
+            [BuildEntry("exotic-weapon-a", "St. Elmo's Engine", talentName: "Perfect Skill Haste")],
+            CancellationToken.None);
+
+        await using ItemTrackerDbContext verify = _database.Factory.CreateDbContext();
+        Assert.False((await FullItems(verify).SingleAsync()).Details.HasPerfectVariant);
+    }
+
     private static IQueryable<Item> FullItems(ItemTrackerDbContext db) =>
         db.Items
-            .Include(item => item.Details)
+            .Include(item => item.Details).ThenInclude(detail => detail.Brand)
+            .Include(item => item.Details).ThenInclude(detail => detail.AcquisitionLinks).ThenInclude(link => link.Source)
             .Include(item => item.Classification)
             .Include(item => item.SyncState)
             .Include(item => item.Collection);
@@ -617,7 +764,10 @@ public sealed class CatalogSyncServiceTests : IDisposable
         string slot = "Assault Rifle",
         GearSlot? gearSlot = null,
         WeaponType? weaponType = null,
-        ItemRarity rarity = ItemRarity.Exotic) => new(
+        ItemRarity rarity = ItemRarity.Exotic,
+        string brandOrVariant = "LVOA-C",
+        string talentName = "Actum Est",
+        string acquisition = "Exotic Caches") => new(
         SourceId: sourceId,
         Name: name,
         Rarity: rarity,
@@ -625,11 +775,11 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Slot: slot,
         GearSlot: gearSlot,
         WeaponType: weaponType,
-        BrandOrVariant: "LVOA-C",
-        TalentName: "Actum Est",
+        BrandOrVariant: brandOrVariant,
+        TalentName: talentName,
         TalentDescription: "Shock ammo.",
         Attributes: "AR Damage",
-        Acquisition: "Exotic Caches",
+        Acquisition: acquisition,
         SourceUrl: $"https://prototrack.gg/exotic-gear.php?item={sourceId}");
 
     public void Dispose()

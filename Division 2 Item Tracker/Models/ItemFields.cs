@@ -8,8 +8,10 @@ public sealed record ItemFields(
     string Slot,
     GearSlot? GearSlot,
     WeaponType? WeaponType,
-    string BrandOrVariant,
+    Guid? BrandId,
     string TalentName,
     string TalentDescription,
     string Attributes,
-    string Acquisition);
+    IReadOnlyList<Guid> AcquisitionSourceIds,
+    bool HasPerfectVariant,
+    IReadOnlyList<string> NewAcquisitionSources);
