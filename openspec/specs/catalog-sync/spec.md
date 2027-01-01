@@ -201,9 +201,10 @@ and the completion time of a refresh.
 
 A refresh SHALL collect distinct non-empty brand or variant values and distinct acquisition source
 titles from the fetched entries into the lookup tables, keeping existing lookup rows for values that
-remain and adding rows for new values. For every non-user-owned stored item, the refresh SHALL map
-its brand and acquisition links from the entry, clearing links for sources no longer listed. Collection
-state, first-seen timestamps, and user-owned items SHALL be untouched.
+remain and adding rows for new values. Brand rows SHALL be keyed by the entry's category as well as
+its text. For every non-user-owned stored item, the refresh SHALL map its brand and acquisition links
+from the entry, clearing links for sources no longer listed. Collection state, first-seen timestamps,
+and user-owned items SHALL be untouched.
 
 #### Scenario: New brand and source appear
 
