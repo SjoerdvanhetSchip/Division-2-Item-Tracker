@@ -19,6 +19,10 @@
                 {
                     <div class="alert alert-danger py-2" role="alert">@_loadError</div>
                 }
+                @if (_brandLoadError is not null)
+                {
+                    <div class="alert alert-danger py-2" role="alert">@_brandLoadError</div>
+                }
                 @if (_validationError is not null)
                 {
                     <div class="alert alert-danger py-2" role="alert">@_validationError</div>
@@ -48,7 +52,7 @@
                         <div class="@(_category == ItemCategory.Other ? "col-md-8" : "col-md-4")">
                             <label class="form-label" for="item-editor-category">@Localizer["Category"]</label>
                             <select id="item-editor-category" class="form-select" @bind="_category"
-                                    @bind:after="OnCategoryChanged">
+                                    @bind:after="OnCategoryChangedAsync">
                                 @foreach (ItemCategory category in Enum.GetValues<ItemCategory>())
                                 {
                                     <option value="@category">@DisplayText.Category(category)</option>
@@ -99,7 +103,8 @@
                         }
                         <div class="col-md-6">
                             <label class="form-label" for="item-editor-brand">@Localizer["Brand"]</label>
-                            <select id="item-editor-brand" class="form-select" @bind="_brandKey">
+                            <select id="item-editor-brand" class="form-select" @bind="_brandKey"
+                                    disabled="@(_category == ItemCategory.Other || _brandLoadError is not null)">
                                 <option value="">@Localizer["None"]</option>
                                 @foreach (ItemBrand brand in _brands)
                                 {
@@ -132,43 +137,12 @@
                         </div>
                         <div class="col-12">
                             <label class="form-label" for="item-editor-acquisition">@Localizer["Acquisition"]</label>
-                            <select id="item-editor-acquisition" class="form-select item-acquisition-list" multiple size="6"
-                                    @bind="_selectedSourceIds">
-                                @foreach (AcquisitionSource source in _sources)
-                                {
-                                    <option value="@source.Id" @key="source.Id" title="@source.Key">@source.Key</option>
-                                }
-                                @if (_pendingSources.Count > 0)
-                                {
-                                    <optgroup label="@Localizer["NewSource"]">
-                                        @foreach (PendingSource pending in _pendingSources)
-                                        {
-                                            <option value="@pending.Id" @key="pending.Id"
-                                                    title="@pending.Key">@pending.Key</option>
-                                        }
-                                    </optgroup>
-                                }
-                            </select>
-                            <div class="form-text">@Localizer["AcquisitionMultiSelectHint"]</div>
-                            @if (_newSourceError is not null)
-                            {
-                                <div class="text-danger small mt-1" role="alert">@_newSourceError</div>
-                            }
-                            <div class="new-source">
-                                <label class="form-label" for="item-editor-new-source">@Localizer["NewSourceName"]</label>
-                                <div class="input-group input-group-sm">
-                                    <input id="item-editor-new-source"
-                                           class="form-control @(_newSourceInvalid ? "is-invalid" : null)"
-                                           type="text" placeholder="@Localizer["NewSourcePlaceholder"]"
-                                           value="@_newSourceName" @oninput="OnNewSourceInput"
-                                           @onkeydown="OnNewSourceKeyDown"
-                                           disabled="@(_isSaving || _loadError is not null)"/>
-                                    <button type="button" class="btn btn-outline-secondary"
-                                            @onclick="AddSource"
-                                            disabled="@(_isSaving || _loadError is not null)">
-                                        @Localizer["NewSource"]
-                                    </button>
-                                </div>
+                            <div>
+                                <button type="button" id="item-editor-acquisition" class="btn btn-outline-secondary"
+                                        @ref="_acquisitionButton" @onclick="OpenPicker"
+                                        disabled="@(_isSaving || _loadError is not null)">
+                                    @Localizer["AcquisitionSources", AcquisitionCount]
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -183,6 +157,15 @@
         </div>
     </div>
 </div>
+
+@if (_isPickerOpen)
+{
+    <AcquisitionPicker AvailableSources="_sources"
+                       SelectedSourceIds="_selectedSourceIds"
+                       StagedNewSources="_stagedNewSources"
+                       OnConfirmed="OnPickerConfirmed"
+                       OnCancelled="OnPickerCancelled"/>
+}
 
 @code {
     /// <summary>The item being edited, or <c>null</c> when adding a new item.</summary>
@@ -202,17 +185,19 @@
     public CancellationToken CancellationToken { get; set; }
 
     private ElementReference _nameInput;
+    private ElementReference _acquisitionButton;
     private Item? _loadedItem;
     private bool _isInitialized;
     private bool _isSaving;
+    private bool _isPickerOpen;
+    private bool _returnFocusToAcquisition;
     private bool _nameInvalid;
     private bool _classificationInvalid;
     private bool _slotInvalid;
-    private bool _newSourceInvalid;
     private string? _loadError;
+    private string? _brandLoadError;
     private string? _validationError;
     private string? _saveError;
-    private string? _newSourceError;
     private string _name = string.Empty;
     private ItemRarity _rarity = ItemRarity.Exotic;
     private ItemCategory _category = ItemCategory.Gear;
@@ -224,17 +209,19 @@
     private string _talentName = string.Empty;
     private string _talentDescription = string.Empty;
     private string _attributes = string.Empty;
-    private string[] _selectedSourceIds = [];
-    private string _newSourceName = string.Empty;
-    private readonly List<PendingSource> _pendingSources = [];
+    private List<Guid> _selectedSourceIds = [];
+    private List<string> _stagedNewSources = [];
     private IReadOnlyList<ItemBrand> _brands = [];
     private IReadOnlyList<AcquisitionSource> _sources = [];
 
+    private int AcquisitionCount => _selectedSourceIds.Count + _stagedNewSources.Count;
+
     protected override async Task OnInitializedAsync()
     {
+        _category = Item?.Category ?? ItemCategory.Gear;
         try
         {
-            _brands = await Catalog.GetBrandLookupsAsync(CancellationToken);
+            await LoadBrandsAsync();
             _sources = await Catalog.GetAcquisitionSourceLookupsAsync(CancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -263,14 +250,12 @@
         _talentName = Item?.TalentName ?? string.Empty;
         _talentDescription = Item?.TalentDescription ?? string.Empty;
         _attributes = Item?.Attributes ?? string.Empty;
-        _selectedSourceIds = SourceValues(Item?.Acquisition ?? string.Empty);
-        _newSourceName = string.Empty;
-        _pendingSources.Clear();
+        (List<Guid> sourceIds, List<string> stagedNames) = SourceValues(Item?.Acquisition ?? string.Empty);
+        _selectedSourceIds = sourceIds;
+        _stagedNewSources = stagedNames;
         _nameInvalid = false;
         _classificationInvalid = false;
         _slotInvalid = false;
-        _newSourceInvalid = false;
-        _newSourceError = null;
         _validationError = null;
         _saveError = null;
     }
@@ -281,45 +266,52 @@
         {
             await _nameInput.FocusAsync();
         }
+        else if (_returnFocusToAcquisition && !_isPickerOpen)
+        {
+            _returnFocusToAcquisition = false;
+            await _acquisitionButton.FocusAsync();
+        }
+    }
+
+    private async Task LoadBrandsAsync()
+    {
+        _brands = _category == ItemCategory.Other
+            ? []
+            : await Catalog.GetBrandLookupsAsync(CancellationToken, _category);
     }
 
     private string BrandValue(string key) =>
-        _brands.FirstOrDefault(brand => string.Equals(brand.Key, key, StringComparison.OrdinalIgnoreCase))
-            ?.Id.ToString() ?? string.Empty;
+        _category == ItemCategory.Other || string.IsNullOrEmpty(key)
+            ? string.Empty
+            : _brands.FirstOrDefault(brand => string.Equals(brand.Key, key, StringComparison.OrdinalIgnoreCase))
+                ?.Id.ToString() ?? string.Empty;
 
-    private string[] SourceValues(string acquisition)
+    private (List<Guid> Ids, List<string> StagedNames) SourceValues(string acquisition)
     {
-        List<string> values = [];
+        List<Guid> ids = [];
+        List<string> stagedNames = [];
         foreach (string title in AcquisitionSources.Split(acquisition))
         {
-            string? value = _sources
-                .FirstOrDefault(source => string.Equals(source.Key, title, StringComparison.OrdinalIgnoreCase))
-                ?.Id.ToString();
-            if (value is not null && !values.Contains(value, StringComparer.OrdinalIgnoreCase))
+            AcquisitionSource? source = _sources
+                .FirstOrDefault(entry => string.Equals(entry.Key, title, StringComparison.OrdinalIgnoreCase));
+            if (source is not null)
             {
-                values.Add(value);
+                if (!ids.Contains(source.Id))
+                {
+                    ids.Add(source.Id);
+                }
+            }
+            else if (!stagedNames.Contains(title, StringComparer.OrdinalIgnoreCase))
+            {
+                stagedNames.Add(title);
             }
         }
 
-        return values.ToArray();
+        return (ids, stagedNames);
     }
 
     private static Guid? ParseGuid(string value) =>
         Guid.TryParse(value, out Guid id) ? id : null;
-
-    private static List<Guid> ParseSourceIds(IEnumerable<string> values)
-    {
-        List<Guid> ids = [];
-        foreach (string value in values)
-        {
-            if (Guid.TryParse(value, out Guid id) && !ids.Contains(id))
-            {
-                ids.Add(id);
-            }
-        }
-
-        return ids;
-    }
 
     private async Task OnKeyDownAsync(KeyboardEventArgs args)
     {
@@ -348,9 +340,10 @@
         }
     }
 
-    private void OnCategoryChanged()
+    private async Task OnCategoryChangedAsync()
     {
         _slot = string.Empty;
+        _brandKey = string.Empty;
         if (_category != ItemCategory.Gear)
         {
             _gearSlotKey = string.Empty;
@@ -362,6 +355,16 @@
         }
 
         ClearClassificationValidation();
+        _brandLoadError = null;
+        try
+        {
+            await LoadBrandsAsync();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _brands = [];
+            _brandLoadError = Localizer["CouldNotLoadLookups", exception.Message].Value;
+        }
     }
 
     private void OnGearSlotChanged()
@@ -385,61 +388,23 @@
         _validationError = null;
     }
 
-    private void OnNewSourceInput(ChangeEventArgs args)
+    private void OpenPicker()
     {
-        _newSourceName = args.Value?.ToString() ?? string.Empty;
-        if (_newSourceInvalid)
-        {
-            _newSourceInvalid = false;
-            _newSourceError = null;
-        }
+        _returnFocusToAcquisition = true;
+        _isPickerOpen = true;
     }
 
-    private void OnNewSourceKeyDown(KeyboardEventArgs args)
+    /// <summary>Applies the picker's choices to the editor's save state without writing to the database.</summary>
+    private void OnPickerConfirmed(AcquisitionPicker.Selection selection)
     {
-        if (args.Key == "Enter")
-        {
-            AddSource();
-        }
+        _selectedSourceIds = selection.SourceIds.Distinct().ToList();
+        _stagedNewSources = selection.NewSources.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _isPickerOpen = false;
     }
 
-    private bool SourcesContain(string key) =>
-        _sources.Any(source => string.Equals(source.Key, key, StringComparison.OrdinalIgnoreCase))
-        || _pendingSources.Any(source => string.Equals(source.Key, key, StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>Stages a new source name for the Save action; cancelling the modal writes nothing.</summary>
-    private void AddSource()
+    private void OnPickerCancelled()
     {
-        if (_isSaving || _loadError is not null)
-        {
-            return;
-        }
-
-        _newSourceInvalid = false;
-        _newSourceError = null;
-        string trimmed = _newSourceName.Trim();
-        if (string.IsNullOrWhiteSpace(trimmed))
-        {
-            _newSourceInvalid = true;
-            _newSourceError = Localizer["NewSourceRequired"].Value;
-            return;
-        }
-
-        if (SourcesContain(trimmed))
-        {
-            _newSourceInvalid = true;
-            _newSourceError = Localizer["DuplicateSource", trimmed].Value;
-            return;
-        }
-
-        PendingSource pending = new($"pending:{Guid.CreateVersion7()}", trimmed);
-        _pendingSources.Add(pending);
-        if (!_selectedSourceIds.Contains(pending.Id, StringComparer.Ordinal))
-        {
-            _selectedSourceIds = [.. _selectedSourceIds, pending.Id];
-        }
-
-        _newSourceName = string.Empty;
+        _isPickerOpen = false;
     }
 
     private ItemFields BuildFields() => new(
@@ -453,9 +418,9 @@
         TalentName: _talentName,
         TalentDescription: _talentDescription,
         Attributes: _attributes,
-        AcquisitionSourceIds: ParseSourceIds(_selectedSourceIds),
+        AcquisitionSourceIds: _selectedSourceIds.ToList(),
         HasPerfectVariant: _hasPerfectVariant,
-        NewAcquisitionSources: _pendingSources.Select(source => source.Key).ToList());
+        NewAcquisitionSources: _stagedNewSources.ToList());
 
     private static T? ParseEnum<T>(string key) where T : struct, Enum =>
         Enum.TryParse<T>(key, out T value) && Enum.IsDefined(value) ? value : null;
@@ -562,6 +527,4 @@
             await OnCancelled.InvokeAsync();
         }
     }
-
-    private sealed record PendingSource(string Id, string Key);
 }
