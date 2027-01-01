@@ -56,33 +56,15 @@ public sealed class HiddenAcquisitionSourcesTests
         FakeCookieStore cookies = new();
         Preferences first = new(cookies, new FakeSnapshot());
 
-        await HiddenAcquisitionSources.SetHiddenAsync(first,
-            HiddenAcquisitionSources.WithHidden(HiddenAcquisitionSources.GetHidden(first), ["Raid"]));
+        await HiddenAcquisitionSources.SetHiddenAsync(first, ["Raid"]);
 
         Preferences second = new(cookies, new FakeSnapshot());
         Assert.Equal(["Raid"], HiddenAcquisitionSources.GetHidden(second));
 
-        await HiddenAcquisitionSources.SetHiddenAsync(second,
-            HiddenAcquisitionSources.WithoutHidden(HiddenAcquisitionSources.GetHidden(second), ["Raid"]));
+        await HiddenAcquisitionSources.SetHiddenAsync(second, []);
 
         Preferences third = new(cookies, new FakeSnapshot());
         Assert.Empty(HiddenAcquisitionSources.GetHidden(third));
-    }
-
-    [Fact]
-    public void WithHidden_ObsoleteHiddenTitle_IsKept()
-    {
-        IReadOnlyList<string> updated = HiddenAcquisitionSources.WithHidden(["Retired Source"], ["Raid"]);
-
-        Assert.Equal(["Raid", "Retired Source"], updated);
-    }
-
-    [Fact]
-    public void WithoutHidden_ObsoleteHiddenTitle_IsKept()
-    {
-        IReadOnlyList<string> updated = HiddenAcquisitionSources.WithoutHidden(["Raid", "Retired Source"], ["RAID"]);
-
-        Assert.Equal(["Retired Source"], updated);
     }
 
     private sealed class FakeCookieStore : IPreferenceCookieStore

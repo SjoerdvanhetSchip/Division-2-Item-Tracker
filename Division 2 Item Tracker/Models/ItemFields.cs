@@ -12,5 +12,4 @@ public sealed record ItemFields(
     string TalentName,
     string TalentDescription,
     string Attributes,
-    string Acquisition,
-    string SourceUrl);
+    string Acquisition);

@@ -213,11 +213,11 @@ classification, sync state, and collection rows.
 
 ### Requirement: Hidden acquisition preference
 
-The hidden acquisition sources SHALL be stored in a per-browser preference cookie under the `d2it.`
-prefix, using the same cookie and request-to-circuit mechanism as the other preferences. A missing
-or unreadable cookie SHALL mean no hidden sources.
+The hidden acquisition sources and the always-available acquisition sources SHALL be stored in
+per-browser preference cookies under the `d2it.` prefix, using the same cookie and request-to-circuit
+mechanism as the other preferences. A missing or unreadable cookie SHALL mean an empty set.
 
 #### Scenario: Preference survives reload
 
-- **WHEN** the user hides a source and reloads the settings or checklist page
-- **THEN** the hidden source is still applied
+- **WHEN** the user hides or marks always-available sources and reloads the settings or checklist page
+- **THEN** those classifications are still applied
